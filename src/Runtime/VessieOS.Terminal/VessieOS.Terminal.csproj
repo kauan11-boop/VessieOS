@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>VessieOS.Terminal</RootNamespace>
+    <AssemblyName>VessieOS.Terminal</AssemblyName>
+    <Description>Vessie-OS â€” Terminal integrado: execuÃ§Ã£o de comandos, shell e emulaÃ§Ã£o de entrada/saÃ­da.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\VessieOS.Contracts\VessieOS.Contracts.csproj" />
+    <ProjectReference Include="..\VessieOS.ProcessManager\VessieOS.ProcessManager.csproj" />
+  </ItemGroup>
+
+</Project>

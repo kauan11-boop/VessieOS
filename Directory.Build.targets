@@ -1,0 +1,8 @@
+<Project>
+  <!-- Versão determinística para todos os assemblies Vessie-OS. -->
+  <PropertyGroup>
+    <AssemblyVersion Condition="'$(AssemblyVersion)' == ''">1.0.0.0</AssemblyVersion>
+    <FileVersion Condition="'$(FileVersion)' == ''">$(AssemblyVersion)</FileVersion>
+    <InformationalVersion Condition="'$(InformationalVersion)' == ''">$(AssemblyVersion)+vessieos</InformationalVersion>
+  </PropertyGroup>
+</Project>

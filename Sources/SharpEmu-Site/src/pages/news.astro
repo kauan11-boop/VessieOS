@@ -1,0 +1,38 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import PageHeader from '../components/PageHeader.astro';
+
+const posts = (await getCollection('news')).sort(
+  (a, b) => b.data.date.getTime() - a.data.date.getTime(),
+);
+const fmt = (d: Date) =>
+  d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+---
+
+<Base title="News — SharpEmu" description="Development updates from the SharpEmu project.">
+  <section class="mx-auto max-w-3xl px-5 pt-12">
+    <PageHeader title="News">Development updates and progress reports.</PageHeader>
+    <div class="mt-10 space-y-4">
+      {
+        posts.map((post) => (
+          <a
+            href={`/news/${post.id}/`}
+            class="card card-link group block p-6 sm:p-7"
+          >
+            <p class="font-mono text-xs text-muted">{fmt(post.data.date)}</p>
+            <h2 class="mt-2 font-display text-xl font-bold tracking-tight transition-colors group-hover:text-accent">
+              {post.data.title}
+            </h2>
+            {post.data.description && (
+              <p class="mt-2 text-sm leading-relaxed text-muted">{post.data.description}</p>
+            )}
+            <p class="mt-4 text-sm font-semibold text-accent">
+              Read more <span class="inline-block transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
+            </p>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+</Base>

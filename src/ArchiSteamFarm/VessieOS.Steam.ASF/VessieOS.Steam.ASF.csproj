@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>VessieOS.Steam.ASF</RootNamespace>
+    <AssemblyName>VessieOS.Steam.ASF</AssemblyName>
+    <Description>Vessie-OS â€” IntegraÃ§Ã£o com ArchiSteamFarm (ASF) para gerenciamento Steam.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\VessieOS.Contracts\VessieOS.Contracts.csproj" />
+    <ProjectReference Include="..\..\Runtime\VessieOS.ProcessManager\VessieOS.ProcessManager.csproj" />
+  </ItemGroup>
+
+</Project>

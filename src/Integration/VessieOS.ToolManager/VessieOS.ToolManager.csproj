@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>VessieOS.ToolManager</RootNamespace>
+    <AssemblyName>VessieOS.ToolManager</AssemblyName>
+    <Description>Vessie-OS â€” Gerenciador de ferramentas: registro, descoberta e execuÃ§Ã£o de ferramentas da plataforma.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\VessieOS.Contracts\VessieOS.Contracts.csproj" />
+    <ProjectReference Include="..\VessieOS.Plugins\VessieOS.Plugins.csproj" />
+  </ItemGroup>
+
+</Project>

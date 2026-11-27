@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>VessieOS.Kernel</RootNamespace>
+    <AssemblyName>VessieOS.Kernel</AssemblyName>
+    <Description>Vessie-OS â€” Kernel modular: registro de mÃ³dulos, ciclo de vida, injeÃ§Ã£o de dependÃªncia e barramento de eventos.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\VessieOS.Contracts\VessieOS.Contracts.csproj" />
+    <ProjectReference Include="..\..\Core\VessieOS.Core\VessieOS.Core.csproj" />
+  </ItemGroup>
+
+</Project>

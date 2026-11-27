@@ -1,0 +1,601 @@
+// Copyright (C) 2026 SharpEmu Emulator Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using SharpEmu.Libs.Gpu.GpuCommands;
+using SharpEmu.Libs.Gpu.GpuCommands.Registers;
+using SharpEmu.Libs.Gpu.Pipelines;
+using SharpEmu.Libs.Gpu.Rendering;
+using SharpEmu.Libs.Gpu.Scheduling;
+using SharpEmu.Libs.VideoOut;
+
+namespace SharpEmu.Libs.Agc;
+
+public static partial class AgcExports
+{
+    // A draw a worker resolves ahead of the stream from a snapshot of the banks it was issued under;
+    // the stream position checks what the worker read before it records the result.
+    internal sealed record DeferredDraw : DeferredWork
+    {
+        // Under 4 MiB of additional stage/scalar objects per translation, even after a queue spike.
+        internal const int MaxOwnedSnapshots = 4096;
+        private bool _ownsSnapshotSlot;
+        public RegisterBanks Banks = null!;
+        private VertexStageRegisters? _vertex;
+        private PixelStageRegisters? _pixel;
+
+        public void CaptureBanks(RegisterBanks live, ref int slots)
+        {
+            if (!_ownsSnapshotSlot && (Banks is null || slots >= MaxOwnedSnapshots))
+            {
+                Banks = live.Snapshot(Banks);
+                return;
+            }
+            if (!_ownsSnapshotSlot)
+            {
+                _ownsSnapshotSlot = true;
+                slots++;
+            }
+            Banks = live.SnapshotForDeferredDraw(Banks, ref _vertex, ref _pixel);
+        }
+
+        public ulong SubmitId;
+        public bool Indexed;
+        public DrawIndexedArguments IndexedArguments;
+        public DrawAutoArguments AutoArguments;
+        public uint[]? IndirectOffsets;
+        public long Sequence;
+        public long FrontendImageVersion;
+        public ResolvedDraw? Record;
+        // The sequence of the deferred draw right before this one when no register was written between them, or 0.
+        public long RepeatOf;
+        public string? SerialReason;
+        public Exception? Failure;
+        public readonly ResolveReadLog Reads = new();
+        public readonly ManualResetEventSlim Done = new(false);
+
+        public override int CostKind =>
+            (Indexed ? IndexedArguments.OffsetSource : AutoArguments.OffsetSource) == DrawOffsetSource.IndirectArguments
+                ? Diagnostics.ItemCostTally.IndirectDraw
+                : Diagnostics.ItemCostTally.DirectDraw;
+
+        public void Reset()
+        {
+            Record = null;
+            RepeatOf = 0;
+            SerialReason = null;
+            Failure = null;
+            IndirectOffsets = null;
+            FrontendImageVersion = 0;
+            Reads.ClearForPool();
+            Done.Reset();
+        }
+    }
+
+    private static long _deferredDraws;
+    private static long _deferredValid;
+    private static long _deferredInvalid;
+    private static long _deferredJoinWaitTicks;
+    private static long _deferredSerialTicks;
+    private static long _workerShadowReads;
+    private static long _deferredHeld;
+    private static long _deferredSpilled;
+    private static long _recordWaits;
+    private static long _recordWaitTicks;
+    private static long _poolAllocated;
+    private static readonly ConcurrentDictionary<string, long> _deferredSerialReasons = new();
+
+    private static readonly long[] _workerShadowSources = new long[3];
+
+    internal static void NoteWorkerShadowRead(int source)
+    {
+        Interlocked.Increment(ref _workerShadowReads);
+        Interlocked.Increment(ref _workerShadowSources[source]);
+    }
+
+    public static string TakeResolvePoolReport()
+    {
+        var reasons = _deferredSerialReasons.ToArray();
+        foreach (var reason in reasons)
+        {
+            _deferredSerialReasons.TryRemove(reason.Key, out _);
+        }
+
+        return FormattableString.Invariant($"[PERF][RESOLVE_POOL] deferred={Interlocked.Exchange(ref _deferredDraws, 0)} held={Interlocked.Exchange(ref _deferredHeld, 0)} valid={Interlocked.Exchange(ref _deferredValid, 0)} invalid={Interlocked.Exchange(ref _deferredInvalid, 0)} ") +
+            FormattableString.Invariant($"join_wait_ms={Interlocked.Exchange(ref _deferredJoinWaitTicks, 0) * 1000.0 / Stopwatch.Frequency:F1} serial_ms={Interlocked.Exchange(ref _deferredSerialTicks, 0) * 1000.0 / Stopwatch.Frequency:F1} ") +
+            FormattableString.Invariant($"shadow_reads={Interlocked.Exchange(ref _workerShadowReads, 0)} spilled={Interlocked.Exchange(ref _deferredSpilled, 0)} ") +
+            FormattableString.Invariant($"shadow_sources=dispatch:{Interlocked.Exchange(ref _workerShadowSources[0], 0)},fill:{Interlocked.Exchange(ref _workerShadowSources[1], 0)},copy:{Interlocked.Exchange(ref _workerShadowSources[2], 0)} ") +
+            FormattableString.Invariant($"record_waits={Interlocked.Exchange(ref _recordWaits, 0)} record_wait_ms={Interlocked.Exchange(ref _recordWaitTicks, 0) * 1000.0 / Stopwatch.Frequency:F1} ") +
+            FormattableString.Invariant($"alloc_mb={Interlocked.Exchange(ref _poolAllocated, 0) / 1048576.0:F0} ") +
+            "serial=" + string.Join(",", reasons.OrderByDescending(reason => reason.Value)
+                .Select(reason => reason.Key.Replace(' ', '_') + ":" + reason.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    internal sealed partial class CommandStreamTranslation
+    {
+        private ResolvePool? _resolvePool;
+        private RenderExecutor? _joinExecutor;
+        private CapturingSink? _joinSink;
+        private readonly ConcurrentQueue<DeferredDraw> _spareDeferred = new();
+        // Only the producer admits retired shells to the reusable snapshot set.
+        private int _ownedSnapshotSlots;
+
+        private readonly Dictionary<(ulong Vertex, ulong Pixel), (bool Writes, long Registrations, bool Group)> _drawWrites = new();
+        private (ulong Vertex, ulong Pixel) _learningKey;
+
+        // Only a draw whose shaders are known not to write memory resolves ahead of the stream: its
+        // pending-write marks are then render targets only, which the stream never reads back.
+        private bool DrawKnownNotToWrite(RegisterBanks banks)
+        {
+            if (_drawWrites.TryGetValue((banks.Shader.Vertex.ExportAddress, banks.Shader.Pixel.Address), out var known) &&
+                known.Registrations == ShaderHeaderRegistry.Registrations && !known.Writes)
+            {
+                return true;
+            }
+
+            Interlocked.Increment(ref _deferredHeld);
+            return false;
+        }
+
+        private void LearnDrawWrites(ResolvedDraw record)
+        {
+            if (record.Kind == ResolvedDrawKind.Draw && _learningKey != default)
+            {
+                _drawWrites[_learningKey] = (record.WritesMemory, ShaderHeaderRegistry.Registrations,
+                    !record.WritesMemory && RenderExecutor.SafeForRun(record.State.Programs.VertexInput.Stage.Program) &&
+                    (!record.State.PixelActive || RenderExecutor.SafeForRun(record.State.Programs.PixelInput.Stage.Program)));
+            }
+        }
+
+        private void DeferDraw(ResolvePool pool, ulong submitId, RegisterBanks banks, bool indexed, in DrawIndexedArguments indexedArguments, in DrawAutoArguments autoArguments, uint[]? offsets = null)
+        {
+            var work = _spareDeferred.TryDequeue(out var spare) ? spare : new DeferredDraw();
+            work.CaptureBanks(banks, ref _ownedSnapshotSlots);
+            work.SubmitId = submitId;
+            work.Indexed = indexed;
+            work.IndexedArguments = indexedArguments;
+            work.AutoArguments = autoArguments;
+            work.IndirectOffsets = offsets;
+            work.Sequence = Sink!.EnqueueDeferred(work, isDraw: true);
+            Interlocked.Increment(ref _deferredDraws);
+            var repeatable = indexed && offsets is null && indexedArguments.OffsetSource == DrawOffsetSource.IndirectArguments;
+            var route = -1;
+            if (repeatable && _repeatPrevious && work.Sequence == _repeatSequence + 1 && submitId == _repeatSubmit &&
+                SameRegistersAsRepeatPrevious(work.Banks))
+            {
+                work.RepeatOf = _repeatSequence;
+                route = _repeatRoute;
+            }
+
+            route = pool.Dispatch(work, route);
+            _repeatPrevious = repeatable;
+            if (repeatable)
+            {
+                NoteRepeatPrevious(work.Banks, work.Sequence, submitId, route);
+            }
+        }
+
+        // The last deferred indexed indirect draw: its banks' write stamps (a group with no write since then is equal) and
+        // the draw-time markers, and the worker it went to.
+        private bool _repeatPrevious;
+        private long _repeatSequence;
+        private ulong _repeatSubmit;
+        private int _repeatRoute;
+        private RegisterStampSet _repeatStamps;
+        private uint _repeatIndexType;
+        private UserScalarKind _repeatMarker;
+        private uint? _repeatDepthSize;
+
+        private void NoteRepeatPrevious(RegisterBanks banks, long sequence, ulong submitId, int route)
+        {
+            _repeatSequence = sequence;
+            _repeatSubmit = submitId;
+            _repeatRoute = route;
+            for (var group = 0; group < RegisterStamps.Count; group++)
+            {
+                _repeatStamps[group] = banks.Stamp((RegisterStamp)group);
+            }
+
+            _repeatIndexType = banks.IndexTypeAndSize;
+            _repeatMarker = banks.UserDataMarker;
+            _repeatDepthSize = banks.CompositeDepthSizeXy;
+        }
+
+        private bool SameRegistersAsRepeatPrevious(RegisterBanks banks)
+        {
+            for (var group = 0; group < RegisterStamps.Count; group++)
+            {
+                if (banks.Stamp((RegisterStamp)group) != _repeatStamps[group])
+                {
+                    return false;
+                }
+            }
+
+            return banks.IndexTypeAndSize == _repeatIndexType && banks.UserDataMarker == _repeatMarker && banks.CompositeDepthSizeXy == _repeatDepthSize;
+        }
+
+        private static void WaitResolved(DeferredDraw deferred)
+        {
+            var spinner = new SpinWait();
+            while (!deferred.Done.IsSet && spinner.Count < 200)
+            {
+                spinner.SpinOnce(sleep1Threshold: -1);
+            }
+
+            deferred.Done.Wait();
+        }
+
+        // On a render worker recording a slice: the worker's result when it still holds, otherwise the
+        // render thread takes the draw in order through JoinDeferredDraw.
+        internal bool CanRecordDeferred(DeferredWork work)
+        {
+            if (work is DeferredDispatch dispatch)
+            {
+                return CanRecordDeferredDispatch(dispatch);
+            }
+
+            if (work is not DeferredDraw deferred)
+            {
+                return true;
+            }
+
+            if (!deferred.Done.IsSet)
+            {
+                var started = Stopwatch.GetTimestamp();
+                WaitResolved(deferred);
+                Interlocked.Increment(ref _recordWaits);
+                Interlocked.Add(ref _recordWaitTicks, Stopwatch.GetTimestamp() - started);
+            }
+
+            if (deferred.Failure is { } failure)
+            {
+                throw new InvalidOperationException("A resolve worker failed.", failure);
+            }
+
+            return deferred.SerialReason is null && deferred.Record is not null &&
+                (deferred.IndirectOffsets is null || deferred.Record.IndirectOffsets is not null) && ValidateDeferredReads(deferred);
+        }
+
+        internal long? KnownFrontendImageVersion => _pipelines?.KnownFrontendImageVersion;
+
+        // At the stream position of a slice segment: whether a worker-resolved draw or dispatch it recorded still holds.
+        internal bool ValidateDeferred(DeferredWork work) => work switch
+        {
+            DeferredDraw deferred => ValidateDeferredReads(deferred),
+            DeferredDispatch dispatch => dispatch.Cancelled || ValidateDispatchReads(dispatch),
+            _ => true,
+        };
+
+        private bool ValidateDeferredReads(DeferredDraw deferred) =>
+            deferred.FrontendImageVersion == _pipelines!.FrontendImageVersion && _host.ValidateWorkerReads(deferred.Reads);
+
+        private void CompleteDeferredDraw(DeferredDraw deferred)
+        {
+            var record = deferred.Record!;
+            _executor!.PendingWrites.Release(record.Sequence);
+            _pool!.Return(record);
+            Interlocked.Increment(ref _deferredValid);
+            deferred.Reset();
+            _spareDeferred.Enqueue(deferred);
+        }
+
+        private void JoinDeferredDraw(DeferredDraw deferred)
+        {
+            var waitStarted = Stopwatch.GetTimestamp();
+            WaitResolved(deferred);
+            Interlocked.Add(ref _deferredJoinWaitTicks, Stopwatch.GetTimestamp() - waitStarted);
+            if (deferred.Failure is { } failure)
+            {
+                throw new InvalidOperationException("A resolve worker failed.", failure);
+            }
+
+            var record = deferred.Record;
+            if (deferred.SerialReason is { } reason)
+            {
+                _deferredSerialReasons.AddOrUpdate(reason, 1, static (_, count) => count + 1);
+                record = ResolveOnThisThread(deferred);
+            }
+            else if (record is null)
+            {
+                throw _host.Fatal("A deferred draw resolved to nothing.");
+            }
+            else if (!ValidateDeferredReads(deferred))
+            {
+                Interlocked.Increment(ref _deferredInvalid);
+                _pool!.Return(record);
+                record = ResolveOnThisThread(deferred);
+            }
+            else
+            {
+                Interlocked.Increment(ref _deferredValid);
+            }
+
+            bool expand = deferred.IndirectOffsets is not null && record.IndirectOffsets is null;
+            _recorder!.Record(record);
+            if (expand)
+            {
+                var first = deferred.IndexedArguments;
+                var offsets = deferred.IndirectOffsets!;
+                for (int i = 1; i < offsets.Length; i++)
+                {
+                    var next = first with { PacketAddress = first.PacketAddress + (uint)i * 20,
+                        IndirectArgumentsAddress = first.IndirectArgumentsAddress + offsets[i] };
+                    _recorder.Record(ResolveOnThisThread(deferred, next));
+                }
+            }
+            deferred.Reset();
+            _spareDeferred.Enqueue(deferred);
+        }
+
+        private ResolvedDraw ResolveOnThisThread(DeferredDraw deferred, DrawIndexedArguments? next = null)
+        {
+            var started = Stopwatch.GetTimestamp();
+            var sink = _joinSink ??= new CapturingSink();
+            var executor = _joinExecutor ??= new RenderExecutor(_host.RenderHost!, _pipelines!, sink, _executor!.PendingWrites, _pool);
+            sink.Sequence = deferred.Sequence;
+            sink.Draw = null;
+            if (deferred.Indexed)
+            {
+                var args = next ?? deferred.IndexedArguments;
+                if (next is null && deferred.IndirectOffsets is { } offsets)
+                    executor.DrawIndexedCore(deferred.SubmitId, deferred.Banks, in args, offsets);
+                else
+                    executor.DrawIndexed(deferred.SubmitId, deferred.Banks, in args);
+            }
+            else
+            {
+                executor.DrawAuto(deferred.SubmitId, deferred.Banks, in deferred.AutoArguments);
+            }
+
+            Interlocked.Add(ref _deferredSerialTicks, Stopwatch.GetTimestamp() - started);
+            return sink.Draw ?? throw _host.Fatal("The serial resolve of a deferred draw produced no draw.");
+        }
+
+        // Takes the one record an executor produces per draw, with the draw's stream position as its sequence.
+        private sealed class CapturingSink : IResolvedCommandSink
+        {
+            public long Sequence;
+            public ResolvedDraw? Draw;
+
+            public long NextSequence() => Sequence;
+
+            public void Record(ResolvedDraw record) => Draw = record;
+
+            public void Record(ResolvedDispatch record) => throw SubmissionScheduler.Fatal("A dispatch reached a draw resolve sink.");
+        }
+
+        // Resolves deferred draws on worker threads. One shader pair always goes to the same worker, so
+        // a worker's program and materialization memos stay warm and its draws stay in stream order.
+        private sealed class ResolvePool : IDisposable
+        {
+            private readonly CommandStreamTranslation _owner;
+            private readonly Worker[] _workers;
+            private readonly object _drained = new();
+            private int _pending;
+
+            private sealed class Worker
+            {
+                public readonly BlockingCollection<DeferredDraw> Queue = new();
+                public readonly CapturingSink Sink = new();
+                public Thread Thread = null!;
+                public RenderExecutor Executor = null!;
+
+                // The worker's copy of its last repeatable record, with its reads, image version and shader registrations;
+                // a repeat of that draw starts from it. TemplateSequence is -1 when there is none.
+                public readonly ResolvedDraw Template = new();
+                public readonly ResolveReadLog TemplateReads = new();
+                public long TemplateFrontendVersion;
+                public long TemplateRegistrations;
+                public long TemplateSequence = -1;
+            }
+
+            public ResolvePool(CommandStreamTranslation owner, IRenderHost host, int count)
+            {
+                _owner = owner;
+                _workers = new Worker[count];
+                for (var index = 0; index < count; index++)
+                {
+                    var worker = new Worker();
+                    worker.Executor = new RenderExecutor(host, owner._pipelines!, worker.Sink, owner._executor!.PendingWrites, owner._pool);
+                    worker.Thread = new Thread(() => Run(worker)) { IsBackground = true, Name = $"SharpEmu resolve worker {index}" };
+                    _workers[index] = worker;
+                    worker.Thread.Start();
+                }
+            }
+
+            private const int SpillQueueLength = 32;
+
+            // One shader pair keeps one worker while that worker keeps up; a run of its draws spills to
+            // the least loaded worker rather than wait in line. A repeat goes to the worker of the draw it repeats.
+            public int Dispatch(DeferredDraw work, int repeatRoute)
+            {
+                var shader = work.Banks.Shader;
+                var route = repeatRoute >= 0 ? repeatRoute : (int)((uint)HashCode.Combine(shader.Vertex.ExportAddress, shader.Pixel.Address) % (uint)_workers.Length);
+                if (repeatRoute < 0 && _workers[route].Queue.Count > SpillQueueLength)
+                {
+                    var preferred = route;
+                    for (var index = 0; index < _workers.Length; index++)
+                    {
+                        if (_workers[index].Queue.Count < _workers[route].Queue.Count)
+                        {
+                            route = index;
+                        }
+                    }
+
+                    if (route != preferred)
+                    {
+                        Interlocked.Increment(ref _deferredSpilled);
+                    }
+                }
+
+                Interlocked.Increment(ref _pending);
+                _workers[route].Queue.Add(work);
+                return route;
+            }
+
+            public void WaitAllResolved()
+            {
+                var spinner = new SpinWait();
+                while (Volatile.Read(ref _pending) != 0 && spinner.Count < 200)
+                {
+                    spinner.SpinOnce(sleep1Threshold: -1);
+                }
+
+                if (Volatile.Read(ref _pending) == 0)
+                {
+                    return;
+                }
+
+                lock (_drained)
+                {
+                    while (Volatile.Read(ref _pending) != 0)
+                    {
+                        Monitor.Wait(_drained, 1);
+                    }
+                }
+            }
+
+            private void Run(Worker worker)
+            {
+                SharpEmu.HLE.Host.HostLaneReservation.ApplyToHostWorkerThread();
+                RenderPhaseProfile.AttachResolveWorker();
+                foreach (var work in worker.Queue.GetConsumingEnumerable())
+                {
+                    var allocated = RenderPhaseProfile.Enabled ? GC.GetAllocatedBytesForCurrentThread() : 0;
+                    Resolve(worker, work);
+                    if (allocated != 0)
+                    {
+                        Interlocked.Add(ref _poolAllocated, GC.GetAllocatedBytesForCurrentThread() - allocated);
+                    }
+
+                    if (Interlocked.Decrement(ref _pending) == 0)
+                    {
+                        lock (_drained)
+                        {
+                            Monitor.PulseAll(_drained);
+                        }
+                    }
+
+                    work.Done.Set();
+                }
+            }
+
+            private void Resolve(Worker worker, DeferredDraw work)
+            {
+                if (work.RepeatOf != 0 && work.RepeatOf == worker.TemplateSequence &&
+                    worker.TemplateRegistrations == ShaderHeaderRegistry.Registrations && TryRepeat(worker, work))
+                {
+                    worker.TemplateSequence = work.SerialReason is null ? work.Sequence : -1;
+                    return;
+                }
+
+                // Kept programs and program keys depend on the shader registrations a resolve began with.
+                var registrations = ShaderHeaderRegistry.Registrations;
+                ResolveInFull(worker, work);
+                if (work.Record is { RepeatableArguments: true } record && work.SerialReason is null && work.Failure is null)
+                {
+                    worker.Template.CopyFrom(record);
+                    worker.TemplateReads.CopyFrom(work.Reads);
+                    worker.TemplateFrontendVersion = work.FrontendImageVersion;
+                    worker.TemplateRegistrations = registrations;
+                    worker.TemplateSequence = work.Sequence;
+                }
+                else
+                {
+                    worker.TemplateSequence = -1;
+                }
+            }
+
+            // The repeat's read log is the template's, with the template's versions, plus the reads of its own arguments when
+            // the CPU reads them: the stream position checks every byte the record came from.
+            private bool TryRepeat(Worker worker, DeferredDraw work)
+            {
+                var host = _owner._host;
+                var started = Stopwatch.GetTimestamp();
+                work.Reads.CopyFrom(worker.TemplateReads);
+                host.BeginWorkerResolve(work.Sequence, work.Reads);
+                work.Reads.Version = worker.TemplateReads.Version;
+                work.Reads.Publications = worker.TemplateReads.Publications;
+                try
+                {
+                    worker.Sink.Sequence = work.Sequence;
+                    worker.Sink.Draw = null;
+                    if (worker.Executor.TryRepeatIndexed(worker.Template, work.SubmitId, work.Banks, in work.IndexedArguments))
+                    {
+                        work.Record = worker.Sink.Draw;
+                        work.FrontendImageVersion = worker.TemplateFrontendVersion;
+                        Diagnostics.ItemCostTally.Note(work.CostKind, Diagnostics.ItemCostTally.Resolve, Stopwatch.GetTimestamp() - started);
+                        return true;
+                    }
+                }
+                catch (SerialResolveRequiredException serial)
+                {
+                    // The full worker resolve would read the same CPU arguments again.
+                    // Leave the item for the joiner's ordinary in-order fallback.
+                    work.SerialReason = serial.Message;
+                    return true;
+                }
+                finally
+                {
+                    host.EndWorkerResolve();
+                }
+
+                work.Reads.Clear();
+                return false;
+            }
+
+            private void ResolveInFull(Worker worker, DeferredDraw work)
+            {
+                var host = _owner._host;
+                work.FrontendImageVersion = _owner._pipelines!.FrontendImageVersion;
+                var started = Stopwatch.GetTimestamp();
+                host.BeginWorkerResolve(work.Sequence, work.Reads);
+                try
+                {
+                    worker.Sink.Sequence = work.Sequence;
+                    worker.Sink.Draw = null;
+                    if (work.Indexed)
+                    {
+                        if (work.IndirectOffsets is { } offsets)
+                            worker.Executor.DrawIndexedCore(work.SubmitId, work.Banks, in work.IndexedArguments, offsets);
+                        else
+                            worker.Executor.DrawIndexed(work.SubmitId, work.Banks, in work.IndexedArguments);
+                    }
+                    else
+                    {
+                        worker.Executor.DrawAuto(work.SubmitId, work.Banks, in work.AutoArguments);
+                    }
+
+                    work.Record = worker.Sink.Draw;
+                }
+                catch (SerialResolveRequiredException serial)
+                {
+                    work.SerialReason = serial.Message;
+                }
+                catch (Exception exception)
+                {
+                    work.Failure = exception;
+                }
+                finally
+                {
+                    host.EndWorkerResolve();
+                    Diagnostics.ItemCostTally.Note(work.CostKind, Diagnostics.ItemCostTally.Resolve, Stopwatch.GetTimestamp() - started);
+                }
+            }
+
+            public void Dispose()
+            {
+                foreach (var worker in _workers)
+                {
+                    worker.Queue.CompleteAdding();
+                }
+
+                foreach (var worker in _workers)
+                {
+                    worker.Thread.Join();
+                }
+            }
+        }
+    }
+}

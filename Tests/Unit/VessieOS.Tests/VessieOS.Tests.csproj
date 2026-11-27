@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>VessieOS.Tests</RootNamespace>
+    <AssemblyName>VessieOS.Tests</AssemblyName>
+    <Description>Testes determinísticos sem dependências externas (console runner).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Core\VessieOS.Core\VessieOS.Core.csproj" />
+    <ProjectReference Include="..\..\..\src\Epistemic\VessieOS.Epistemic\VessieOS.Epistemic.csproj" />
+    <ProjectReference Include="..\..\..\src\Reasoning\VessieOS.Reasoning\VessieOS.Reasoning.csproj" />
+    <ProjectReference Include="..\..\..\src\Torrent\VessieOS.Torrent\VessieOS.Torrent.csproj" />
+    <ProjectReference Include="..\..\..\src\Shared\VessieOS.Contracts\VessieOS.Contracts.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,26 @@
+# Artefatos de build
+Build/bin/
+Build/obj/
+Build/packages/
+Build/artifacts/
+Build/logs/
+Build/publish/
+**/bin/
+**/obj/
+
+# Dados privados e credenciais — NUNCA versionar
+Sources/Executaveis/
+**/config/*.db
+**/*.keys.used
+**/SteamTokenDumper.cache
+.env
+*.env
+*.pfx
+*.key
+
+# IDE / SO
+.vs/
+.idea/
+*.user
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>VessieOS.Downloads</RootNamespace>
+    <AssemblyName>VessieOS.Downloads</AssemblyName>
+    <Description>Vessie-OS â€” Gerenciamento de downloads e torrents: fila, progresso, pausa/retomada/cancelamento.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\VessieOS.Contracts\VessieOS.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

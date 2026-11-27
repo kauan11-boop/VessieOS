@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>VessieOS.Torrent</RootNamespace>
+    <AssemblyName>VessieOS.Torrent</AssemblyName>
+    <Description>Abstração ITorrentEngine e adaptador µTorrent WebUI.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\VessieOS.Contracts\VessieOS.Contracts.csproj" />
+  </ItemGroup>
+</Project>

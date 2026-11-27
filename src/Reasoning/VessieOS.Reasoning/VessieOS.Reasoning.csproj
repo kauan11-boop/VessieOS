@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>VessieOS.Reasoning</RootNamespace>
+    <AssemblyName>VessieOS.Reasoning</AssemblyName>
+    <Description>Planejamento recursivo com limites, dependências, verificação e histórico.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\VessieOS.Contracts\VessieOS.Contracts.csproj" />
+  </ItemGroup>
+</Project>
