@@ -24,3 +24,4 @@ Sources/Executaveis/
 *.user
 Thumbs.db
 Desktop.ini
+/Sources
