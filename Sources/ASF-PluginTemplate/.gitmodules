@@ -1,4 +1,0 @@
-[submodule "ArchiSteamFarm"]
-	path = ArchiSteamFarm
-	url = https://github.com/JustArchiNET/ArchiSteamFarm.git
-	branch = 7.0.0.0

@@ -1,7 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <RootNamespace>VessieOS.Epistemic</RootNamespace>
-    <AssemblyName>VessieOS.Epistemic</AssemblyName>
-    <Description>Raciocínio epistêmico: proveniência, confiança, contradições e justificativas.</Description>
-  </PropertyGroup>
-</Project>
