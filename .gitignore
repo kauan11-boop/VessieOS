@@ -25,3 +25,6 @@ Sources/Executaveis/
 Thumbs.db
 Desktop.ini
 /Sources
+
+# Backup externo (gerado fora do repositorio, nunca versionar)
+/Backup

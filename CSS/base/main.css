@@ -438,6 +438,9 @@ img {
   position: fixed;
   inset: 0;
   bottom: var(--th);
+  /* desktop.css define height:100vh; sem isto o bottom é ignorado e o
+     desktop passa por cima da barra de tarefas. */
+  height: auto;
   background-size: cover;
   background-position: center;
   overflow: hidden;

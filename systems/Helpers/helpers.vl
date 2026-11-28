@@ -1,0 +1,134 @@
+/* VL 1.0 — Helpers: compressão, mobile e interface HTML-in-JS. */
+(function (api) {
+  'use strict';
+
+  const bundle = window.VL_BUNDLE || {};
+  const dict = bundle.dict || [];
+  let queued = [];
+  let scheduled = false;
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  // Template tag HTML → DOM. Valores são escapados; Nodes são inseridos.
+  function h(strings, ...values) {
+    const html = strings.reduce((out, part, index) => out
+      + (index ? (values[index - 1] instanceof Node ? values[index - 1].outerHTML : escapeHtml(values[index - 1])) : '')
+      + part, '');
+    const template = document.createElement('template');
+    template.innerHTML = html.trim();
+    return template.content.firstElementChild || template.content;
+  }
+
+  // Insere via DocumentFragment: uma única escrita no DOM (evita travamento).
+  function mount(target, content) {
+    const el = typeof target === 'string' ? document.querySelector(target) : target;
+    if (!el) throw new Error(`VL.helpers.mount: alvo não encontrado (${target})`);
+    const fragment = document.createDocumentFragment();
+    if (typeof content === 'string') {
+      const template = document.createElement('template');
+      template.innerHTML = content;
+      fragment.append(template.content);
+    } else if (content instanceof Node) fragment.append(content);
+    else if (Array.isArray(content)) content.forEach((node) => fragment.append(node));
+    const nodes = [...fragment.childNodes];
+    el.appendChild(fragment);
+    return nodes;
+  }
+
+  // Agrupa várias escritas em um único requestAnimationFrame.
+  function batch(fn) {
+    if (typeof fn !== 'function') return;
+    queued.push(fn);
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => {
+      const fns = queued;
+      queued = [];
+      scheduled = false;
+      fns.forEach((item) => { try { item(); } catch (error) { console.error('[VL helpers] batch:', error); } });
+    });
+  }
+
+  function debounce(fn, ms = 120) {
+    let timer = null;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), ms);
+    };
+  }
+
+  function throttle(fn, ms = 120) {
+    let last = 0;
+    return (...args) => {
+      const now = Date.now();
+      if (now - last >= ms) { last = now; fn(...args); }
+    };
+  }
+
+  // Compressão por dicionário: o Runtime descomprime com VL.decompress().
+  function compress(text) {
+    let out = String(text ?? '');
+    dict.forEach((word, index) => {
+      if (word && out.includes(word)) out = out.split(word).join(`\u0001${index}\u0001`);
+    });
+    return out;
+  }
+
+  const mobile = {
+    get isTouch() { return 'ontouchstart' in window || navigator.maxTouchPoints > 0; },
+    breakpoint() { return window.innerWidth < 640 ? 'sm' : window.innerWidth < 1024 ? 'md' : 'lg'; },
+    fit() {
+      let meta = document.querySelector('meta[name="viewport"]');
+      if (!meta) { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.appendChild(meta); }
+      meta.content = 'width=device-width, initial-scale=1.0, viewport-fit=cover';
+      document.body.classList.add('vl-mobile-ready');
+      return meta;
+    },
+    safeArea() {
+      return api.run('css', ':root{--vl-safe-top:env(safe-area-inset-top,0px);--vl-safe-bottom:env(safe-area-inset-bottom,0px);--vl-safe-left:env(safe-area-inset-left,0px);--vl-safe-right:env(safe-area-inset-right,0px)}');
+    },
+    onBreakpoint(fn) {
+      let last = this.breakpoint();
+      window.addEventListener('resize', () => batch(() => {
+        const current = this.breakpoint();
+        if (current !== last) { last = current; fn(current); }
+      }), { passive: true });
+    },
+    swipe(element, callback) {
+      let start = null;
+      element.addEventListener('touchstart', (event) => { start = event.touches[0]; }, { passive: true });
+      element.addEventListener('touchend', (event) => {
+        if (!start) return;
+        const end = event.changedTouches[0];
+        const dx = end.clientX - start.clientX;
+        const dy = end.clientY - start.clientY;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) callback(dx > 0 ? 'right' : 'left');
+        start = null;
+      }, { passive: true });
+    }
+  };
+
+  api.plugin('helpers', {
+    install(pluginApi) {
+      pluginApi.command('h', h);
+      pluginApi.command('html', h);
+      pluginApi.command('mount', mount);
+      pluginApi.command('batch', batch);
+      pluginApi.command('debounce', debounce);
+      pluginApi.command('throttle', throttle);
+      pluginApi.command('compress', compress);
+      pluginApi.command('decompress', (text) => pluginApi.decompress(text));
+      pluginApi.command('compressionStats', () => bundle.stats || null);
+    },
+    init(pluginApi) {
+      pluginApi.helpers = { h, mount, batch, debounce, throttle, compress, mobile };
+      pluginApi.mobile = mobile;
+      mobile.fit();
+      mobile.safeArea();
+    }
+  });
+  api.use('helpers');
+})(window.VL);

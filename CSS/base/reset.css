@@ -21,3 +21,9 @@ img {
   display: block;
   max-width: 100%;
 }
+
+/* Regra de autor (img{display:block}) vence o [hidden] da UA — sem isto
+   elementos ocultos como a foto de perfil continuam visíveis. */
+[hidden] {
+  display: none !important
+}

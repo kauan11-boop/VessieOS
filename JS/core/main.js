@@ -1608,7 +1608,7 @@ const APPS = [
     { id: 'explorer', n: 'Explorador', ic: '📁', cat: 'sys' },
     { id: 'chrome', n: 'Chrome', ic: '🌐', cat: 'util' },
     { id: 'nvidia', n: 'Nvidia APP', ic: '🖥️', cat: 'sys' },
-    { id: 'games', n: 'Steam', ic: '<i class="fab fa-steam" style="color:#66c0f4"></i>', cat: 'game' },
+    { id: 'games', n: 'Game Hub', ic: '<i class="fas fa-gamepad" style="color:#a78bfa"></i>', cat: 'game' },
     { id: 'framework', n: 'Vessie Framework', ic: '⚙️', cat: 'sys' },
     { id: 'vm', n: 'VM Manager', ic: '🧠', cat: 'sys' },
     { id: 'notepad', n: 'Bloco de Notas', ic: '📝', cat: 'util' },
@@ -2021,13 +2021,13 @@ function renderDesktop() {
     const area = document.getElementById('icons-area');
     area.innerHTML = '';
     const desktopApps = [
-      { id: 'explorer', n: 'Este Computador', ic: 'fas fa-folder-open', bg: 'linear-gradient(135deg,#f6d365,#fda085)' },
-      { id: 'browser', n: 'Navegador', ic: 'fas fa-globe', bg: 'linear-gradient(135deg,#4facfe,#00f2fe)' },
-      { id: 'games', n: 'Steam', ic: 'fab fa-steam', bg: 'linear-gradient(135deg,#1b2838,#66c0f4)' },
-      { id: 'settings', n: 'Config', ic: 'fas fa-gear', bg: 'linear-gradient(135deg,#bdc3c7,#2c3e50)' },
-      { id: 'terminal', n: 'Terminal', ic: 'fas fa-terminal', bg: 'linear-gradient(135deg,#232526,#414345)' },
-      { id: 'discord', n: 'Discord', ic: 'fab fa-discord" style="color:#5865F2', cat: 'util' },
-      { id: 'vstore', n: 'Vessie-Store', ic: '<i class="fas fa-store" style="color:#a78bfa"></i>' }
+      { id: 'explorer', n: 'Este Computador', ic: 'fas fa-folder-open', bg: 'linear-gradient(135deg,#f6d365,#fda085)', iconUrl: 'CSS/icons/explorer.svg' },
+      { id: 'browser', n: 'Navegador', ic: 'fas fa-globe', bg: 'linear-gradient(135deg,#4facfe,#00f2fe)', iconUrl: 'CSS/icons/browser.svg' },
+      { id: 'games', n: 'Game Hub', ic: 'fas fa-gamepad', bg: 'linear-gradient(135deg,#7c3aed,#06b6d4)', iconUrl: 'CSS/icons/gamehub.svg' },
+      { id: 'settings', n: 'Config', ic: 'fas fa-gear', bg: 'linear-gradient(135deg,#bdc3c7,#2c3e50)', iconUrl: 'CSS/icons/settings.svg' },
+      { id: 'terminal', n: 'Terminal', ic: 'fas fa-terminal', bg: 'linear-gradient(135deg,#232526,#414345)', iconUrl: 'CSS/icons/terminal.svg' },
+      { id: 'discord', n: 'Discord', ic: 'fab fa-discord', cat: 'util', iconUrl: 'CSS/icons/discord.svg' },
+      { id: 'vstore', n: 'Vessie-Store', ic: '<i class="fas fa-store" style="color:#a78bfa"></i>', iconUrl: 'CSS/icons/vstore.svg' }
     ];
     desktopApps.forEach((app) => {
       // Todos os apps estão disponíveis (sem restrição de Vessie-Store)
@@ -2037,9 +2037,13 @@ function renderDesktop() {
       el.dataset.app = app.id;
       // ic pode ser só classes ("fas fa-x") ou HTML pronto ("<i ...>") —
       // injeta cada forma do jeito certo em vez de aninhar <i> dentro de <i>.
-      const iconHtml = String(app.ic || '').trim().startsWith('<') ? app.ic : `<i class="${app.ic}"></i>`;
       const iconBg = app.bg || 'linear-gradient(135deg,#7c3aed,#4f46e5)';
-      el.innerHTML = `<div class="ic" style="background:${iconBg}">${iconHtml}</div><label>${app.n}</label>`;
+      const iconHtml = app.iconUrl
+        ? `<img class="ic" src="${app.iconUrl}" alt="" onerror="this.outerHTML='<div class=\\'ic\\' style=\\'background:${iconBg}\\'><i class=\\'fas fa-cube\\'></i></div>'">`
+        : (String(app.ic || '').trim().startsWith('<') ? app.ic : `<i class="${app.ic}"></i>`);
+      el.innerHTML = app.iconUrl
+        ? iconHtml + `<label>${app.n}</label>`
+        : `<div class="ic" style="background:${iconBg}">${iconHtml}</div><label>${app.n}</label>`;
       el.ondblclick = () => openApp(app.id);
       el.onclick = e => { document.querySelectorAll('.di.sel').forEach(x => x.classList.remove('sel')); el.classList.add('sel'); e.stopPropagation(); };
       makeDraggableIcon(el);
@@ -2526,7 +2530,14 @@ function openApp(id) {
         case 'word': win = openWordProcessor(); break;
         case 'vcoinstore': win = openVessieCoinStore(); break;
         case 'errorcenter': win = openErrorCenter(); break;
-        default: toast(`App "${id}" em construção 🔧`); return;
+        default:
+          if (String(id).startsWith('vlapp:') && window.VL?.app) {
+            const result = window.VL.app.run(String(id).slice(6));
+            if (result.error) toast(`Erro no app: ${result.error}`, 'error');
+            else toast(result.output || 'App executado.', 'success');
+            return;
+          }
+          toast(`App "${id}" em construção 🔧`); return;
       }
     } catch (err) {
       console.error('[openApp] falha ao abrir', id, err);
@@ -3974,33 +3985,31 @@ document.addEventListener('keydown', e => {
 
     // ---------- DESKTOP APPS LIST ----------
     const BASE_DESKTOP_APPS = [
-      { id: 'vessie', n: 'Vessie IA', ic: 'fas fa-heart', bg: 'linear-gradient(135deg,#c46fff,#7a3eb8)' },
-      { id: 'vcoinstore', n: 'Loja VessieCoin', ic: 'fas fa-coins', bg: 'linear-gradient(135deg,#f6c343,#c98b1f)' },
-      { id: 'dashboard', n: 'Dashboard', ic: 'fas fa-chart-line', bg: 'linear-gradient(135deg,#36d1dc,#5b86e5)' },
-      { id: 'games', n: 'Steam', ic: 'fab fa-steam', bg: 'linear-gradient(135deg,#1b2838,#66c0f4)' },
-      { id: 'browser', n: 'Navegador', ic: 'fas fa-globe', bg: 'linear-gradient(135deg,#4facfe,#00f2fe)' },
-      { id: 'explorer', n: 'Explorador', ic: 'fas fa-folder-open', bg: 'linear-gradient(135deg,#f6d365,#fda085)' },
-      { id: 'music', n: 'Música', ic: 'fas fa-music', bg: 'linear-gradient(135deg,#fa709a,#fee140)' },
-      { id: 'notepad', n: 'Bloco Notas', ic: 'fas fa-file-lines', bg: 'linear-gradient(135deg,#a8edea,#fed6e3)' },
-      { id: 'terminal', n: 'Terminal', ic: 'fas fa-terminal', bg: 'linear-gradient(135deg,#232526,#414345)' },
-      { id: 'calc', n: 'Calculadora', ic: 'fas fa-calculator', bg: 'linear-gradient(135deg,#43cea2,#185a9d)' },
-      { id: 'settings', n: 'Config', ic: 'fas fa-gear', bg: 'linear-gradient(135deg,#bdc3c7,#2c3e50)' },
-      { id: 'camera', n: 'Câmera', ic: 'fas fa-camera', bg: 'linear-gradient(135deg,#ff6e7f,#bfe9ff)' },
-      { id: 'word', n: 'Editor', ic: 'fas fa-pen-to-square', bg: 'linear-gradient(135deg,#2193b0,#6dd5ed)' },
-      { id: 'vm', n: 'Máquinas Virtuais', ic: 'fas fa-server', bg: 'linear-gradient(135deg,#373b44,#4286f4)' },
-      { id: 'trash', n: 'Lixeira', ic: 'fas fa-trash', bg: 'linear-gradient(135deg,#8e9eab,#eef2f3)' },
-      { id: 'calculator', n: 'Calculadora', ic: 'fas fa-calculator', bg: 'linear-gradient(135deg,#43cea2,#185a9d)' },
-      { id: 'painting', n: 'Paint', ic: 'fas fa-palette', bg: 'linear-gradient(135deg,#ff6b6b,#ff8e45)' },
-      { id: 'clock', n: 'Relógio', ic: 'fas fa-clock', bg: 'linear-gradient(135deg,#48dbfb,#2874f0)' },
-      { id: 'photos', n: 'Fotos', ic: 'fas fa-photo-video', bg: 'linear-gradient(135deg,#a855f7,#c084d0)' },
-      { id: 'video', n: 'Vídeos', ic: 'fas fa-film', bg: 'linear-gradient(135deg,#11998e,#38bdf8)' }
+      // Padrão de fábrica: apenas a Lixeira. Os demais apps ficam no Menu Iniciar.
+      { id: 'trash', n: 'Lixeira', ic: 'fas fa-trash', bg: 'linear-gradient(135deg,#8e9eab,#eef2f3)', iconUrl: 'CSS/icons/trash.svg' }
     ];
     function getDesktopApps() {
       const hidden = new Set(LS.hidden());
       const customs = LS.customIcons();
       // Todos os apps vêm pré-instalados — nenhum é filtrado por Vessie-Store
       const onStore = (a) => true;
-      let list = BASE_DESKTOP_APPS.concat(customs).filter(a => !hidden.has(a.id) && onStore(a));
+      // Arquivos/pastas da Área de Trabalho viram ícones reais do desktop.
+      const deskDir = VFS.userDir('Área de Trabalho');
+      const deskFiles = (VFS.list(deskDir) || []).map((name) => {
+        const filePath = `${deskDir}/${name}`;
+        const stat = VFS.stat(filePath);
+        const ext = stat.ext;
+        const ic = ext === 'lnk' || ext === 'ink' ? 'fas fa-link'
+          : stat.isDir ? 'fas fa-folder'
+            : ext === 'vl' ? 'fas fa-code'
+              : ['txt', 'md', 'json', 'log'].includes(ext) ? 'fas fa-file-lines'
+                : ['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext) ? 'fas fa-image'
+                  : ['mp3', 'wav'].includes(ext) ? 'fas fa-music'
+                    : ['mp4', 'webm'].includes(ext) ? 'fas fa-video'
+                      : 'fas fa-file';
+        return { id: 'deskfile_' + name, n: name, ic, bg: 'linear-gradient(135deg,#334155,#0f172a)', filePath };
+      });
+      let list = BASE_DESKTOP_APPS.concat(customs, deskFiles).filter(a => !hidden.has(a.id) && onStore(a));
       const order = LS.order();
       if (order) {
         const map = Object.fromEntries(list.map(a => [a.id, a]));
@@ -4010,6 +4019,9 @@ document.addEventListener('keydown', e => {
       }
       return list;
     }
+
+    // Hook usado pelo Explorador para atualizar os ícones após criar/excluir arquivos.
+    window.VessieDesktop = { sync: () => renderDesktop() };
 
     // ---------- REDEFINE renderDesktop (adaptive sizes, snap, persisted pos) ----------
     window.renderDesktop = function () {
@@ -4045,7 +4057,10 @@ document.addEventListener('keydown', e => {
             ? `<div class="ic-emoji">${app.emoji}</div>`
             : `<div class="ic" style="background:${app.bg || 'linear-gradient(135deg,#555,#222)'}"><i class="${app.ic || 'fas fa-cube'}"></i></div>`);
         el.innerHTML = iconHtml + `<label>${app.n}</label>`;
-        el.ondblclick = () => openApp(app.id);
+        el.ondblclick = () => {
+          if (app.filePath && window.VessieExplorer?.open) window.VessieExplorer.open(app.filePath);
+          else openApp(app.id);
+        };
         el.onclick = e => {
           document.querySelectorAll('.di.sel').forEach(x => x.classList.remove('sel'));
           el.classList.add('sel');
@@ -4281,6 +4296,7 @@ document.addEventListener('keydown', e => {
     }
     function iconCmd(c, app) {
       if (c === 'open' || c === 'newwin') {
+        if (app.filePath && window.VessieExplorer?.open) { window.VessieExplorer.open(app.filePath); return; }
         if (app.url) { window.open(app.url, '_blank'); return; }
         if (app.openId) { openApp(app.openId); return; }
         openApp(app.id);

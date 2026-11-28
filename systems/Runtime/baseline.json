@@ -1,0 +1,19 @@
+{
+  "title": "VessieOS · Windows 11 Ultra",
+  "url": "index.html",
+  "icons": ["Vessie IA", "Loja VessieCoin", "Dashboard", "Game Hub", "Navegador", "Explorador", "Música", "Bloco Notas", "Terminal", "Calculadora", "Config", "Câmera", "Editor", "Máquinas Virtuais", "Lixeira", "Calculadora", "Paint", "Relógio", "Fotos", "Vídeos"],
+  "iconCount": 20,
+  "windows": [{"id": "win1", "title": null}],
+  "sidebarTitles": ["Acesso rápido", "Este Computador", "Favoritos", "Remote Device"],
+  "remoteBtn": true,
+  "remoteList": "Nenhum dispositivo conectado.",
+  "toolbar": ["Remote Device", "Pasta", "Arquivo", ".vl", "Modelo"],
+  "stylesheetCount": 7,
+  "styleRules": 212,
+  "globals": ["VL:undefined", "openApp:function", "VFS:object", "VessieRemoteDevices:object", "createWin:function", "toast:function"],
+  "computed": {
+    "desktop": {"display": "block", "fontSize": "16px", "background": "rgba(0, 0, 0, 0)"},
+    "icon": {"display": "flex", "fontSize": "30px", "background": "rgba(0, 0, 0, 0)"}
+  },
+  "bodyChildCount": 22
+}

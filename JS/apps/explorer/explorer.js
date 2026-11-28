@@ -5,6 +5,8 @@
 
 const FILE_TYPES = {
     vl: { label: 'Script VessieLang', icon: 'fa-terminal', color: '#a78bfa', kind: 'vl' },
+    lnk: { label: 'Atalho', icon: 'fa-link', color: '#60a5fa', kind: 'shortcut' },
+    ink: { label: 'Atalho', icon: 'fa-link', color: '#60a5fa', kind: 'shortcut' },
     html: { label: 'Documento HTML', icon: 'fa-file-code', color: '#e34c26', kind: 'html' },
     htm: { label: 'Documento HTML', icon: 'fa-file-code', color: '#e34c26', kind: 'html' },
     txt: { label: 'Documento de Texto', icon: 'fa-file-alt', color: '#7eb6ff', kind: 'text' },
@@ -87,6 +89,8 @@ function pcListHtml() {
 }
 
 const QUICK_ACCESS = null; // legado: usar userQuickAccess() (caminhos por usuário)
+
+function syncDesktop() { try { window.VessieDesktop?.sync(); } catch (_) {} }
 
 const remoteDevices = new Map();
 // Visível para o Emulador (Central de Compatibilidade) e outros sistemas.
@@ -1020,36 +1024,59 @@ function pickDirectoryFallback() {
       input.style.cssText = 'position:fixed;left:-9999px;top:0';
       document.body.appendChild(input);
       let done = false;
+      let cancelTimer = null;
       const finish = (handle) => {
         if (done) return;
         done = true;
+        clearTimeout(cancelTimer);
         input.remove();
         resolve(handle);
       };
-      input.onchange = () => finish(input.files?.length ? buildReadonlyTree(Array.from(input.files)) : null);
-      input.oncancel = () => finish(null);
-      input.click();
+      // Mesmo sem arquivos (pasta vazia) o menu do Remote Device deve abrir.
+      input.onchange = () => finish(buildReadonlyTree(Array.from(input.files || [])));
+      // Alguns navegadores disparam "cancel" ao fechar o picker já com a pasta
+      // escolhida; aguarda o "change" antes de descartar a seleção.
+      input.oncancel = () => {
+        clearTimeout(cancelTimer);
+        cancelTimer = setTimeout(() => finish(null), 300);
+      };
+      // showPicker() é o caminho suportado no Chrome/Safari; click() é o
+      // fallback para navegadores sem a API. Um deles precisa rodar ainda
+      // durante o gesto do clique, senão o seletor é bloqueado.
+      try {
+        if (typeof input.showPicker === 'function') input.showPicker();
+        else input.click();
+      } catch (_) {
+        input.click();
+      }
     });
   }
 
 async function mountRemoteDevice(win) {
     try {
-      let handle = null;
-      let readOnly = false;
-      const canUseFS = typeof window.showDirectoryPicker === 'function' && window.isSecureContext !== false;
+      const canUseFS = typeof window.showDirectoryPicker === 'function'
+        && window.isSecureContext !== false
+        && window.self === window.top;
+      // Abre o seletor ANTES de qualquer await: após await, a ativação do
+      // usuário expira e Firefox/Safari/Chrome bloqueiam o picker.
+      let pending;
       if (canUseFS) {
-        try {
-          handle = await window.showDirectoryPicker({ mode: 'readwrite' });
-        } catch (error) {
-          if (error?.name === 'AbortError') return;
-          // Sem ativação do usuário ou em contexto restrito: cai no seletor clássico.
-        }
+        try { pending = window.showDirectoryPicker({ mode: 'readwrite' }); }
+        catch (_) { pending = pickDirectoryFallback(); }
+      } else {
+        pending = pickDirectoryFallback();
       }
-      if (!handle) {
+      let handle = null;
+      let readOnly = !canUseFS;
+      try {
+        handle = await pending;
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+        // API disponível mas recusada (ex.: contexto restrito): última tentativa clássica.
         handle = await pickDirectoryFallback();
-        if (!handle) return;
         readOnly = true;
       }
+      if (!handle) return;
 
       const choice = await chooseRemoteFolderMode(handle.name, readOnly);
       if (choice === 'install') {
@@ -2092,6 +2119,7 @@ function feShowContextMenu(win, x, y, name, path, val) {
       if (type.kind === 'text') items.push(['ai', 'fa-wand-magic-sparkles', 'Editar com Copilot']);
     }
     items.push(['rename', 'fa-i-cursor', 'Renomear']);
+    items.push(['shortcut', 'fa-link', 'Criar atalho (.lnk)']);
     if (!isDir) {
       // Alternativas da ponte de integração (VessieLang Studio, Navegador,
       // Editor de Texto, Music Player...) — só as capazes de abrir o arquivo.
@@ -2142,6 +2170,15 @@ function feShowContextMenu(win, x, y, name, path, val) {
           openCopilotEditor(name, path ? `${path}/${name}` : name, summarizeVfsFolder(val), null);
         }
         else if (act === 'rename') feRename(win, name, path);
+        else if (act === 'shortcut') {
+          const fullPath = path ? `${path}/${name}` : name;
+          const linkName = feUniqueName(path || '', `${name}.lnk`);
+          VFS.write(`${path ? path + '/' : ''}${linkName}`, fullPath);
+          renderFileGrid(win, path);
+          persistState();
+          syncDesktop();
+          toast(`Atalho "${linkName}" criado`, 'success');
+        }
         else if (act === 'copy') feClipboardCopy(win, path, [name], false);
         else if (act === 'cut') feClipboardCopy(win, path, [name], true);
         else if (act === 'paste') fePaste(win);
@@ -2179,6 +2216,7 @@ function feRename(win, oldName, path) {
     VFS.delete(`${path}/${oldName}`);
     renderFileGrid(win, path);
     persistState();
+    syncDesktop();
     toast(`Renomeado para "${novo.trim()}"`, 'success');
   }
 
@@ -2186,6 +2224,12 @@ function openFileByType(win, name, path, val, forceRun) {
     const fullPath = path ? `${path}/${name}` : name;
     if (val && typeof val === 'object') { S.currentPath = fullPath; renderFileGrid(win, fullPath); return; }
     const type = getFileType(name);
+    if (type.kind === 'shortcut') {
+      const target = String(val || '').trim();
+      if (!target || !VFS.exists(target)) { toast('Atalho quebrado: destino não encontrado.', 'error'); return; }
+      if (window.VessieExplorer?.open) window.VessieExplorer.open(target);
+      return;
+    }
     // HTML mantém a prévia embutida como ação padrão no Explorador;
     // o Navegador real aparece em "Abrir com" (e é o padrão fora daqui).
     if (type.kind === 'html' && forceRun !== false) { openHtmlPreviewWindow(name, val || ''); return; }
@@ -2292,6 +2336,7 @@ window.feNewFolder = function (win) {
       VFS.write(`${target}/${n.trim()}`, {});
       renderFileGrid(win, target);
       persistState();
+      syncDesktop();
       toast(`Pasta "${n}" criada!`, 'success');
     }
   };
@@ -2307,6 +2352,7 @@ window.feNewFile = function (win) {
       VFS.write(`${target}/${n.trim()}`, '');
       renderFileGrid(win, target);
       persistState();
+      syncDesktop();
       toast(`Arquivo "${n}" criado!`, 'success');
     }
   };
@@ -2325,6 +2371,7 @@ window.feNewVlScript = function (win) {
     VFS.write(`${target}/${n}`, template);
     renderFileGrid(win, target);
     persistState();
+    syncDesktop();
     toast(`Script "${n}" criado! Clique duas vezes para executar.`, 'success');
   };
 
@@ -2696,8 +2743,43 @@ window.deleteSelectedFiles = function (win) {
     delete win.dataset.selectedPath;
     renderFilePreview(win, null, null);
     persistState();
+    syncDesktop();
     toast(`"${name}" excluído`, 'success');
   };
 window.deleteSelectedFile = function (win) { window.deleteSelectedFiles(win); };
+
+// API usada pelo desktop: abrir/revelar arquivos e pastas do VFS.
+function withExplorer(fn) {
+  const get = () => [...document.querySelectorAll('.win')].find((w) => w.querySelector('.fexp'));
+  let win = get();
+  if (win) { fn(win); return true; }
+  if (typeof openApp !== 'function') return false;
+  openApp('explorer');
+  let tries = 0;
+  const timer = setInterval(() => {
+    win = get();
+    if (win || ++tries > 20) {
+      clearInterval(timer);
+      if (win) fn(win);
+    }
+  }, 50);
+  return true;
+}
+window.VessieExplorer = {
+  reveal(path) {
+    const key = VFS.normalize(path);
+    if (!VFS.exists(key)) return false;
+    return withExplorer((win) => { S.currentPath = key; renderFileGrid(win, key); });
+  },
+  open(path) {
+    const key = VFS.normalize(path);
+    if (!VFS.exists(key)) return false;
+    const stat = VFS.stat(key);
+    return withExplorer((win) => {
+      if (stat.isDir) { S.currentPath = key; renderFileGrid(win, key); return; }
+      openFileByType(win, stat.name, key.replace(/\/[^/]+$/, ''), VFS.read(key));
+    });
+  }
+};
 window.openExplorer = openExplorer;
 })();

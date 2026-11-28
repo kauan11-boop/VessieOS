@@ -38,85 +38,171 @@
     };
   }
 
-  // ---------------- Painel de Comando ----------------
+  // ---------------- Estúdio de Aplicativos (VessieLang + Runtime) ----------------
   function openPainelDeComando() {
-    const win = createWin('Painel de Comando', '🎛️', `
-      <div class="cpanel" style="display:grid;gap:14px;padding:16px;overflow-y:auto;height:100%;color:var(--text)">
-        <section>
-          <h3 style="font-size:.85rem;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px">Estado do sistema</h3>
-          <div class="cp-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px"></div>
-          <button data-cp="refresh" style="margin-top:8px;background:rgba(255,255,255,.06);border:1px solid var(--hairline);color:var(--text);padding:6px 12px;border-radius:7px;font-size:.76rem;cursor:pointer"><i class="fas fa-rotate-right"></i> Atualizar</button>
-        </section>
-        <section>
-          <h3 style="font-size:.85rem;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px">Acesso rápido</h3>
-          <div class="cp-quick" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px"></div>
-        </section>
-        <section>
-          <h3 style="font-size:.85rem;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px">Sessão</h3>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button data-cp="theme" style="background:rgba(255,255,255,.06);border:1px solid var(--hairline);color:var(--text);padding:7px 12px;border-radius:7px;font-size:.78rem;cursor:pointer"><i class="fas fa-circle-half-stroke"></i> Alternar tema</button>
-            <button data-cp="registry" style="background:rgba(255,255,255,.06);border:1px solid var(--hairline);color:var(--text);padding:7px 12px;border-radius:7px;font-size:.78rem;cursor:pointer"><i class="fas fa-list"></i> Registro de executáveis</button>
+    const win = createWin('Estúdio de Aplicativos', '🧩', `
+      <div class="cpanel" style="display:flex;flex-direction:column;gap:12px;padding:14px;overflow:hidden;height:100%;color:var(--text)">
+        <header style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <div>
+            <h2 style="margin:0;font-size:1rem">Estúdio de Aplicativos</h2>
+            <p style="margin:3px 0 0;color:var(--dim);font-size:.74rem">Crie apps com VessieLang + Runtime</p>
           </div>
-          <p class="cp-reginfo" style="color:var(--dim);font-size:.76rem;margin:8px 0 0"></p>
+          <span style="font-size:.68rem;color:var(--dim)">VL ${esc(window.VL?.version || '—')} · VessieLang FULL</span>
+        </header>
+
+        <section>
+          <div class="cp-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px"></div>
+          <button data-cp="refresh" style="margin-top:8px;background:rgba(255,255,255,.06);border:1px solid var(--hairline);color:var(--text);padding:6px 12px;border-radius:7px;font-size:.76rem;cursor:pointer"><i class="fas fa-rotate-right"></i> Atualizar estado</button>
         </section>
-      </div>`, 640, 560);
 
-    const QUICK = [
-      ['terminal', '💻', 'Terminal'], ['explorer', '📁', 'Explorador'],
-      ['settings', '⚙️', 'Configurações'], ['browser', '🌐', 'Navegador'],
-      ['dashboard', '📊', 'Painel de Controle'], ['vessielang', '💜', 'VessieLang Studio']
-    ];
-    const quick = win.querySelector('.cp-quick');
-    QUICK.forEach(([id, icon, label]) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.style.cssText = 'display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.045);border:1px solid var(--hairline);color:var(--text);padding:9px 10px;border-radius:8px;font-size:.78rem;cursor:pointer;text-align:left';
-      b.innerHTML = `<span style="font-size:1.05rem">${icon}</span><span></span>`;
-      b.querySelector('span:last-child').textContent = label;
-      b.onclick = () => launch(id);
-      quick.appendChild(b);
-    });
+        <div class="cp-workspace" style="display:grid;grid-template-columns:180px minmax(0,1fr);gap:10px;flex:1;min-height:0">
+          <aside style="display:flex;flex-direction:column;gap:8px;min-height:0">
+            <button data-cp="new" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);border:0;color:#fff;padding:8px;border-radius:8px;font-size:.78rem;cursor:pointer"><i class="fas fa-plus"></i> Novo aplicativo</button>
+            <div class="cp-apps" style="flex:1;overflow-y:auto;display:grid;gap:6px;align-content:start"></div>
+          </aside>
+          <section style="display:flex;flex-direction:column;gap:8px;min-height:0">
+            <input class="cp-name" placeholder="Nome do aplicativo" style="background:rgba(255,255,255,.05);border:1px solid var(--hairline);color:var(--text);padding:8px 10px;border-radius:7px;font-size:.82rem">
+            <textarea class="cp-code" spellcheck="false" style="flex:1;min-height:160px;resize:none;background:#0b1220;border:1px solid var(--hairline);color:#d7e3f8;padding:10px;border-radius:8px;font:12px/1.5 Consolas,monospace"></textarea>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button data-cp="run" style="background:#22c55e;border:0;color:#062a13;padding:6px 10px;border-radius:7px;font-size:.74rem;cursor:pointer">▶ Executar</button>
+              <button data-cp="save" style="background:rgba(255,255,255,.06);border:1px solid var(--hairline);color:var(--text);padding:6px 10px;border-radius:7px;font-size:.74rem;cursor:pointer">💾 Salvar</button>
+              <button data-cp="pin" style="background:rgba(255,255,255,.06);border:1px solid var(--hairline);color:var(--text);padding:6px 10px;border-radius:7px;font-size:.74rem;cursor:pointer">📌 Menu Iniciar</button>
+              <button data-cp="desktop" style="background:rgba(255,255,255,.06);border:1px solid var(--hairline);color:var(--text);padding:6px 10px;border-radius:7px;font-size:.74rem;cursor:pointer">🖥️ Desktop</button>
+              <button data-cp="export" style="background:rgba(255,255,255,.06);border:1px solid var(--hairline);color:var(--text);padding:6px 10px;border-radius:7px;font-size:.74rem;cursor:pointer">📤 Exportar .vl</button>
+              <button data-cp="delete" style="background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);color:#fca5a5;padding:6px 10px;border-radius:7px;font-size:.74rem;cursor:pointer">🗑️ Excluir</button>
+            </div>
+            <pre class="cp-output" style="margin:0;max-height:110px;overflow:auto;background:rgba(0,0,0,.3);border:1px solid var(--hairline);border-radius:8px;padding:8px;font:11px/1.5 Consolas,monospace;white-space:pre-wrap"></pre>
+          </section>
+        </div>
 
+        <details class="cp-help" style="color:var(--dim);font-size:.74rem">
+          <summary style="cursor:pointer">Comandos VessieLang + Runtime</summary>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px;margin-top:8px">
+            <code>escreva("texto");</code><code>var nome = "Vessie";</code>
+            <code>se (cond) { ... }</code><code>gui.notify("título","texto","success");</code>
+            <code>file.write("doc.txt", "conteúdo");</code><code>VL.run('h', ...);</code>
+            <code>VL.wasm.compile(bytes);</code><code>VL.gpu.compute({code});</code>
+            <code>VL.app.list();</code><code>VL.mobile.fit();</code>
+          </div>
+        </details>
+      </div>`, 860, 620);
+
+    const nameInput = win.querySelector('.cp-name');
+    const codeInput = win.querySelector('.cp-code');
+    const output = win.querySelector('.cp-output');
+    const appsBox = win.querySelector('.cp-apps');
     const statsBox = win.querySelector('.cp-stats');
-    const regInfo = win.querySelector('.cp-reginfo');
-    function refresh() {
+    let currentId = null;
+
+    const studio = () => window.VL?.app || null;
+    function log(text) { output.textContent = String(text ?? ''); }
+
+    function select(app) {
+      currentId = app?.id || null;
+      nameInput.value = app?.name || '';
+      codeInput.value = app?.code || (studio()?.template || '');
+      log('');
+      [...appsBox.children].forEach((row) => row.classList.toggle('sel', row.dataset.id === currentId));
+    }
+
+    function renderApps() {
+      appsBox.replaceChildren();
+      const apps = studio()?.list() || [];
+      if (!apps.length) {
+        const empty = document.createElement('p');
+        empty.style.cssText = 'color:var(--dim);font-size:.74rem;margin:4px';
+        empty.textContent = 'Nenhum app. Clique em “Novo aplicativo”.';
+        appsBox.appendChild(empty);
+        return;
+      }
+      apps.forEach((app) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.dataset.id = app.id;
+        row.style.cssText = 'text-align:left;background:rgba(255,255,255,.04);border:1px solid var(--hairline);color:var(--text);border-radius:7px;padding:7px 9px;font-size:.78rem;cursor:pointer';
+        row.textContent = `${app.icon || '🧩'} ${app.name}${app.pinned ? ' 📌' : ''}`;
+        row.onclick = () => select(app);
+        appsBox.appendChild(row);
+      });
+      if (currentId) select(studio().get(currentId) || apps[0]);
+      else select(apps[0]);
+    }
+
+    function refreshStats() {
       statsBox.replaceChildren();
       const st = kernelStats();
       const cards = st
         ? [['Processos', String(st.processes)], ['Memória', `${st.memoryUsed}/${st.memoryTotal} MB`], ['Sessão', `${st.uptimeMin} min`], ['Logs', String(st.logs)]]
         : [['Kernel', 'offline']];
-      cards.forEach(([k, v]) => {
-        const d = document.createElement('div');
-        d.style.cssText = 'background:rgba(255,255,255,.03);border:1px solid var(--hairline);border-radius:8px;padding:8px 10px';
-        const l = document.createElement('div');
-        l.style.cssText = 'color:var(--dim);font-size:.66rem;text-transform:uppercase;letter-spacing:.05em';
-        l.textContent = k;
+      cards.forEach(([key, value]) => {
+        const card = document.createElement('div');
+        card.style.cssText = 'background:rgba(255,255,255,.03);border:1px solid var(--hairline);border-radius:8px;padding:8px 10px';
+        const label = document.createElement('div');
+        label.style.cssText = 'color:var(--dim);font-size:.66rem;text-transform:uppercase;letter-spacing:.05em';
+        label.textContent = key;
         const val = document.createElement('div');
         val.style.cssText = 'font-size:.95rem;font-weight:700';
-        val.textContent = v;
-        d.append(l, val);
-        statsBox.appendChild(d);
+        val.textContent = value;
+        card.append(label, val);
+        statsBox.appendChild(card);
       });
-      try {
-        const reg = window.VessieOS && window.VessieOS.PathRegistry;
-        regInfo.textContent = reg ? `${reg.list().length} entrada(s) no registro de executáveis.` : '';
-      } catch { regInfo.textContent = ''; }
     }
-    refresh();
-    win.querySelector('[data-cp="refresh"]').onclick = () => { refresh(); toast('Painel atualizado.', 'success'); };
-    win.querySelector('[data-cp="theme"]').onclick = () => {
-      try {
-        if (typeof window.setVessieTheme === 'function') window.setVessieTheme('dark');
-        toast('🌙 Tema escuro (único tema do VessieOS).', 'success');
-      } catch { toast('Não foi possível aplicar o tema.', 'error'); }
+
+    function requireStudio() {
+      if (studio()) return studio();
+      toast('Runtime/VL indisponível nesta sessão.', 'error');
+      return null;
+    }
+
+    win.querySelector('[data-cp="refresh"]').onclick = () => { refreshStats(); renderApps(); toast('Painel atualizado.', 'success'); };
+    win.querySelector('[data-cp="new"]').onclick = () => {
+      const api = requireStudio(); if (!api) return;
+      const name = prompt('Nome do novo aplicativo:', 'Meu App');
+      if (!name || !name.trim()) return;
+      const app = api.create({ name: name.trim() });
+      renderApps(); select(app);
+      toast(`App "${app.name}" criado.`, 'success');
     };
-    win.querySelector('[data-cp="registry"]').onclick = () => {
-      try {
-        const mod = window.VessieOS && window.VessieOS.modules && window.VessieOS.modules.executeExes;
-        if (mod && typeof mod.open === 'function') mod.open();
-        else toast('Execute Exes indisponível.', 'error');
-      } catch { toast('Execute Exes indisponível.', 'error'); }
+    win.querySelector('[data-cp="save"]').onclick = () => {
+      const api = requireStudio(); if (!api || !currentId) return;
+      api.update(currentId, { name: nameInput.value.trim() || 'App', code: codeInput.value });
+      renderApps(); toast('Aplicativo salvo.', 'success');
     };
+    win.querySelector('[data-cp="run"]').onclick = () => {
+      const api = requireStudio(); if (!api || !currentId) return;
+      api.update(currentId, { name: nameInput.value.trim() || 'App', code: codeInput.value });
+      const result = api.run(currentId);
+      log(result.error ? `ERRO: ${result.error}` : [result.output, ...result.logs].filter(Boolean).join('\n') || '(sem saída)');
+      toast(result.error ? 'Erro ao executar.' : 'Aplicativo executado.', result.error ? 'error' : 'success');
+    };
+    win.querySelector('[data-cp="pin"]').onclick = () => {
+      const api = requireStudio(); if (!api || !currentId) return;
+      const app = api.get(currentId);
+      api.pin(currentId, !app.pinned);
+      renderApps(); toast(app.pinned ? 'Fixado no Menu Iniciar.' : 'Removido do Menu Iniciar.', 'success');
+    };
+    win.querySelector('[data-cp="desktop"]').onclick = () => {
+      const api = requireStudio(); if (!api || !currentId) return;
+      try {
+        const path = api.exportToVfs(currentId, typeof VFS !== 'undefined' && VFS.userDir ? VFS.userDir('Área de Trabalho') : 'Desktop');
+        window.VessieDesktop?.sync();
+        toast(`Ícone criado na área de trabalho: ${path.split('/').pop()}`, 'success');
+      } catch (err) { toast(String(err?.message || err), 'error'); }
+    };
+    win.querySelector('[data-cp="export"]').onclick = () => {
+      const api = requireStudio(); if (!api || !currentId) return;
+      try { toast(`Exportado para ${api.exportToVfs(currentId)}`, 'success'); }
+      catch (err) { toast(String(err?.message || err), 'error'); }
+    };
+    win.querySelector('[data-cp="delete"]').onclick = () => {
+      const api = requireStudio(); if (!api || !currentId) return;
+      const app = api.get(currentId);
+      if (!confirm(`Excluir "${app.name}"?`)) return;
+      api.remove(currentId); currentId = null; renderApps(); toast('Aplicativo excluído.', 'success');
+    };
+
+    refreshStats();
+    renderApps();
     return win;
   }
 

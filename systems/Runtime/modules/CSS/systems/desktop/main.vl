@@ -1,0 +1,36 @@
+/* VL 1.0
+path: CSS/systems/desktop/main.css
+type: style
+*/
+/* Sistema: Desktop / Categoria: Interface */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* (Tema claro removido totalmente do VessieOS — sistema somente escuro.) */
+/* Redesign do app de Configurações (namespace vset-*) — importado depois de
+   base/main.css de propósito, pra vencer no empate de especificidade contra
+   as regras antigas .sett/.s-sec/.wg/.wt que ainda existem lá. */
+
+/* Regras dos 155 micro-sistemas (visual/acessibilidade/gamehub/widgets) —
+   importado por último para poder sobrescrever com segurança quando um
+   sistema estiver ativo (ex: vsys-high-contrast, vsys-reduce-motion). */
+
+/* Compatibilidade com dispositivos móveis — ver comentário no topo do
+   arquivo sobre por que este import vem por último. */
+

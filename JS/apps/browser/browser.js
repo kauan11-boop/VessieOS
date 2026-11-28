@@ -92,7 +92,7 @@ function openBrowser(initialUrl, initialTitle) {
   };
 
   // Atalhos de teclado para mudar modo (Ctrl+Shift+M para Firefox, Ctrl+Shift+E para Edge)
-  root.addEventListener('keydown', (e) => {
+  window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'M') {
       e.preventDefault();
       window.setBrowserCompatMode('firefox');
