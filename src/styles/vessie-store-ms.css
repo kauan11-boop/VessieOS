@@ -1,0 +1,101 @@
+/* Vessie-Store estilo Microsoft Store (print): tema claro, topbar com
+   busca, rail de seções, hero escuro com colagem de tiles, grade "Em alta"
+   com avaliações. Namespace .ms-*. */
+
+.ms-root { flex: 1; display: flex; flex-direction: column; min-height: 0; background: #f3f3f3; color: #1b1b1b; }
+.ms-topbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #e0e0e0; flex: none; flex-wrap: wrap; }
+.ms-logo { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: #1b1b1b; font-size: .95rem; }
+.ms-search { flex: 1; max-width: 420px; display: flex; align-items: center; gap: 8px; padding: 8px 13px; border-radius: 999px; background: #fff; border: 1px solid rgba(0,0,0,.18); }
+.ms-search:focus-within { border-color: #0067c0; box-shadow: 0 0 0 2px rgba(0,103,192,.25); }
+.ms-search input { flex: 1; min-width: 0; background: none; border: none; outline: none; color: #1b1b1b; font-size: .86rem; }
+.ms-wallet { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #fff4cf; border: 1px solid #e6cf7a; color: #6b5500; font-weight: 700; font-size: .8rem; margin-left: auto; }
+.ms-earn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 999px; background: #0067c0; color: #fff; font-weight: 600; font-size: .8rem; }
+.ms-earn:hover { background: #005da6; }
+
+.ms-body { flex: 1; display: flex; min-height: 0; }
+.ms-rail { width: 82px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; background: #f9f9f9; border-right: 1px solid #e7e7e7; }
+.ms-rail-item { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 11px 4px; border-radius: 7px; color: #444; font-size: .68rem; }
+.ms-rail-item:hover { background: rgba(0,0,0,.05); }
+.ms-rail-item.ac { background: #e7e7e7; color: #1b1b1b; font-weight: 600; }
+.ms-main { flex: 1; min-width: 0; overflow-y: auto; padding: 20px 26px 28px; scrollbar-width: thin; scrollbar-color: rgba(0,0,0,.3) transparent; }
+.ms-main::-webkit-scrollbar { width: 9px; }
+.ms-main::-webkit-scrollbar-thumb { background: rgba(0,0,0,.28); border-radius: 6px; }
+
+.ms-hero { display: flex; gap: 18px; align-items: center; padding: 26px 30px; border-radius: 10px; color: #fff; background: linear-gradient(115deg, #0b2a4a 0%, #123c63 55%, #0b2a4a 100%); overflow: hidden; }
+.ms-hero-text { flex: 1; min-width: 0; }
+.ms-hero-text h2 { font-size: 1.7rem; font-weight: 700; margin-bottom: 8px; }
+.ms-hero-text p { color: rgba(255,255,255,.82); font-size: .92rem; margin-bottom: 16px; line-height: 1.55; }
+.ms-hero-collage { display: grid; grid-template-columns: repeat(4, 58px); gap: 10px; flex: none; }
+.ms-collage-tile { width: 58px; height: 58px; border-radius: 12px; display: grid; place-items: center; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+.ms-collage-tile:nth-child(odd) { transform: rotate(-4deg); }
+.ms-collage-tile:nth-child(even) { transform: rotate(4deg) translateY(5px); }
+
+.ms-sec-head { display: flex; align-items: center; justify-content: space-between; margin: 24px 0 12px; }
+.ms-sec-head h3 { font-size: 1.05rem; font-weight: 600; }
+.ms-sec-title-sm { font-size: .98rem; font-weight: 600; margin: 24px 0 12px; }
+.ms-link { display: inline-flex; align-items: center; gap: 3px; color: #0067c0; font-size: .82rem; font-weight: 600; padding: 4px 2px; }
+.ms-link:hover { text-decoration: underline; }
+.ms-feat-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: thin; scrollbar-color: rgba(0,0,0,.3) transparent; }
+.ms-feat-card { flex: none; width: 168px; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 18px 16px; border-radius: 9px; background: #fff; border: 1px solid #e4e4e4; text-align: left; }
+.ms-feat-card:hover { border-color: #0067c0; box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+.ms-feat-icon { width: 54px; height: 54px; border-radius: 12px; display: grid; place-items: center; }
+.ms-feat-card b { font-size: .9rem; }
+.ms-feat-card small { color: #605e5c; font-size: .76rem; }
+
+.ms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 14px; }
+.ms-card { display: flex; flex-direction: column; gap: 5px; padding: 18px; border-radius: 9px; background: #fff; border: 1px solid #e4e4e4; }
+.ms-card-icon { width: 56px; height: 56px; border-radius: 13px; display: grid; place-items: center; margin-bottom: 6px; }
+.ms-card-name { font-size: .95rem; }
+.ms-card-cat { color: #605e5c; font-size: .76rem; }
+.ms-stars { display: inline-flex; gap: 1px; margin: 1px 0 3px; }
+.ms-card-desc { color: #444; font-size: .8rem; line-height: 1.5; flex: 1; }
+.ms-card-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.ms-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 15px; border-radius: 5px; font-weight: 600; font-size: .82rem; }
+.ms-btn.primary { background: #0067c0; color: #fff; }
+.ms-btn.primary:hover:not(:disabled) { background: #005da6; }
+.ms-btn.primary:disabled { opacity: .5; cursor: default; }
+.ms-btn.light { background: #fff; color: #0b2a4a; }
+.ms-btn.ghost { background: #f3f3f3; color: #1b1b1b; border: 1px solid #d6d6d6; }
+.ms-btn.ghost:hover { background: #e9e9e9; }
+.ms-btn.icon { padding: 8px; background: transparent; color: #8a2b2b; border: 1px solid #e0e0e0; }
+.ms-btn.icon:hover { background: #fdeeee; }
+.ms-installed-tag { font-size: .76rem; color: #107c10; font-weight: 700; }
+
+.ms-page-title { font-size: 1.5rem; font-weight: 700; margin-bottom: 4px; }
+.ms-page-sub { color: #605e5c; font-size: .88rem; margin-bottom: 16px; }
+.ms-chips { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 18px; }
+.ms-chips button { padding: 7px 14px; border-radius: 999px; background: #fff; border: 1px solid #d6d6d6; color: #1b1b1b; font-size: .8rem; }
+.ms-chips button.on { background: #0067c0; border-color: #0067c0; color: #fff; font-weight: 600; }
+.ms-empty { color: #605e5c; font-size: .86rem; padding: 18px 2px; }
+.ms-gamehub-banner { display: flex; align-items: center; gap: 16px; width: 100%; text-align: left; padding: 20px 22px; margin-bottom: 20px; border-radius: 10px; color: #fff; background: linear-gradient(115deg,#1b2838,#2a475e); }
+.ms-gamehub-banner:hover { filter: brightness(1.12); }
+.ms-gamehub-banner span { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.ms-gamehub-banner b { font-size: 1.1rem; }
+.ms-gamehub-banner small { color: rgba(255,255,255,.78); font-size: .84rem; }
+.ms-history { list-style: none; display: flex; flex-direction: column; }
+.ms-history li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; background: #fff; border: 1px solid #e4e4e4; border-radius: 7px; margin-bottom: 7px; font-size: .85rem; }
+.ms-history b.earn { color: #107c10; } .ms-history b.spend { color: #a4262c; }
+.ms-help { max-width: 720px; }
+.ms-notice { display: flex; gap: 11px; padding: 15px 17px; border-radius: 9px; background: #fff8e5; border: 1px solid #f0d48a; color: #5c4a00; font-size: .86rem; line-height: 1.6; margin-bottom: 20px; }
+.ms-notice svg { flex: none; margin-top: 2px; }
+.ms-earn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 11px; margin-bottom: 8px; }
+.ms-earn-grid button { display: flex; align-items: center; gap: 9px; padding: 15px 16px; border-radius: 8px; background: #fff; border: 1px solid #e0e0e0; font-size: .86rem; text-align: left; }
+.ms-earn-grid button:hover { border-color: #0067c0; }
+.ms-earn-grid b { margin-left: auto; color: #107c10; }
+.ms-help-text { color: #444; font-size: .88rem; line-height: 1.6; margin-bottom: 14px; }
+.ms-help-actions { display: flex; gap: 9px; }
+
+@media (max-width: 700px) {
+  .ms-hero { flex-direction: column; align-items: flex-start; }
+  .ms-hero-collage { grid-template-columns: repeat(4, 46px); }
+  .ms-collage-tile { width: 46px; height: 46px; }
+  .ms-rail { width: 64px; }
+  .ms-rail-item span { display: none; }
+}
+
+/* Responsivo pela largura da janela */
+@container (max-width: 680px) {
+  .ms-rail { width: 64px; }
+  .ms-rail-item span { display: none; }
+  .ms-hero { flex-direction: column; align-items: flex-start; }
+}

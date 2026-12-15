@@ -1,7 +1,0 @@
-/* VL 1.0
-path: main.vl
-type: script
-*/
-VL.setManifest(VL_BUNDLE.manifest);
-VL.loadAll();
-VL.mobile.fit();

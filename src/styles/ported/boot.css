@@ -1,0 +1,15 @@
+/* Portado de CSS/components/boot.css — só o que src/styles.css ainda não tem.
+   Sobrescreve/acrescenta em .boot-screen/.boot-logo/.boot-sub/.boot-spin
+   (já usados por src/components/BootLogin.tsx). Tokens de styles.css:
+   --a/--a2/--ease. --z-boot não existe na raiz atual → fallback. */
+.boot-screen { z-index: var(--z-boot, 10000); overflow: hidden; transition: opacity .8s var(--ease); isolation: isolate; }
+.boot-screen::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 60% 50% at 50% 40%, rgba(96, 165, 250, .22), transparent 60%), radial-gradient(ellipse 50% 40% at 70% 70%, rgba(167, 139, 250, .16), transparent 60%), radial-gradient(ellipse 40% 30% at 25% 80%, rgba(34, 211, 238, .10), transparent 60%); }
+.boot-screen.is-done { opacity: 0; pointer-events: none; }
+.boot-screen .boot-logo { position: relative; font-weight: 200; letter-spacing: .14em; text-indent: .14em; }
+.boot-screen .boot-logo::after { content: ""; position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); width: 84px; height: 2px; background: linear-gradient(90deg, transparent, var(--a), var(--a2), transparent); }
+.boot-screen .boot-sub { position: relative; margin-top: 34px; font-size: .72rem; font-weight: 500; letter-spacing: .5em; text-indent: .5em; text-transform: uppercase; color: #7a8294; }
+.boot-screen .boot-spin { position: relative; margin-top: 56px; border: 2px solid rgba(255, 255, 255, .08); border-top-color: var(--a); border-right-color: var(--a2); animation-duration: .9s; }
+@media (prefers-reduced-motion: reduce) {
+  .boot-screen { transition: none; }
+  .boot-screen .boot-spin { animation: none; }
+}

@@ -1,0 +1,14 @@
+/* Portado de CSS/components/desktop.css — extras sobre src/styles.css.
+   .desktop/.desktop-wallpaper/.icons-area/.desk-icon já estão em styles.css
+   (src/components/Desktop.tsx). Aqui: papel de parede em vídeo/iframe,
+   tamanhos dinâmicos de ícone (data-sz do legado) e estados que faltam. */
+.desktop-media-bg { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.desktop-media-bg video, .desktop-media-bg iframe { position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; transform: translate(-50%, -50%); object-fit: cover; min-width: 100%; min-height: 100%; border: none; pointer-events: none; }
+.desk-icon[data-sz="s"] { width: 80px; }
+.desk-icon[data-sz="m"] { width: 100px; }
+.desk-icon[data-sz="l"] { width: 130px; }
+.desk-icon[data-sz="xl"] { width: 160px; }
+.desk-icon-img { transition: transform .12s ease; }
+.desk-icon:hover .desk-icon-img { transform: scale(1.05); }
+.desk-icon.is-dragging { opacity: .6; z-index: 5; }
+.desk-icon-label--plain { background: transparent; text-shadow: 0 2px 8px rgba(0, 0, 0, .4); padding: 0; border-radius: 0; }

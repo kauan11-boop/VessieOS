@@ -1,0 +1,46 @@
+/* Portado de CSS/components/login.css — extras que src/styles.css não tem.
+   O cartão base (.login-content vidro, .l-inp, .l-btn) já está em styles.css
+   e NÃO é redefinido aqui. O legado escondia a tela inteira até .is-visible
+   (opacity/visibility !important); o React atual (BootLogin.tsx) anima só o
+   cartão com .is-ready e mantém a tela visível — por isso aqui entra apenas
+   o alias .is-visible no MESMO efeito do .is-ready, sem esconder a tela. */
+.login-screen { z-index: var(--z-login, 8000); isolation: isolate; }
+.login-screen.is-visible .login-content { opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0); }
+.login-wallpaper { position: absolute; inset: 0; z-index: 0; background-position: center; background-size: cover; background-color: #172238; transform: scale(1.01); filter: saturate(1.08) contrast(1.04); pointer-events: none; }
+
+/* Variante translúcida legada (.lc): cartão transparente sobre o papel de parede */
+.login-content--bare { background: transparent; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 12px 16px; }
+.login-content--bare .l-inp { border-color: rgba(255, 255, 255, .62); border-radius: 4px; background: rgba(255, 255, 255, .9); color: #182235; min-height: 46px; }
+.login-content--bare .l-inp:focus { border-color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .38); }
+.login-content--bare .l-btn { border: 1px solid rgba(255, 255, 255, .4); border-radius: 4px; background: rgba(18, 34, 58, .72); min-width: 160px; min-height: 44px; }
+.login-content--bare .l-btn:hover { background: rgba(35, 70, 112, .84); filter: none; }
+.login-content--bare .l-btn:active { transform: scale(.98); }
+
+/* Avatar clicável (legado: hover realça, <img> preenche o círculo) */
+.login-content .l-av { cursor: pointer; overflow: hidden; }
+.login-content .l-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.login-content .l-av:hover { box-shadow: 0 14px 34px rgba(0, 0, 0, .45), 0 0 0 4px rgba(255, 255, 255, .18); }
+.login-content .l-av:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* Marca em linha (rodapé esquerdo+direito do legado) — styles.css usa coluna */
+.login-brand--row { left: 28px; right: 28px; flex-direction: row; align-items: center; justify-content: space-between; z-index: 3; }
+
+/* Tela de bloqueio (lock screen) — não existe no React atual, pronta p/ uso */
+.login-lock-info { position: absolute; z-index: 3; bottom: max(28px, env(safe-area-inset-bottom)); left: max(36px, env(safe-area-inset-left)); display: grid; gap: 8px; width: min(340px, calc(100vw - 32px)); color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, .55); pointer-events: none; transition: opacity .2s ease, visibility .2s ease; }
+.login-screen.is-visible .login-lock-info { opacity: 0; visibility: hidden; }
+.login-lock-time { font-size: clamp(2.7rem, 7vw, 5.2rem); font-weight: 300; letter-spacing: -.045em; line-height: 1; font-variant-numeric: tabular-nums; }
+.login-lock-date { margin-bottom: 10px; font-size: clamp(1rem, 2vw, 1.35rem); }
+.login-lock-card { padding: 10px 12px; border: 1px solid rgba(255, 255, 255, .18); border-radius: 8px; background: rgba(12, 18, 29, .48); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.login-lock-card strong { display: block; margin-bottom: 3px; font-size: .8rem; font-weight: 600; }
+.login-lock-card span { color: rgba(255, 255, 255, .85); font-size: .76rem; line-height: 1.4; }
+.login-continue { margin-top: 16px; padding: 7px 12px; border: 1px solid rgba(255, 255, 255, .65); border-radius: 4px; background: rgba(10, 16, 27, .42); color: #fff; font-size: .78rem; cursor: pointer; pointer-events: auto; }
+.login-continue:hover { background: rgba(10, 16, 27, .62); }
+
+@media (max-width: 560px) {
+  .login-brand--row { right: 16px; bottom: 12px; font-size: .68rem; }
+  .login-lock-info { bottom: max(52px, env(safe-area-inset-bottom)); left: 18px; }
+  .login-lock-card { max-width: 300px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-wallpaper { transform: none; }
+}

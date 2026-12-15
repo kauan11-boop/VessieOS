@@ -1,0 +1,45 @@
+# Matriz de compatibilidade — Vessie PC Runtime
+
+> Regra (§21 do Prompt Master): **PASS só com evidência de execução**.
+> `PARTIAL` = executa até certo ponto com evidência; `FAIL` = testado e falhou;
+> `NOT IMPLEMENTED` = recurso inexistente (declarado, nunca disfarçado).
+> Atualizado em 2026-12-15 a partir de harness Node + testes automatizados do repo.
+
+## Detecção e seleção de backend (§4/§13)
+
+| Teste | Resultado | Evidência |
+|---|---|---|
+| Detecção MZ/NE/PE32/PE32+/ARM64/COM/desconhecido | **PASS** | `Web Assembly/scripts/test-detector.mjs` — 9/9, incl. header real do FNAF (PE32+ AMD64, entryRVA 0x1260) |
+| Seleção de backend (pe/retro/unsupported) | **PASS** | `runtime-manager.ts` + log `[DETECT]` no lançador |
+
+## Backends de execução
+
+| Backend | Alvo | Estado | Evidência / limite |
+|---|---|---|---|
+| PE x64 (engine própria, `Web Assembly/Biblioteca/engine`) | PE32+ AMD64 (Unity IL2CPP) | **PARTIAL** | Exe real executa ~93,9M steps no harness: carrega PE+UnityPlayer+GameAssembly reais (DllMain ok), mapeia `global-metadata.dat`, cria janela Win32. Bloqueio atual: factory `globalgamemanagers` não registrada (init CRT abortado no dispatch CFG) → fault antes do device D3D11/menu. Screenshot do menu: **NÃO VERIFICADO** |
+| PE x86 (engine PE x86 da Biblioteca) | PE32 I386 | **PARTIAL** | Engine e loader existem; nenhum exe PE32 real executado até aqui nesta sessão → sem PASS |
+| RetroTick (DOS/Win16/PE32 legado) | MZ, NE, COM, PE32 clássico | **PARTIAL** | Núcleo integrado (`engine/retrotick`, CC0); executáveis de teste reais não validados nesta rodada |
+| ARM64/IA64 | PE ARM | **NOT IMPLEMENTED** | Detector rejeita honestamente (`unsupported`) |
+
+## Subsistemas
+
+| Subsistema | Estado | Evidência / limite |
+|---|---|---|
+| Loader PE (seções, relocs DIR64, imports, delay-load, TLS, DllMain de dependências) | **PARTIAL** | Carrega UnityPlayer/GameAssembly/baselib reais e religa IATs; DllMain da UnityPlayer aborta no CFG (ver acima) |
+| Kernel32 (memória, heap, arquivos VFS, threads, sync, módulos) | **PARTIAL** | Handlers reais exercitados pelo guest até 93,9M steps; `FreeLibrary` com unload real |
+| User32 (janelas, mensagens, DispatchMessage síncrono, monitores) | **PARTIAL** | Janela real criada pelo guest; loop de mensagens mínimo funcional |
+| GDI32 | **PARTIAL** | Caps/stubs seguros; sem BitBlt real de guest ainda |
+| Áudio WinMM (`handlers/audio.ts`) | **PARTIAL** | Superfície waveOut mapeada; sem AudioContext = no-op logado (por desenho) |
+| Rede WS2_32 | **NOT IMPLEMENTED** (além de stubs) | Sem sockets reais (restrição do navegador); backend externo exigiria autorização explícita |
+| DXGI/D3D11 (renderer por software) | **PARTIAL** | Clear+Present provados por teste (`test-soft-present.mjs` PASS, frame RGBA correto no sink); sem execução DXBC — shaders são passthrough (sem shading correto) |
+| VFS do guest (arquivos da pasta do jogo) | **PARTIAL** | Monta pasta importada/download (teto por hardware); persistência entre sessões via Explorer/IndexedDB fora do escopo do engine |
+| Recuperação de faults (memória de estratégias) | **PARTIAL** | `recovery.ts` ativo no frame (map-on-demand com guardas); skip-instruction desligado até a CPU expor comprimento decodificado |
+
+## Honestidade de escopo
+
+- Nenhum backend externo (Boxedwine/Wine/v86) está integrado — estudados na auditoria
+  (§18), com licenças verificadas (ver `LICENSES/NOTICE.md`); o único x64 funcional
+  em navegador hoje seria via Puter/gex (AGPL-3.0), não adotado.
+- Sem toolchain Rust/Emscripten neste ambiente: os módulos WASM atuais são
+  montados byte-a-byte (`wasm-sync.mjs`) e usados onde há ganho comprovado
+  (fingerprints); o hot-loop permanece em TS/JIT.

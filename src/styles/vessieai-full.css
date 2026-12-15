@@ -1,0 +1,269 @@
+/* Vessie IA completa + LM Studio — estilos isolados (prefixo vai-).
+   Paleta do legado (JS/apps/vessie-ai/vessie-ai.js): fundo #0d0d12/#08080c,
+   painéis #15151c, bordas #252530, gradiente #9b5de5 → #f15bb5. */
+
+.vai-root {
+  --vai-bg: #0d0d12;
+  --vai-bg-2: #08080c;
+  --vai-panel: #15151c;
+  --vai-panel-2: #111118;
+  --vai-border: #252530;
+  --vai-text: #e8e8ef;
+  --vai-dim: #9aa0b0;
+  --vai-pink: #f15bb5;
+  --vai-purple: #9b5de5;
+  --vai-grad: linear-gradient(135deg, #9b5de5, #f15bb5);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--vai-bg);
+  color: var(--vai-text);
+  font-size: .88rem;
+}
+
+/* ---------- cabeçalho ---------- */
+.vai-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--vai-panel);
+  border-bottom: 1px solid var(--vai-border);
+  flex: none;
+}
+.vai-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--vai-grad);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex: none;
+}
+.vai-title { display: flex; flex-direction: column; min-width: 0; }
+.vai-title strong { font-size: 1rem; line-height: 1.2; white-space: nowrap; }
+.vai-title small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .72rem;
+  color: var(--vai-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vai-dot { width: 8px; height: 8px; border-radius: 50%; background: #6b7080; flex: none; }
+.vai-dot.on { background: #2ecc71; box-shadow: 0 0 6px rgba(46, 204, 113, .8); }
+.vai-dot.off { background: #e74c3c; }
+.vai-dot.wait { background: #f1c40f; animation: vai-pulse 1s ease-in-out infinite; }
+@keyframes vai-pulse { 50% { opacity: .35; } }
+.vai-head-actions { margin-left: auto; display: inline-flex; gap: 6px; flex: none; }
+.vai-iconbtn {
+  width: 32px; height: 32px; border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--vai-border); color: var(--vai-dim);
+}
+.vai-iconbtn:hover { color: #fff; background: #31313f; }
+
+/* ---------- painel LM Studio ---------- */
+.vai-settings {
+  flex: none;
+  padding: 12px 16px;
+  background: var(--vai-panel-2);
+  border-bottom: 1px solid var(--vai-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vai-settings-head {
+  display: flex; align-items: center; gap: 7px;
+  font-size: .72rem; text-transform: uppercase; letter-spacing: 1px; color: var(--vai-dim);
+}
+.vai-settings-head .vai-chev { margin-left: auto; }
+.vai-settings-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.vai-url {
+  flex: 1 1 200px;
+  min-width: 0;
+  background: var(--vai-bg-2);
+  border: 1px solid var(--vai-border);
+  border-radius: 8px;
+  color: #fff;
+  padding: 9px 12px;
+  font-size: .82rem;
+  outline: none;
+}
+.vai-url:focus { border-color: var(--vai-purple); }
+.vai-test {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--vai-border);
+  color: var(--vai-text);
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-size: .8rem;
+  cursor: pointer;
+  flex: none;
+}
+.vai-test:hover:not(:disabled) { background: #31313f; }
+.vai-test:disabled { opacity: .55; cursor: default; }
+.vai-spin { animation: vai-spin 1s linear infinite; }
+@keyframes vai-spin { to { transform: rotate(360deg); } }
+.vai-model { display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--vai-dim); }
+.vai-model select {
+  flex: 1; min-width: 0;
+  background: var(--vai-bg-2); color: #fff;
+  border: 1px solid var(--vai-border); border-radius: 8px;
+  padding: 8px 10px; font-size: .78rem; outline: none;
+}
+.vai-hint { font-size: .7rem; line-height: 1.5; color: var(--vai-dim); margin: 0; }
+.vai-hint code { color: #dec7ff; font-family: Consolas, monospace; font-size: .68rem; }
+
+/* ---------- bolhas ---------- */
+.vai-msgs {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--vai-bg-2);
+}
+.vai-row { display: flex; gap: 9px; max-width: 100%; }
+.vai-row.user { justify-content: flex-end; }
+.vai-row.ai { justify-content: flex-start; align-items: flex-start; }
+.vai-mini-avatar {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--vai-grad);
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; flex: none; margin-top: 2px;
+}
+.vai-aiwrap { display: flex; flex-direction: column; gap: 3px; max-width: 82%; min-width: 0; }
+.vai-bubble {
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: .86rem;
+  line-height: 1.5;
+  word-break: break-word;
+}
+.vai-bubble.user {
+  background: var(--vai-grad);
+  color: #fff;
+  border-bottom-right-radius: 3px;
+  max-width: 82%;
+  white-space: pre-wrap;
+}
+.vai-bubble.ai {
+  background: var(--vai-panel);
+  border: 1px solid var(--vai-border);
+  border-bottom-left-radius: 3px;
+}
+.vai-source { font-size: .64rem; color: var(--vai-dim); padding-left: 4px; }
+.vai-text { white-space: pre-wrap; }
+
+.vai-typing { display: inline-flex; gap: 4px; align-items: center; padding: 2px 0; }
+.vai-typing i {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--vai-dim);
+  animation: vai-blink 1.2s ease-in-out infinite;
+}
+.vai-typing i:nth-child(2) { animation-delay: .2s; }
+.vai-typing i:nth-child(3) { animation-delay: .4s; }
+@keyframes vai-blink { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+
+/* bloco de código dentro da bolha */
+.vai-codeblock {
+  display: block;
+  background: #000;
+  border: 1px solid #333;
+  border-radius: 8px;
+  margin: 8px 0;
+  overflow: hidden;
+}
+.vai-codehead {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 10px;
+  font-size: .65rem; text-transform: uppercase; letter-spacing: .4px;
+  color: #8a8fa3; border-bottom: 1px solid #222;
+}
+.vai-copy {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: #252530; color: #e8e8ef;
+  border-radius: 6px; padding: 3px 9px;
+  font-size: .68rem; text-transform: none; letter-spacing: 0;
+  cursor: pointer; flex: none;
+}
+.vai-copy:hover { background: #35354a; }
+.vai-pre {
+  margin: 0; padding: 10px 12px;
+  color: #7ee787; font: .76rem/1.55 Consolas, "Courier New", monospace;
+  overflow-x: auto; white-space: pre;
+}
+
+/* ---------- sugestões rápidas ---------- */
+.vai-suggestions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px 0;
+  overflow-x: auto;
+  background: var(--vai-panel);
+}
+.vai-chip {
+  flex: none;
+  background: var(--vai-bg-2);
+  border: 1px solid var(--vai-border);
+  color: #dec7ff;
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: .76rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.vai-chip:hover:not(:disabled) { border-color: var(--vai-purple); color: #fff; }
+.vai-chip:disabled { opacity: .45; cursor: default; }
+
+/* ---------- entrada ---------- */
+.vai-inputrow {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  background: var(--vai-panel);
+  border-top: 1px solid var(--vai-border);
+}
+.vai-input {
+  flex: 1; min-width: 0;
+  background: var(--vai-bg-2);
+  border: 1px solid var(--vai-border);
+  border-radius: 10px;
+  color: #fff;
+  padding: 11px 14px;
+  font-size: .86rem;
+  outline: none;
+}
+.vai-input:focus { border-color: var(--vai-purple); }
+.vai-send, .vai-stop {
+  flex: none;
+  border-radius: 10px;
+  padding: 0 18px;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+.vai-send { background: var(--vai-grad); color: #fff; border: none; }
+.vai-send:hover:not(:disabled) { filter: brightness(1.12); }
+.vai-send:disabled { opacity: .45; cursor: default; }
+.vai-stop { background: var(--vai-border); color: var(--vai-pink); border: 1px solid var(--vai-pink); }
+
+.vai-msgs::-webkit-scrollbar, .vai-suggestions::-webkit-scrollbar { height: 8px; width: 8px; }
+.vai-msgs::-webkit-scrollbar-thumb, .vai-suggestions::-webkit-scrollbar-thumb {
+  background: #2c2c38; border-radius: 4px;
+}
+
+@media (max-width: 560px) {
+  .vai-aiwrap, .vai-bubble.user { max-width: 92%; }
+  .vai-head { padding: 10px 12px; }
+  .vai-msgs { padding: 12px; }
+}

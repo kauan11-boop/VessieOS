@@ -1,0 +1,101 @@
+/* Portado de CSS/systems/micro-systems.css (155 micro-sistemas do legado)
+   Ativação: classes vsys-* em <html> (document.documentElement.classList)
+   continuam válidas no React. Seletores adaptados ao markup atual:
+     #desktop → .desktop | .taskbar → #tb | .desktop-icon → .desk-icon
+     .notification → .n-item | .context-menu-item → .ctx-menu button
+     .file-item.selected → .exp-item.sel | .st-* (Game Hub legado) mantido
+     + alias .game-hub para o Game Hub atual (src/apps/extra.tsx)
+   Tokens do legado ausentes em styles.css (--space-*, --font-size-*, --r-*,
+   --shadow-3, --z-*, --motion-*, --acc-glow*, --surface-2) via fallback.
+   Omitido de propósito: `* { transition-delay: var(--vsys-tooltip-delay) }`
+   global do legado — aqui escopado em .os-root para não vazar p/ fora do OS. */
+.os-root * { transition-delay: var(--vsys-tooltip-delay, initial); }
+
+/* ---------- Visual ---------- */
+html.vsys-crt .desktop { position: relative; }
+html.vsys-crt .desktop::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: var(--z-easter, 9999); background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .18) 0px, rgba(0, 0, 0, .18) 1px, transparent 1px, transparent 3px); mix-blend-mode: multiply; }
+html.vsys-film-grain .desktop::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: var(--z-easter, 9999); opacity: .05; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); animation: vsys-grain-shift .6s steps(4) infinite; }
+@keyframes vsys-grain-shift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-2%, 1%); } }
+html.vsys-vignette .desktop::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: calc(var(--z-easter, 9999) - 1); background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .55) 100%); }
+html.vsys-neon-boost { --acc-glow: rgba(96, 165, 250, .75); --acc-glow-2: rgba(167, 139, 250, .65); }
+html.vsys-colorblind-safe { --tl-close: #ef4444; --tl-max: #22c55e; }
+html.vsys-taskbar-blur-boost #tb { backdrop-filter: blur(28px) saturate(1.4); -webkit-backdrop-filter: blur(28px) saturate(1.4); }
+html.vsys-window-shadow-depth .window { box-shadow: var(--shadow-win-deep, 0 60px 120px rgba(0, 0, 0, .7), 0 4px 16px rgba(0, 0, 0, .55)) !important; }
+html.vsys-icon-glow .desk-icon-img svg, html.vsys-icon-glow .desk-icon-img img, html.vsys-icon-glow .desktop-icon i, html.vsys-icon-glow .desktop-icon img { filter: drop-shadow(0 0 8px var(--acc-glow, rgba(96, 165, 250, .42))); }
+html.vsys-animated-gradient-bg .desktop { background-image: linear-gradient(120deg, #0a0a16, #171730, #0a0a16, #1a1030); background-size: 300% 300%; animation: vsys-gradient-shift 18s ease infinite; }
+@keyframes vsys-gradient-shift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+html.vsys-holographic-shimmer .window, html.vsys-holographic-shimmer .glass-panel { position: relative; overflow: hidden; }
+html.vsys-holographic-shimmer .window::before { content: ""; position: absolute; inset: -50%; background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .08) 50%, transparent 60%); transform: translateX(-100%); transition: transform .8s var(--ease); pointer-events: none; }
+html.vsys-holographic-shimmer .window:hover::before { transform: translateX(100%); }
+html.vsys-chromatic-aberration .window.active { text-shadow: -1px 0 rgba(255, 0, 80, .35), 1px 0 rgba(0, 200, 255, .35); }
+.vsys-cursor-trail-dot { position: fixed; width: 6px; height: 6px; border-radius: 50%; background: var(--a2); box-shadow: 0 0 8px var(--a2); pointer-events: none; z-index: var(--z-easter, 9999); animation: vsys-trail-fade .6s ease-out forwards; transform: translate(-50%, -50%); }
+@keyframes vsys-trail-fade { to { opacity: 0; transform: translate(-50%, -50%) scale(.3); } }
+.vsys-cursor-glow-ring { position: fixed; top: 0; left: 0; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--a2); box-shadow: 0 0 16px var(--acc-glow-2, rgba(167, 139, 250, .35)); pointer-events: none; z-index: var(--z-easter, 9999); transition: transform .08s linear; }
+.vsys-particles-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+
+/* ---------- Performance ---------- */
+html.vsys-low-power *, html.vsys-low-bandwidth * { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+html.vsys-tab-hidden video { filter: brightness(.4); }
+html.vsys-anim-paused * { animation-play-state: paused !important; }
+.vsys-offscreen { content-visibility: auto; contain-intrinsic-size: 1px 200px; }
+
+/* ---------- UX ---------- */
+html.vsys-window-snap-enabled .window.dragging { transition: box-shadow var(--motion-fast, 120ms) var(--ease); }
+html.vsys-focus-mode .n-item, html.vsys-focus-mode .notification, html.vsys-focus-mode .vsys-widget:not(.vsys-pomodoro) { display: none !important; }
+html { zoom: var(--vsys-ui-scale, 1); }
+html.vsys-multiselect-enabled .exp-item.sel, html.vsys-multiselect-enabled .file-item.selected { outline: 2px solid var(--a2); outline-offset: -2px; }
+html.vsys-context-menu-enhanced .ctx-menu button svg, html.vsys-context-menu-enhanced .context-menu-item i { width: 18px; text-align: center; color: var(--a2); flex: none; }
+
+/* ---------- Acessibilidade ---------- */
+html.vsys-high-contrast { --text: #fff; --text-2: #fff; --border: rgba(255, 255, 255, .4); --border-strong: rgba(255, 255, 255, .7); filter: contrast(1.25); }
+html.vsys-dyslexia-font, html.vsys-dyslexia-font * { font-family: "Comic Sans MS", "Comic Sans", cursive, sans-serif !important; letter-spacing: .02em; }
+html.vsys-underline-links a { text-decoration: underline !important; }
+html.vsys-focus-outline-boost :focus-visible { outline: 3px solid var(--a3, #22d3ee) !important; outline-offset: 3px !important; }
+html.vsys-cursor-large, html.vsys-cursor-large * { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M2 2 L2 26 L9 20 L14 30 L18 28 L13 18 L22 18 Z' fill='white' stroke='black'/%3E%3C/svg%3E") 2 2, auto !important; }
+html.vsys-text-spacing { letter-spacing: .03em; word-spacing: .08em; line-height: 1.7; }
+html.vsys-reduce-motion *, html.vsys-reduce-motion *::before, html.vsys-reduce-motion *::after { animation: none !important; transition: none !important; }
+html { font-size: calc(1rem * var(--vsys-font-scale, 1)); }
+html.vsys-keyboard-nav :focus { outline: 3px dashed var(--a3, #22d3ee) !important; outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+html.vsys-sticky-ctrl, html.vsys-sticky-shift, html.vsys-sticky-alt { outline: 2px dotted var(--a2); outline-offset: -2px; }
+
+/* ---------- Segurança / Rede ---------- */
+html.vsys-privacy-blur .desktop, html.vsys-privacy-blur .window { filter: blur(20px); transition: filter var(--motion-base, 200ms) var(--ease); }
+html.vsys-offline #tb::before { content: "⚠ Offline"; position: absolute; top: -22px; left: 50%; transform: translateX(-50%); background: #f59e0b; color: #1a1a1a; font-size: var(--font-size-xs, .72rem); padding: 2px 10px; border-radius: var(--r-sm, 6px); white-space: nowrap; }
+
+/* ---------- Game Hub 3D (legado .st-*) + alias p/ .game-hub atual ---------- */
+.st-content, .game-hub { position: relative; }
+.st-3d-bg, .game-hub-3d-bg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; opacity: .55; pointer-events: none; border-radius: var(--r-lg, 14px); }
+html.vsys-gamehub-3d-disabled .st-3d-bg, html.vsys-gamehub-3d-disabled .game-hub-3d-bg { display: none; }
+.st-content .st-grid, .st-content .st-hero, .st-content .st-empty, .game-hub > *:not(.st-3d-bg):not(.game-hub-3d-bg) { position: relative; z-index: 1; }
+.gh-play-bezel { position: relative; width: 100%; height: 100%; border-radius: var(--r-lg, 14px); overflow: hidden; background: #05050a; }
+.gh-play-3d { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; opacity: .8; }
+.vsys-fps-overlay { position: fixed; top: 12px; right: 12px; z-index: var(--z-widget, 1600); background: var(--acrylic-strong); color: var(--a3, #22d3ee); font-family: monospace; font-size: var(--font-size-sm, .82rem); padding: 4px 10px; border-radius: var(--r-sm, 6px); border: 1px solid var(--border); pointer-events: none; }
+
+/* ---------- Widgets flutuantes ---------- */
+.vsys-widget { position: fixed; bottom: var(--space-5, clamp(24px, 1.8vw, 32px)); right: var(--space-5, clamp(24px, 1.8vw, 32px)); width: 280px; max-width: calc(100vw - 24px); max-height: 60vh; background: var(--acrylic-strong); backdrop-filter: blur(var(--vsys-frost-blur, 18px)) saturate(1.3); -webkit-backdrop-filter: blur(var(--vsys-frost-blur, 18px)) saturate(1.3); border: 1px solid var(--border-strong); border-radius: var(--r-lg, 14px); box-shadow: var(--shadow-3, var(--shadow-2)); z-index: var(--z-widget, 1600); display: flex; flex-direction: column; color: var(--text); font-size: var(--font-size-sm, .82rem); animation: vsys-widget-in var(--motion-slow, 360ms) var(--ease); }
+@keyframes vsys-widget-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.vsys-widget-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3, clamp(12px, .9vw, 16px)) var(--space-4, clamp(16px, 1.2vw, 22px)); border-bottom: 1px solid var(--hairline); font-weight: 600; }
+.vsys-widget-head svg, .vsys-widget-head i { color: var(--a2); margin-right: var(--space-2, clamp(8px, .6vw, 10px)); }
+.vsys-widget-head > span:first-child { display: inline-flex; align-items: center; min-width: 0; }
+.vsys-widget-close { background: none; border: none; color: var(--dim); font-size: var(--font-size-lg, 1.08rem); cursor: pointer; line-height: 1; padding: 4px; }
+.vsys-widget-close:hover { color: var(--text); }
+.vsys-widget-body { padding: var(--space-4, clamp(16px, 1.2vw, 22px)); overflow-y: auto; min-height: 0; }
+.vsys-widget-body input, .vsys-widget-body select, .vsys-widget-body textarea { width: 100%; background: var(--surface-2, rgba(255, 255, 255, .075)); border: 1px solid var(--border); border-radius: var(--r-sm, 6px); color: var(--text); padding: var(--space-2, clamp(8px, .6vw, 10px)) var(--space-3, clamp(12px, .9vw, 16px)); font-size: var(--font-size-sm, .82rem); margin-bottom: var(--space-2, clamp(8px, .6vw, 10px)); font-family: inherit; }
+.vsys-sticky-notes textarea { min-height: 140px; resize: vertical; }
+.vsys-notes-input { display: flex; gap: var(--space-2, clamp(8px, .6vw, 10px)); }
+.vsys-notes-input input { flex: 1; margin-bottom: 0; }
+.vsys-notes-input button, .vsys-task-list input, .vsys-pomodoro-toggle { background: var(--a2); color: #0a0a12; border: none; border-radius: var(--r-sm, 6px); padding: var(--space-2, clamp(8px, .6vw, 10px)) var(--space-3, clamp(12px, .9vw, 16px)); cursor: pointer; font-weight: 600; font-family: inherit; }
+.vsys-note-item, .vsys-task-item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2, clamp(8px, .6vw, 10px)); padding: var(--space-2, clamp(8px, .6vw, 10px)) 0; border-bottom: 1px solid var(--hairline); }
+.vsys-task-item .done { text-decoration: line-through; color: var(--muted); }
+.vsys-pomodoro-phase { text-align: center; color: var(--dim); text-transform: uppercase; font-size: var(--font-size-xs, .72rem); letter-spacing: .1em; }
+.vsys-pomodoro-time { text-align: center; font-size: var(--font-size-xl, 1.4rem); font-weight: 700; margin: var(--space-2, clamp(8px, .6vw, 10px)) 0; color: var(--a3, #22d3ee); font-variant-numeric: tabular-nums; }
+.vsys-pomodoro-toggle { width: 100%; }
+.vsys-calc-result, .vsys-conv-result { font-size: var(--font-size-lg, 1.08rem); color: var(--a3, #22d3ee); font-weight: 600; margin-top: var(--space-2, clamp(8px, .6vw, 10px)); }
+.vsys-cheatsheet ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-2, clamp(8px, .6vw, 10px)); }
+.vsys-console-viewer .vsys-widget-body { font-family: monospace; font-size: var(--font-size-xs, .72rem); max-height: 40vh; }
+.vsys-perf-hud { position: fixed; top: 12px; left: 12px; z-index: var(--z-widget, 1600); background: var(--acrylic-strong); color: var(--a3, #22d3ee); font-family: monospace; font-size: var(--font-size-xs, .72rem); padding: var(--space-2, clamp(8px, .6vw, 10px)) var(--space-3, clamp(12px, .9vw, 16px)); border-radius: var(--r-sm, 6px); border: 1px solid var(--border); pointer-events: none; line-height: 1.5; white-space: pre-line; }
+@media (prefers-reduced-motion: reduce) {
+  .vsys-particles-canvas, .vsys-cursor-trail-dot, .vsys-cursor-glow-ring { display: none !important; }
+  html.vsys-film-grain .desktop::before, html.vsys-animated-gradient-bg .desktop { animation: none; }
+}

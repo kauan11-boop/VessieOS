@@ -1,5 +1,7 @@
 # VessieOS
 
+> **VessieOS 2.0 — reconstruído em React + Vite + TypeScript.** O shell (boot → login → desktop, janelas arrastáveis/redimensionáveis, taskbar, Menu Iniciar, notificações) é uma aplicação React tipada em `src/`; o JavaScript/CSS vanilla anterior ficou arquivado nas pastas `JS/`, `CSS/`, `HTML/` e `systems/` (não entra no bundle). Rode com `npm install && npm run dev`.
+
 Sistema operacional web — desktop completo no navegador, com janelas arrastáveis, apps, IA local via LM Studio e hospedagem 100% estática, pronta para o **GitHub Pages**.
 
 ## ✨ Principais recursos
@@ -19,9 +21,15 @@ Sistema operacional web — desktop completo no navegador, com janelas arrastáv
 ```bash
 git clone https://github.com/<seu-usuario>/VessieOS.git
 cd VessieOS
-python -m http.server 8000
-# Acesse http://localhost:8000
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # gera dist/ (typecheck + bundle de produção)
+npm run preview    # serve o dist/ localmente
 ```
+
+> Estrutura nova: `index.html` (entry do Vite) → `src/main.tsx` → `src/App.tsx` (window manager) + `src/components/` (Desktop, Taskbar, StartMenu, Notifications, WindowFrame, BootLogin) + `src/apps/` (Explorador, Terminal, Vessie IA, Game Hub, Configurações, etc.) + `src/data/apps.tsx` (catálogo portado de `JS/core/main.js`). Requer Node 20.19+ ou 22.12+.
+
+> **Integração dos 20 subagents (legado → React):** cada domínio do legado vanilla foi portado para componentes React tipados — versões `*Full` em `src/apps/` (Explorador, Terminal, Vessie IA/LM Studio, Discord, Game Hub+coletor, Emulador EXE simulado, Configurações, Gerenciador de Tarefas, Browser, VessieLang Studio, VessieScript, Produtividade, Lojas, apps sistêmicos, Runtime .vl) registradas em `src/apps/index.tsx`; kernel em `src/os/` (`vfs.ts`, `vlInterpreter.ts`, `vessieScript.ts`, `coreServices.ts`, `appBridge.ts`, `runtimeInfo.ts`); widgets/palette/tray em `src/components/WidgetsSearch.tsx` (Ctrl+K); CSS restante do legado em `src/styles/ported/` (importado via `desktop-main.css`). Limitações honestas: `.exe` não executa no navegador, OAuth do Discord exigia backend, exemplos VessieLang J3/G5/FULL não rodam no interpretador B1, e FS do Explorador/Terminal ainda não compartilha o mesmo armazenamento que o `vfs.ts`. Headers `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: credentialless` estão no `vite.config.ts` (dev/preview) para `crossOriginIsolated`/SharedArrayBuffer em jogos WASM/WebGPU — em hospedagem estática de produção, configure os mesmos headers no servidor; jogos em iframe próprio também têm ponte `postMessage` (`vessie:hello/info/save/load/notify/open-app/fullscreen/exit`) com o sistema operacional.
 
 ### Publicar no GitHub Pages
 
@@ -30,6 +38,8 @@ python -m http.server 8000
 3. O site fica em `https://<seu-usuario>.github.io/<repositorio>/`
 
 > O arquivo `.nojekyll` já está incluso, e todos os caminhos internos (Service Worker, callback de OAuth, assets) são relativos — o projeto funciona tanto na raiz de um domínio quanto em um subcaminho de projeto do GitHub Pages.
+
+**Deploy automatizado (`.github/workflows/`):** push na `main` roda `deploy.yml` — `npm ci` → typecheck → build → publica `dist/` no GitHub Pages (em **Settings → Pages** escolha **GitHub Actions**). O `ci.yml` roda typecheck+build em todo push/PR sem publicar; o `dependabot.yml` abre PRs semanais de dependências. Para Cloudflare Pages/Netlify, o arquivo `public/_headers` já leva os headers COOP/COEP (crossOriginIsolated) e o cache dos assets.
 
 ### Pontos de entrada
 
@@ -70,6 +80,22 @@ Para configuração de OAuth (Discord/GitHub), integração com LM Studio e mais
 - A IA (LM Studio) precisa rodar localmente na máquina de quem acessa o site — não há backend de IA hospedado.
 - O sistema de módulos automáticos (`JS/kernel/module-system.js`) espera uma API de backend (`/api/modules/*`) que não existe neste projeto estático — hoje essa automação não funciona no GitHub Pages sem um servidor adicional.
 - Login via Discord/GitHub usa fluxo OAuth2 client-side; a troca de código por token do GitHub normalmente exige um backend (aqui o código é apenas armazenado, sem troca completa).
+
+## 🖥️ Vessie PC Runtime (execução de `.exe` no navegador)
+
+O ambiente executa executáveis Windows **diretamente no navegador**, sem BIOS,
+ISO ou instalação de sistema operacional: loader PE próprio + CPU x86/x64
+interpretada + camada de compatibilidade Win32 reimplementada
+(`Web Assembly/Biblioteca/`), com o RetroTick para DOS/Win16/PE32 legado.
+Tudo roda no cliente (iframe isolado); nenhum arquivo do usuário sai da máquina.
+
+- **Detecção automática** da arquitetura pela estrutura binária
+  (`detector.ts` + `runtime-manager.ts`), com diagnóstico `[DETECT]` no lançador.
+- **Matriz de compatibilidade honesta:** [`docs/compatibility-matrix.md`](docs/compatibility-matrix.md)
+  — PASS só com evidência de execução; limitações declaradas, sem suporte fingido.
+- **Licenças/atribuições:** [`LICENSES/NOTICE.md`](LICENSES/NOTICE.md).
+- Testes: `node "Web Assembly/scripts/test-detector.mjs"` ·
+  `node "Web Assembly/scripts/test-soft-present.mjs"`.
 
 ## 📄 Licença
 

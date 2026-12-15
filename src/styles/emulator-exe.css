@@ -1,0 +1,85 @@
+/* Emulador + EXE-Runner (Biblioteca): pasta do jogo, processo, canvas e log. */
+.exx-root { flex: 1; display: flex; flex-direction: column; min-height: 0; background: #0d100e; color: #cfe3c8; }
+.exx-flex { flex: 1; }
+.exx-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid rgba(118,185,0,.22); flex: none; flex-wrap: wrap; }
+.exx-head h3 { color: #fff; font-size: 1.08rem; display: flex; align-items: center; gap: 8px; }
+.exx-head p { color: #7d9a72; font-size: .8rem; margin-top: 3px; max-width: 560px; line-height: 1.5; }
+.exx-banner { display: flex; gap: 8px; align-items: flex-start; margin: 10px 18px 0; padding: 10px 13px; border-radius: 8px; background: rgba(118,185,0,.13); border: 1px solid rgba(118,185,0,.4); color: #d9f2c2; font-size: .82rem; line-height: 1.5; }
+.exx-body { flex: 1; display: flex; min-height: 0; }
+.exx-files { width: 300px; flex: none; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-right: 1px solid rgba(118,185,0,.18); background: rgba(0,0,0,.25); scrollbar-width: thin; scrollbar-color: rgba(118,185,0,.45) transparent; }
+.exx-files::-webkit-scrollbar { width: 8px; }
+.exx-files::-webkit-scrollbar-thumb { background: rgba(118,185,0,.4); border-radius: 6px; }
+.exx-files-head { display: flex; align-items: center; gap: 8px; padding: 11px 13px; font-size: .82rem; font-weight: 700; color: #e8f5df; border-bottom: 1px solid rgba(255,255,255,.06); }
+.exx-files-head span { margin-left: auto; color: #7d9a72; font-weight: 500; font-size: .74rem; }
+.exx-filelist { flex: none; padding: 7px; display: flex; flex-direction: column; gap: 2px; }
+.exx-file { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 9px; border-radius: 6px; text-align: left; color: #a9c79b; }
+.exx-file:hover { background: rgba(118,185,0,.1); }
+.exx-file.on { background: rgba(118,185,0,.2); color: #fff; }
+.exx-file-info { display: flex; flex-direction: column; min-width: 0; }
+.exx-file-info b { font-size: .8rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 215px; }
+.exx-file-info small { color: #7d9a72; font-size: .7rem; }
+.exx-empty { color: #7d9a72; font-size: .82rem; line-height: 1.6; padding: 14px 10px; }
+.exx-actions { display: flex; gap: 7px; padding: 11px 12px; border-top: 1px solid rgba(255,255,255,.06); flex-wrap: wrap; }
+.exx-proc { padding: 12px 14px; border-top: 1px solid rgba(255,255,255,.06); }
+.exx-proc-head { display: flex; align-items: center; gap: 7px; color: #e8f5df; font-size: .82rem; font-weight: 700; margin-bottom: 9px; }
+.exx-proc dl { display: flex; flex-direction: column; gap: 5px; }
+.exx-proc dl div { display: flex; justify-content: space-between; gap: 10px; font-size: .78rem; }
+.exx-proc dt { color: #7d9a72; }
+.exx-proc dd { color: #d8ecc9; font-variant-numeric: tabular-nums; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
+.exx-proc dd.run { color: #a4d007; font-weight: 700; }
+.exx-regs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 11px; }
+.exx-regs span { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 5px; background: rgba(0,0,0,.4); font-family: Consolas,monospace; font-size: .72rem; color: #d8ecc9; }
+.exx-regs small { color: #7d9a72; font-size: .62rem; }
+.exx-attempts { padding: 12px 14px; border-top: 1px solid rgba(255,255,255,.06); }
+.exx-attempt { display: flex; flex-direction: column; gap: 1px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+.exx-attempt b { color: #e8f5df; font-size: .78rem; }
+.exx-attempt small { color: #7d9a72; font-size: .7rem; }
+.exx-attempts .mini-btn { margin-top: 8px; }
+
+.exx-stage { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; padding: 14px 16px; gap: 10px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(118,185,0,.45) transparent; }
+.exx-stage::-webkit-scrollbar { width: 8px; }
+.exx-stage::-webkit-scrollbar-thumb { background: rgba(118,185,0,.4); border-radius: 6px; }
+.exx-screen-head { display: flex; align-items: center; gap: 9px; color: #9db894; font-size: .78rem; font-family: Consolas,monospace; }
+.exx-state-pill { padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.07); color: #9db894; font-size: .72rem; font-weight: 700; }
+.exx-state-pill.running { background: rgba(118,185,0,.22); color: #beee11; }
+.exx-state-pill.loaded { background: rgba(102,192,244,.18); color: #7dd3fc; }
+.exx-state-pill.stopped { background: rgba(244,114,114,.14); color: #fca5a5; }
+.exx-canvas { height: min(400px, 42vh); width: auto; max-width: 100%; aspect-ratio: 8/5; border-radius: 8px; border: 1px solid rgba(118,185,0,.3); background: #05080a; object-fit: contain; align-self: center; flex: none; }
+.exx-log { flex: none; padding: 11px 13px; border-radius: 8px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.06); font-family: Consolas,monospace; font-size: .76rem; line-height: 1.65; }
+.exx-log-line { display: flex; gap: 8px; color: #a9c79b; word-break: break-word; }
+.exx-log-line span { color: #76b900; flex: none; }
+.exx-log-line.error { color: #fca5a5; } .exx-log-line.error span { color: #f87171; }
+.exx-log-line.warn { color: #fde68a; } .exx-log-line.warn span { color: #facc15; }
+.exx-log-line.ok { color: #b5e48c; }
+.exx-log-line.api { color: #7dd3fc; } .exx-log-line.api span { color: #38bdf8; }
+
+@container (max-width: 700px) {
+  .exx-body { flex-direction: column; }
+  .exx-files { width: 100%; border-right: none; border-bottom: 1px solid rgba(118,185,0,.18); max-height: 42%; }
+}
+
+/* ---------- Janelas do jogo / console / memória ---------- */
+.exx-game-host { flex: 1; display: flex; min-height: 0; background: #000; }
+.exx-game-frame { flex: 1; width: 100%; height: 100%; border: none; display: block; }
+.exx-game-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #7d9a72; background: #0d100e; }
+.exx-console-root { flex: 1; display: flex; flex-direction: column; min-height: 0; background: #070a07; color: #cfe3c8; }
+.exx-console-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid rgba(118,185,0,.22); color: #e8f5df; font-size: .84rem; font-weight: 700; flex: none; }
+.exx-console-head span { margin-left: auto; color: #7d9a72; font-weight: 400; font-size: .72rem; }
+.exx-console-log { flex: 1; min-height: 0; overflow-y: auto; padding: 11px 13px; font-family: Consolas,monospace; font-size: .78rem; line-height: 1.65; }
+.exx-console-input { display: flex; align-items: center; gap: 9px; padding: 10px 14px; border-top: 1px solid rgba(118,185,0,.22); font-family: Consolas,monospace; color: #76b900; flex: none; }
+.exx-console-input input { flex: 1; background: rgba(0,0,0,.4); border: 1px solid rgba(118,185,0,.3); border-radius: 6px; padding: 8px 11px; color: #e8f5df; outline: none; font-family: inherit; font-size: .82rem; }
+.exx-console-input input:focus { border-color: #76b900; }
+.exx-mem-root { flex: 1; display: flex; flex-direction: column; min-height: 0; background: #0b0e1a; color: #c9d4f2; }
+.exx-mem-bar { display: flex; align-items: center; gap: 8px; padding: 10px 13px; border-bottom: 1px solid rgba(129,140,248,.25); flex: none; flex-wrap: wrap; }
+.exx-mem-bar input { width: 130px; padding: 7px 10px; border-radius: 6px; background: rgba(0,0,0,.4); border: 1px solid rgba(129,140,248,.35); color: #e0e7ff; font-family: Consolas,monospace; font-size: .82rem; outline: none; }
+.exx-mem-bar select { padding: 7px 9px; border-radius: 6px; background: rgba(0,0,0,.4); border: 1px solid rgba(129,140,248,.35); color: #e0e7ff; font-size: .8rem; }
+.exx-mem-sections { display: flex; gap: 7px; flex-wrap: wrap; padding: 10px 13px 0; }
+.exx-mem-sections button { padding: 7px 11px; border-radius: 6px; background: rgba(99,102,241,.14); border: 1px solid rgba(129,140,248,.35); color: #c7d2fe; font-size: .78rem; font-family: Consolas,monospace; }
+.exx-mem-sections button:hover { background: rgba(99,102,241,.3); }
+.exx-mem-sections small { color: #818cf8; }
+.exx-mem-dump { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; font-family: Consolas,monospace; font-size: .76rem; line-height: 1.7; }
+.exx-mem-row { display: flex; gap: 14px; white-space: nowrap; }
+.exx-mem-off { color: #818cf8; flex: none; }
+.exx-mem-hex { color: #c7d2fe; flex: 1; }
+.exx-mem-ascii { color: #a5b4fc; }
+.exx-mem-note { padding: 0 14px 10px; color: #8a93b8; font-size: .74rem; }

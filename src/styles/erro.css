@@ -1,0 +1,44 @@
+/* Página de callback/erro (src/components/Erro.tsx) — substitui callback.html */
+.erro-wrap {
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(1200px 700px at 15% -10%, rgba(96, 165, 250, .18), transparent 60%),
+    radial-gradient(1000px 700px at 100% 110%, rgba(167, 139, 250, .16), transparent 55%),
+    #0f0f1a;
+  color: #f4f5f9;
+  font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+}
+.erro-card {
+  width: min(420px, 92vw);
+  background: rgba(20, 22, 30, .86);
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 18px;
+  padding: 32px 28px;
+  text-align: center;
+  backdrop-filter: blur(24px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+}
+.erro-card h1 { font-size: 1.15rem; margin: 0 0 6px; }
+.erro-card p { color: #8a90a0; font-size: .88rem; line-height: 1.5; margin: 0 0 18px; }
+.erro-logo {
+  width: 64px; height: 64px; border-radius: 50%;
+  margin: 0 auto 16px; display: flex; align-items: center; justify-content: center;
+  font-size: 1.8rem; background: linear-gradient(135deg, #60a5fa, #a78bfa);
+}
+.erro-spin {
+  width: 28px; height: 28px; border-radius: 50%; margin: 0 auto 18px;
+  border: 3px solid rgba(255, 255, 255, .14); border-top-color: #60a5fa;
+  animation: erro-sp .8s linear infinite;
+}
+@keyframes erro-sp { to { transform: rotate(360deg); } }
+.erro-status { font-size: .82rem; font-weight: 600; margin-bottom: 4px; }
+.erro-status.ok { color: #3ba55c; }
+.erro-status.err { color: #f87171; }
+.erro-btn {
+  display: inline-block; margin-top: 8px; padding: 10px 18px; border-radius: 10px;
+  background: linear-gradient(135deg, #60a5fa, #a78bfa); color: #fff;
+  text-decoration: none; font-weight: 600; font-size: .85rem;
+}

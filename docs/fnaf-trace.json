@@ -1,0 +1,7377 @@
+{
+  "generatedAt": "2026-12-14T16:28:46.272Z",
+  "target": "C:\\Users\\kauat\\Pictures\\Vessie-OS\\Fnaf\\Game\\FAP N.A.F. ARCADE MODE.exe",
+  "exeBytes": 653824,
+  "arch": "x64",
+  "ringSize": 300,
+  "ringCount": 300,
+  "hookOnInstruction": {
+    "installed": true,
+    "fired": false,
+    "firedCount": 0,
+    "note": "Só o CPU x86 invoca CpuHooks.onInstruction; no x64 a captura é por poll pós-engine.step() (lastRip/lastMnemonic/diff)."
+  },
+  "stopReason": {
+    "kind": "error",
+    "message": "unsupported x64 0F 0x0000000D",
+    "eip": 2171156156,
+    "rip": 2171156156
+  },
+  "steps": 2968911,
+  "snapshot": {
+    "regs": [
+      0,
+      16790176,
+      2030248,
+      16790128,
+      2030056,
+      16787808,
+      2030152,
+      16783736
+    ],
+    "eip": 2171156158,
+    "eflags": 518,
+    "halted": true,
+    "steps": 2968911,
+    "faults": 2
+  },
+  "snapshotNative": {
+    "arch": "x64",
+    "rip": "0x00000000816936BE",
+    "rsp": "0x00000000001EF9E8",
+    "rbp": "0x0000000001002960",
+    "rax": "0x0000000000000000",
+    "rcx": "0x00000000010032A0",
+    "rdx": "0x00000000001EFAA8",
+    "rbx": "0x0000000001003270",
+    "rsi": "0x00000000001EFA48",
+    "rdi": "0x0000000001001978",
+    "r8": "0x0000000000000040",
+    "r9": "0x0000000000000002",
+    "r10": "0x00000000001EFAD0",
+    "r11": "0x00000000500201E0",
+    "eflags": "0x0000000000000206",
+    "halted": true,
+    "haltReason": "unsupported x64 0F 0x0000000D",
+    "steps": 2968911,
+    "lastMnemonic": "0f 0x0000000D (undecoded)",
+    "lastBytes": [
+      15,
+      13
+    ],
+    "faults": 2,
+    "traceTail": [
+      {
+        "rip": 2171156092,
+        "bytes": [
+          72,
+          139,
+          61,
+          37,
+          173,
+          81,
+          0
+        ],
+        "mnemonic": "mov",
+        "operands": "rdi, [mem]"
+      },
+      {
+        "rip": 2171156099,
+        "bytes": [
+          72,
+          139,
+          241
+        ],
+        "mnemonic": "mov",
+        "operands": "rsi, rcx"
+      },
+      {
+        "rip": 2171156102,
+        "bytes": [
+          72,
+          99,
+          45,
+          19,
+          173,
+          81,
+          0
+        ],
+        "mnemonic": "movsxd",
+        "operands": "rbp, [mem]"
+      },
+      {
+        "rip": 2171156109,
+        "bytes": [
+          72,
+          131,
+          199,
+          24
+        ],
+        "mnemonic": "add",
+        "operands": "rdi, 24"
+      },
+      {
+        "rip": 2171156113,
+        "bytes": [
+          72,
+          131,
+          197,
+          253
+        ],
+        "mnemonic": "add",
+        "operands": "rbp, -3"
+      },
+      {
+        "rip": 2171156117,
+        "bytes": [
+          72,
+          141,
+          44,
+          239
+        ],
+        "mnemonic": "lea",
+        "operands": "rbp, [0x0000000001002960]"
+      },
+      {
+        "rip": 2171156121,
+        "bytes": [
+          72,
+          59,
+          253
+        ],
+        "mnemonic": "cmp",
+        "operands": "rdi, rbp"
+      },
+      {
+        "rip": 2171156124,
+        "bytes": [
+          15,
+          132,
+          148,
+          0,
+          0,
+          0
+        ],
+        "mnemonic": "jcc.near",
+        "operands": "cc=4 not-taken target=0x0000000081693736"
+      },
+      {
+        "rip": 2171156130,
+        "bytes": [
+          72,
+          139,
+          31
+        ],
+        "mnemonic": "mov",
+        "operands": "rbx, [mem]"
+      },
+      {
+        "rip": 2171156133,
+        "bytes": [
+          72,
+          133,
+          219
+        ],
+        "mnemonic": "test",
+        "operands": "rbx, rbx"
+      },
+      {
+        "rip": 2171156136,
+        "bytes": [
+          116,
+          61
+        ],
+        "mnemonic": "jcc.short",
+        "operands": "cc=4 not-taken target=0x00000000816936E7"
+      },
+      {
+        "rip": 2171156138,
+        "bytes": [
+          139,
+          67,
+          20
+        ],
+        "mnemonic": "mov32",
+        "operands": "rax, [mem]"
+      },
+      {
+        "rip": 2171156141,
+        "bytes": [
+          193,
+          232,
+          13
+        ],
+        "mnemonic": "shr",
+        "operands": "rax, 13"
+      },
+      {
+        "rip": 2171156144,
+        "bytes": [
+          168,
+          1
+        ],
+        "mnemonic": "test",
+        "operands": "rax, 1"
+      },
+      {
+        "rip": 2171156146,
+        "bytes": [
+          117,
+          45
+        ],
+        "mnemonic": "jcc.short",
+        "operands": "cc=5 not-taken target=0x00000000816936E1"
+      },
+      {
+        "rip": 2171156148,
+        "bytes": [
+          72,
+          139,
+          203
+        ],
+        "mnemonic": "mov",
+        "operands": "rcx, rbx"
+      },
+      {
+        "rip": 2171156151,
+        "bytes": [
+          232,
+          164,
+          193,
+          254,
+          255
+        ],
+        "mnemonic": "call",
+        "operands": "0x000000008167F860"
+      },
+      {
+        "rip": 2171074656,
+        "bytes": [
+          72,
+          131,
+          193,
+          48
+        ],
+        "mnemonic": "add",
+        "operands": "rcx, 48"
+      },
+      {
+        "rip": 2171074660,
+        "bytes": [
+          72,
+          255,
+          37,
+          213,
+          219,
+          2,
+          0
+        ],
+        "mnemonic": "jmp",
+        "operands": "[0x00000000FF000238]"
+      },
+      {
+        "rip": 2171156156,
+        "bytes": [
+          15,
+          13
+        ],
+        "mnemonic": "0f",
+        "operands": "0x0000000D (undecoded)"
+      }
+    ]
+  },
+  "faults": [
+    {
+      "rip": "0x0n",
+      "kind": "unmapped_memory",
+      "message": "Endereço não mapeado: VA=0x0",
+      "bytes": [],
+      "count": 1
+    },
+    {
+      "rip": "0x816936bcn",
+      "kind": "unsupported_opcode",
+      "message": "x64 opcode 0F 0x0000000D not implemented",
+      "bytes": [
+        15,
+        13
+      ],
+      "count": 1
+    }
+  ],
+  "stack": {
+    "rsp": "0x001EF9E8",
+    "opSize": 8,
+    "slots": [
+      {
+        "offset": 0,
+        "va": "0x001EF9E8",
+        "value": "0x001EFAD0"
+      },
+      {
+        "offset": 8,
+        "va": "0x001EF9F0",
+        "value": "0x00000012"
+      },
+      {
+        "offset": 16,
+        "va": "0x001EF9F8",
+        "value": "0x816B58A8"
+      },
+      {
+        "offset": 24,
+        "va": "0x001EFA00",
+        "value": "0x00000214"
+      },
+      {
+        "offset": 32,
+        "va": "0x001EFA08",
+        "value": "0x500201E0"
+      },
+      {
+        "offset": 40,
+        "va": "0x001EFA10",
+        "value": "0x81693616"
+      },
+      {
+        "offset": 48,
+        "va": "0x001EFA18",
+        "value": "0x001EFA88"
+      },
+      {
+        "offset": 56,
+        "va": "0x001EFA20",
+        "value": "0x001EFAF8"
+      },
+      {
+        "offset": 64,
+        "va": "0x001EFA28",
+        "value": "0x00000040"
+      },
+      {
+        "offset": 72,
+        "va": "0x001EFA30",
+        "value": "0x804A9FE4"
+      },
+      {
+        "offset": 80,
+        "va": "0x001EFA38",
+        "value": "0x001EFAA8"
+      },
+      {
+        "offset": 88,
+        "va": "0x001EFA40",
+        "value": "0x8167290E"
+      },
+      {
+        "offset": 96,
+        "va": "0x001EFA48",
+        "value": "0x00000008"
+      },
+      {
+        "offset": 104,
+        "va": "0x001EFA50",
+        "value": "0x001EFB08"
+      },
+      {
+        "offset": 112,
+        "va": "0x001EFA58",
+        "value": "0x001EFAA8"
+      },
+      {
+        "offset": 120,
+        "va": "0x001EFA60",
+        "value": "0x00000002"
+      },
+      {
+        "offset": 128,
+        "va": "0x001EFA68",
+        "value": "0x00000018"
+      },
+      {
+        "offset": 136,
+        "va": "0x001EFA70",
+        "value": "0x00000018"
+      },
+      {
+        "offset": 144,
+        "va": "0x001EFA78",
+        "value": "0x00000018"
+      },
+      {
+        "offset": 152,
+        "va": "0x001EFA80",
+        "value": "0x80DFD38D"
+      },
+      {
+        "offset": 160,
+        "va": "0x001EFA88",
+        "value": "0x00000000"
+      },
+      {
+        "offset": 168,
+        "va": "0x001EFA90",
+        "value": "0x00000002"
+      },
+      {
+        "offset": 176,
+        "va": "0x001EFA98",
+        "value": "0x8175DF08"
+      },
+      {
+        "offset": 184,
+        "va": "0x001EFAA0",
+        "value": "0x8181FE0C"
+      },
+      {
+        "offset": 192,
+        "va": "0x001EFAA8",
+        "value": "0x002B0077"
+      },
+      {
+        "offset": 200,
+        "va": "0x001EFAB0",
+        "value": "0x80562AFC"
+      },
+      {
+        "offset": 208,
+        "va": "0x001EFAB8",
+        "value": "0x001EFB28"
+      },
+      {
+        "offset": 216,
+        "va": "0x001EFAC0",
+        "value": "0x8055000A"
+      },
+      {
+        "offset": 224,
+        "va": "0x001EFAC8",
+        "value": "0x00000001001EFB01"
+      },
+      {
+        "offset": 232,
+        "va": "0x001EFAD0",
+        "value": "0x500201E0"
+      },
+      {
+        "offset": 240,
+        "va": "0x001EFAD8",
+        "value": "0x00000057"
+      },
+      {
+        "offset": 248,
+        "va": "0x001EFAE0",
+        "value": "0x00000057"
+      }
+    ]
+  },
+  "provenance": {
+    "garbageVa": "0x0000000D",
+    "holders": [],
+    "lastControlTransfer": {
+      "seq": 2542601,
+      "rip": "0x816936B7",
+      "mnemonic": "call 0x000000008167F860",
+      "operand": "0x000000008167F860",
+      "operandReg": null,
+      "targetHex": "0x000000008167F860",
+      "targetIsGarbage": false
+    },
+    "controlRegLastWrite": null,
+    "garbageRegWrites": [],
+    "garbageMemWrites": [],
+    "lastExecuted": {
+      "seq": 2542602,
+      "rip": "0x8167F860",
+      "mnemonic": "add rcx, 48",
+      "bytes": "4883c130"
+    },
+    "snapshotNativeAtFault": {
+      "arch": "x64",
+      "rip": "0x00000000816936BE",
+      "rsp": "0x00000000001EF9E8",
+      "rbp": "0x0000000001002960",
+      "rax": "0x0000000000000000",
+      "rcx": "0x00000000010032A0",
+      "rdx": "0x00000000001EFAA8",
+      "rbx": "0x0000000001003270",
+      "rsi": "0x00000000001EFA48",
+      "rdi": "0x0000000001001978",
+      "r8": "0x0000000000000040",
+      "r9": "0x0000000000000002",
+      "r10": "0x00000000001EFAD0",
+      "r11": "0x00000000500201E0",
+      "eflags": "0x0000000000000206",
+      "halted": true,
+      "haltReason": "unsupported x64 0F 0x0000000D",
+      "steps": 2968911,
+      "lastMnemonic": "0f 0x0000000D (undecoded)",
+      "lastBytes": [
+        15,
+        13
+      ],
+      "faults": 2,
+      "traceTail": [
+        {
+          "rip": 2171156092,
+          "bytes": [
+            72,
+            139,
+            61,
+            37,
+            173,
+            81,
+            0
+          ],
+          "mnemonic": "mov",
+          "operands": "rdi, [mem]"
+        },
+        {
+          "rip": 2171156099,
+          "bytes": [
+            72,
+            139,
+            241
+          ],
+          "mnemonic": "mov",
+          "operands": "rsi, rcx"
+        },
+        {
+          "rip": 2171156102,
+          "bytes": [
+            72,
+            99,
+            45,
+            19,
+            173,
+            81,
+            0
+          ],
+          "mnemonic": "movsxd",
+          "operands": "rbp, [mem]"
+        },
+        {
+          "rip": 2171156109,
+          "bytes": [
+            72,
+            131,
+            199,
+            24
+          ],
+          "mnemonic": "add",
+          "operands": "rdi, 24"
+        },
+        {
+          "rip": 2171156113,
+          "bytes": [
+            72,
+            131,
+            197,
+            253
+          ],
+          "mnemonic": "add",
+          "operands": "rbp, -3"
+        },
+        {
+          "rip": 2171156117,
+          "bytes": [
+            72,
+            141,
+            44,
+            239
+          ],
+          "mnemonic": "lea",
+          "operands": "rbp, [0x0000000001002960]"
+        },
+        {
+          "rip": 2171156121,
+          "bytes": [
+            72,
+            59,
+            253
+          ],
+          "mnemonic": "cmp",
+          "operands": "rdi, rbp"
+        },
+        {
+          "rip": 2171156124,
+          "bytes": [
+            15,
+            132,
+            148,
+            0,
+            0,
+            0
+          ],
+          "mnemonic": "jcc.near",
+          "operands": "cc=4 not-taken target=0x0000000081693736"
+        },
+        {
+          "rip": 2171156130,
+          "bytes": [
+            72,
+            139,
+            31
+          ],
+          "mnemonic": "mov",
+          "operands": "rbx, [mem]"
+        },
+        {
+          "rip": 2171156133,
+          "bytes": [
+            72,
+            133,
+            219
+          ],
+          "mnemonic": "test",
+          "operands": "rbx, rbx"
+        },
+        {
+          "rip": 2171156136,
+          "bytes": [
+            116,
+            61
+          ],
+          "mnemonic": "jcc.short",
+          "operands": "cc=4 not-taken target=0x00000000816936E7"
+        },
+        {
+          "rip": 2171156138,
+          "bytes": [
+            139,
+            67,
+            20
+          ],
+          "mnemonic": "mov32",
+          "operands": "rax, [mem]"
+        },
+        {
+          "rip": 2171156141,
+          "bytes": [
+            193,
+            232,
+            13
+          ],
+          "mnemonic": "shr",
+          "operands": "rax, 13"
+        },
+        {
+          "rip": 2171156144,
+          "bytes": [
+            168,
+            1
+          ],
+          "mnemonic": "test",
+          "operands": "rax, 1"
+        },
+        {
+          "rip": 2171156146,
+          "bytes": [
+            117,
+            45
+          ],
+          "mnemonic": "jcc.short",
+          "operands": "cc=5 not-taken target=0x00000000816936E1"
+        },
+        {
+          "rip": 2171156148,
+          "bytes": [
+            72,
+            139,
+            203
+          ],
+          "mnemonic": "mov",
+          "operands": "rcx, rbx"
+        },
+        {
+          "rip": 2171156151,
+          "bytes": [
+            232,
+            164,
+            193,
+            254,
+            255
+          ],
+          "mnemonic": "call",
+          "operands": "0x000000008167F860"
+        },
+        {
+          "rip": 2171074656,
+          "bytes": [
+            72,
+            131,
+            193,
+            48
+          ],
+          "mnemonic": "add",
+          "operands": "rcx, 48"
+        },
+        {
+          "rip": 2171074660,
+          "bytes": [
+            72,
+            255,
+            37,
+            213,
+            219,
+            2,
+            0
+          ],
+          "mnemonic": "jmp",
+          "operands": "[0x00000000FF000238]"
+        },
+        {
+          "rip": 2171156156,
+          "bytes": [
+            15,
+            13
+          ],
+          "mnemonic": "0f",
+          "operands": "0x0000000D (undecoded)"
+        }
+      ]
+    },
+    "summaryPt": [
+      "VA garbage do fault: 0x0000000D (low32=0x0000000D)",
+      "Nenhum registrador (full/low32) segurava o VA garbage no fault — candidato: valor veio da pilha (ret) ou de memória.",
+      "Última transferência de controle antes do fault: #2542601 0x816936B7 call 0x000000008167F860",
+      "Nenhuma escrita de registrador para o valor garbage dentro do ring (pode ter vindo de HLE, de memória ou de antes da janela de 300).",
+      "Última instrução executada antes do fault: #2542602 0x8167F860 add rcx, 48 (bytes=4883c130)"
+    ]
+  },
+  "lastInstructions": [
+    {
+      "seq": 2542574,
+      "via": "poll",
+      "step": 2968883,
+      "rip": "0x8168C237",
+      "mnemonic": "lea rcx, [0x0000000000000028]",
+      "bytes": "488d0c80",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x00000008",
+          "to": "0x00000028"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8168C237",
+          "to": "0x8168C23B"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542575,
+      "via": "poll",
+      "step": 2968884,
+      "rip": "0x8168C23B",
+      "mnemonic": "lea rax, [0x0000000081BAE400]",
+      "bytes": "488d05be215200",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x00000008",
+          "to": "0x81BAE400"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8168C23B",
+          "to": "0x8168C242"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542576,
+      "via": "poll",
+      "step": 2968885,
+      "rip": "0x8168C242",
+      "mnemonic": "lea rcx, [0x0000000081BAE540]",
+      "bytes": "488d0cc8",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x00000028",
+          "to": "0x81BAE540"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8168C242",
+          "to": "0x8168C246"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542577,
+      "via": "poll",
+      "step": 2968886,
+      "rip": "0x8169360B",
+      "mnemonic": "nop",
+      "bytes": "90",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x81BAE400",
+          "to": "0x00000000"
+        },
+        {
+          "reg": "rsp",
+          "from": "0x001EFA10",
+          "to": "0x001EFA18"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8168C246",
+          "to": "0x8169360C"
+        }
+      ],
+      "hleDuringStep": 1
+    },
+    {
+      "seq": 2542578,
+      "via": "poll",
+      "step": 2968887,
+      "rip": "0x8169360C",
+      "mnemonic": "lea rcx, [0x00000000001EFA48]",
+      "bytes": "488d4c2430",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x81BAE540",
+          "to": "0x001EFA48"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8169360C",
+          "to": "0x81693611"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542579,
+      "via": "poll",
+      "step": 2968888,
+      "rip": "0x81693611",
+      "mnemonic": "call 0x0000000081693668",
+      "bytes": "e852000000",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA18",
+          "to": "0x001EFA10"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693611",
+          "to": "0x81693668"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542580,
+      "via": "poll",
+      "step": 2968889,
+      "rip": "0x81693668",
+      "mnemonic": "mov [mem], rbx",
+      "bytes": "48895c2408",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x81693668",
+          "to": "0x8169366D"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542581,
+      "via": "poll",
+      "step": 2968890,
+      "rip": "0x8169366D",
+      "mnemonic": "mov [mem], rbp",
+      "bytes": "48896c2410",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8169366D",
+          "to": "0x81693672"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542582,
+      "via": "poll",
+      "step": 2968891,
+      "rip": "0x81693672",
+      "mnemonic": "mov [mem], rsi",
+      "bytes": "4889742418",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x81693672",
+          "to": "0x81693677"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542583,
+      "via": "poll",
+      "step": 2968892,
+      "rip": "0x81693677",
+      "mnemonic": "push rdi",
+      "bytes": "57",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA10",
+          "to": "0x001EFA08"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693677",
+          "to": "0x81693678"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542584,
+      "via": "poll",
+      "step": 2968893,
+      "rip": "0x81693678",
+      "mnemonic": "sub rsp, 32",
+      "bytes": "4883ec20",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA08",
+          "to": "0x001EF9E8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693678",
+          "to": "0x8169367C"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542585,
+      "via": "poll",
+      "step": 2968894,
+      "rip": "0x8169367C",
+      "mnemonic": "mov rdi, [mem]",
+      "bytes": "488b3d25ad5100",
+      "regsChanged": [
+        {
+          "reg": "rdi",
+          "from": "0x500201E0",
+          "to": "0x01001960"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8169367C",
+          "to": "0x81693683"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542586,
+      "via": "poll",
+      "step": 2968895,
+      "rip": "0x81693683",
+      "mnemonic": "mov rsi, rcx",
+      "bytes": "488bf1",
+      "regsChanged": [
+        {
+          "reg": "rsi",
+          "from": "0x00000040",
+          "to": "0x001EFA48"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693683",
+          "to": "0x81693686"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542587,
+      "via": "poll",
+      "step": 2968896,
+      "rip": "0x81693686",
+      "mnemonic": "movsxd rbp, [mem]",
+      "bytes": "48632d13ad5100",
+      "regsChanged": [
+        {
+          "reg": "rbp",
+          "from": "0x001EFAF8",
+          "to": "0x00000200"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693686",
+          "to": "0x8169368D"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542588,
+      "via": "poll",
+      "step": 2968897,
+      "rip": "0x8169368D",
+      "mnemonic": "add rdi, 24",
+      "bytes": "4883c718",
+      "regsChanged": [
+        {
+          "reg": "rdi",
+          "from": "0x01001960",
+          "to": "0x01001978"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8169368D",
+          "to": "0x81693691"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542589,
+      "via": "poll",
+      "step": 2968898,
+      "rip": "0x81693691",
+      "mnemonic": "add rbp, -3",
+      "bytes": "4883c5fd",
+      "regsChanged": [
+        {
+          "reg": "rbp",
+          "from": "0x00000200",
+          "to": "0x000001FD"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693691",
+          "to": "0x81693695"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542590,
+      "via": "poll",
+      "step": 2968899,
+      "rip": "0x81693695",
+      "mnemonic": "lea rbp, [0x0000000001002960]",
+      "bytes": "488d2cef",
+      "regsChanged": [
+        {
+          "reg": "rbp",
+          "from": "0x000001FD",
+          "to": "0x01002960"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693695",
+          "to": "0x81693699"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542591,
+      "via": "poll",
+      "step": 2968900,
+      "rip": "0x81693699",
+      "mnemonic": "cmp rdi, rbp",
+      "bytes": "483bfd",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x81693699",
+          "to": "0x8169369C"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542592,
+      "via": "poll",
+      "step": 2968901,
+      "rip": "0x8169369C",
+      "mnemonic": "jcc.near cc=4 not-taken target=0x0000000081693736",
+      "bytes": "0f8494000000",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8169369C",
+          "to": "0x816936A2"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542593,
+      "via": "poll",
+      "step": 2968902,
+      "rip": "0x816936A2",
+      "mnemonic": "mov rbx, [mem]",
+      "bytes": "488b1f",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0x001EFA88",
+          "to": "0x01003270"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816936A2",
+          "to": "0x816936A5"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542594,
+      "via": "poll",
+      "step": 2968903,
+      "rip": "0x816936A5",
+      "mnemonic": "test rbx, rbx",
+      "bytes": "4885db",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816936A5",
+          "to": "0x816936A8"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542595,
+      "via": "poll",
+      "step": 2968904,
+      "rip": "0x816936A8",
+      "mnemonic": "jcc.short cc=4 not-taken target=0x00000000816936E7",
+      "bytes": "743d",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816936A8",
+          "to": "0x816936AA"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542596,
+      "via": "poll",
+      "step": 2968905,
+      "rip": "0x816936AA",
+      "mnemonic": "mov32 rax, [mem]",
+      "bytes": "8b4314",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816936AA",
+          "to": "0x816936AD"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542597,
+      "via": "poll",
+      "step": 2968906,
+      "rip": "0x816936AD",
+      "mnemonic": "shr rax, 13",
+      "bytes": "c1e80d",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816936AD",
+          "to": "0x816936B0"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542598,
+      "via": "poll",
+      "step": 2968907,
+      "rip": "0x816936B0",
+      "mnemonic": "test rax, 1",
+      "bytes": "a801",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816936B0",
+          "to": "0x816936B2"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542599,
+      "via": "poll",
+      "step": 2968908,
+      "rip": "0x816936B2",
+      "mnemonic": "jcc.short cc=5 not-taken target=0x00000000816936E1",
+      "bytes": "752d",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816936B2",
+          "to": "0x816936B4"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542600,
+      "via": "poll",
+      "step": 2968909,
+      "rip": "0x816936B4",
+      "mnemonic": "mov rcx, rbx",
+      "bytes": "488bcb",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x001EFA48",
+          "to": "0x01003270"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816936B4",
+          "to": "0x816936B7"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542601,
+      "via": "poll",
+      "step": 2968910,
+      "rip": "0x816936B7",
+      "mnemonic": "call 0x000000008167F860",
+      "bytes": "e8a4c1feff",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF9E8",
+          "to": "0x001EF9E0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816936B7",
+          "to": "0x8167F860"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542602,
+      "via": "poll",
+      "step": 2968911,
+      "rip": "0x8167F860",
+      "mnemonic": "add rcx, 48",
+      "bytes": "4883c130",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x01003270",
+          "to": "0x010032A0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8167F860",
+          "to": "0x8167F864"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542603,
+      "via": "fault",
+      "step": 2968911,
+      "rip": "0x816936BC",
+      "mnemonic": "<fault error> unsupported x64 0F 0x0000000D",
+      "bytes": "0f0d",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF9E0",
+          "to": "0x001EF9E8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8167F864",
+          "to": "0x816936BE"
+        }
+      ],
+      "hleDuringStep": 1
+    }
+  ],
+  "ring": [
+    {
+      "seq": 2542304,
+      "via": "poll",
+      "step": 2968613,
+      "rip": "0x8028498D",
+      "mnemonic": "jmp 0x0000000080281BB0",
+      "bytes": "e91ed2ffff",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8028498D",
+          "to": "0x80281BB0"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542305,
+      "via": "poll",
+      "step": 2968614,
+      "rip": "0x80281BB0",
+      "mnemonic": "mov [mem], rbx",
+      "bytes": "48895c2408",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281BB0",
+          "to": "0x80281BB5"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542306,
+      "via": "poll",
+      "step": 2968615,
+      "rip": "0x80281BB5",
+      "mnemonic": "mov [mem], rbp",
+      "bytes": "48896c2410",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281BB5",
+          "to": "0x80281BBA"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542307,
+      "via": "poll",
+      "step": 2968616,
+      "rip": "0x80281BBA",
+      "mnemonic": "mov [mem], rsi",
+      "bytes": "4889742418",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281BBA",
+          "to": "0x80281BBF"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542308,
+      "via": "poll",
+      "step": 2968617,
+      "rip": "0x80281BBF",
+      "mnemonic": "push rdi",
+      "bytes": "57",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF920",
+          "to": "0x001EF918"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BBF",
+          "to": "0x80281BC0"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542309,
+      "via": "poll",
+      "step": 2968618,
+      "rip": "0x80281BC0",
+      "mnemonic": "sub rsp, 32",
+      "bytes": "4883ec20",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF918",
+          "to": "0x001EF8F8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BC0",
+          "to": "0x80281BC4"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542310,
+      "via": "poll",
+      "step": 2968619,
+      "rip": "0x80281BC4",
+      "mnemonic": "mov rbx, rcx",
+      "bytes": "488bd9",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0x00000001",
+          "to": "0xD0000130"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BC4",
+          "to": "0x80281BC7"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542311,
+      "via": "poll",
+      "step": 2968620,
+      "rip": "0x80281BC7",
+      "mnemonic": "add r8, 15",
+      "bytes": "4183c00f",
+      "regsChanged": [
+        {
+          "reg": "r8",
+          "from": "0x00000010",
+          "to": "0x0000001F"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BC7",
+          "to": "0x80281BCB"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542312,
+      "via": "poll",
+      "step": 2968621,
+      "rip": "0x80281BCB",
+      "mnemonic": "and r8, -16",
+      "bytes": "4183e0f0",
+      "regsChanged": [
+        {
+          "reg": "r8",
+          "from": "0x0000001F",
+          "to": "0x00000010"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BCB",
+          "to": "0x80281BCF"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542313,
+      "via": "poll",
+      "step": 2968622,
+      "rip": "0x80281BCF",
+      "mnemonic": "mov rbp, rdx",
+      "bytes": "488bea",
+      "regsChanged": [
+        {
+          "reg": "rbp",
+          "from": "0x00000010",
+          "to": "0x000000B0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BCF",
+          "to": "0x80281BD2"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542314,
+      "via": "poll",
+      "step": 2968623,
+      "rip": "0x80281BD2",
+      "mnemonic": "lea rax, [0x000000000000000F]",
+      "bytes": "418d40ff",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0xD0000130",
+          "to": "0x0000000F"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BD2",
+          "to": "0x80281BD6"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542315,
+      "via": "poll",
+      "step": 2968624,
+      "rip": "0x80281BD6",
+      "mnemonic": "movsxd rcx, rax",
+      "bytes": "4863c8",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0xD0000130",
+          "to": "0x0000000F"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BD6",
+          "to": "0x80281BD9"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542316,
+      "via": "poll",
+      "step": 2968625,
+      "rip": "0x80281BD9",
+      "mnemonic": "mov rax, [mem]",
+      "bytes": "488b8300010000",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x0000000F",
+          "to": "0x50020170"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BD9",
+          "to": "0x80281BE0"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542317,
+      "via": "poll",
+      "step": 2968626,
+      "rip": "0x80281BE0",
+      "mnemonic": "lea rdi, [0x000000000000001F]",
+      "bytes": "488d7910",
+      "regsChanged": [
+        {
+          "reg": "rdi",
+          "from": "0x81ACD470",
+          "to": "0x0000001F"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BE0",
+          "to": "0x80281BE4"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542318,
+      "via": "poll",
+      "step": 2968627,
+      "rip": "0x80281BE4",
+      "mnemonic": "not rcx",
+      "bytes": "48f7d1",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x0000000F",
+          "to": "0xFFFFFFFFFFFFFFF0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BE4",
+          "to": "0x80281BE7"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542319,
+      "via": "poll",
+      "step": 2968628,
+      "rip": "0x80281BE7",
+      "mnemonic": "and rdi, rcx",
+      "bytes": "4823f9",
+      "regsChanged": [
+        {
+          "reg": "rdi",
+          "from": "0x0000001F",
+          "to": "0x00000010"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BE7",
+          "to": "0x80281BEA"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542320,
+      "via": "poll",
+      "step": 2968629,
+      "rip": "0x80281BEA",
+      "mnemonic": "test rax, rax",
+      "bytes": "4885c0",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281BEA",
+          "to": "0x80281BED"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542321,
+      "via": "poll",
+      "step": 2968630,
+      "rip": "0x80281BED",
+      "mnemonic": "jcc.short cc=5 taken target=0x0000000080281BF8",
+      "bytes": "7509",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281BED",
+          "to": "0x80281BF8"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542322,
+      "via": "poll",
+      "step": 2968631,
+      "rip": "0x80281BF8",
+      "mnemonic": "mov32 rcx, [mem]",
+      "bytes": "8b48f8",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0xFFFFFFFFFFFFFFF0",
+          "to": "0x000000B0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BF8",
+          "to": "0x80281BFB"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542323,
+      "via": "poll",
+      "step": 2968632,
+      "rip": "0x80281BFB",
+      "mnemonic": "shr rcx, 1",
+      "bytes": "48d1e9",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x000000B0",
+          "to": "0x00000058"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BFB",
+          "to": "0x80281BFE"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542324,
+      "via": "poll",
+      "step": 2968633,
+      "rip": "0x80281BFE",
+      "mnemonic": "add rcx, rax",
+      "bytes": "4803c8",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x00000058",
+          "to": "0x500201C8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281BFE",
+          "to": "0x80281C01"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542325,
+      "via": "poll",
+      "step": 2968634,
+      "rip": "0x80281C01",
+      "mnemonic": "movsxd rax, r8",
+      "bytes": "4963c0",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x50020170",
+          "to": "0x00000010"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C01",
+          "to": "0x80281C04"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542326,
+      "via": "poll",
+      "step": 2968635,
+      "rip": "0x80281C04",
+      "mnemonic": "dec rax",
+      "bytes": "48ffc8",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x00000010",
+          "to": "0x0000000F"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C04",
+          "to": "0x80281C07"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542327,
+      "via": "poll",
+      "step": 2968636,
+      "rip": "0x80281C07",
+      "mnemonic": "lea rsi, [0x00000000500201D7]",
+      "bytes": "488d3408",
+      "regsChanged": [
+        {
+          "reg": "rsi",
+          "from": "0x00000010",
+          "to": "0x500201D7"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C07",
+          "to": "0x80281C0B"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542328,
+      "via": "poll",
+      "step": 2968637,
+      "rip": "0x80281C0B",
+      "mnemonic": "mov rcx, [mem]",
+      "bytes": "488b8b08010000",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x500201C8",
+          "to": "0x50020000"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C0B",
+          "to": "0x80281C12"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542329,
+      "via": "poll",
+      "step": 2968638,
+      "rip": "0x80281C12",
+      "mnemonic": "not rax",
+      "bytes": "48f7d0",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x0000000F",
+          "to": "0xFFFFFFFFFFFFFFF0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C12",
+          "to": "0x80281C15"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542330,
+      "via": "poll",
+      "step": 2968639,
+      "rip": "0x80281C15",
+      "mnemonic": "and rsi, rax",
+      "bytes": "4823f0",
+      "regsChanged": [
+        {
+          "reg": "rsi",
+          "from": "0x500201D7",
+          "to": "0x500201D0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C15",
+          "to": "0x80281C18"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542331,
+      "via": "poll",
+      "step": 2968640,
+      "rip": "0x80281C18",
+      "mnemonic": "mov rax, [mem]",
+      "bytes": "488b8310010000",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0xFFFFFFFFFFFFFFF0",
+          "to": "0x00400000"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C18",
+          "to": "0x80281C1F"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542332,
+      "via": "poll",
+      "step": 2968641,
+      "rip": "0x80281C1F",
+      "mnemonic": "mov r8, rsi",
+      "bytes": "4c8bc6",
+      "regsChanged": [
+        {
+          "reg": "r8",
+          "from": "0x00000010",
+          "to": "0x500201D0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C1F",
+          "to": "0x80281C22"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542333,
+      "via": "poll",
+      "step": 2968642,
+      "rip": "0x80281C22",
+      "mnemonic": "sub r8, rcx",
+      "bytes": "4c2bc1",
+      "regsChanged": [
+        {
+          "reg": "r8",
+          "from": "0x500201D0",
+          "to": "0x000001D0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C22",
+          "to": "0x80281C25"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542334,
+      "via": "poll",
+      "step": 2968643,
+      "rip": "0x80281C25",
+      "mnemonic": "add r8, rdi",
+      "bytes": "4c03c7",
+      "regsChanged": [
+        {
+          "reg": "r8",
+          "from": "0x000001D0",
+          "to": "0x000001E0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C25",
+          "to": "0x80281C28"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542335,
+      "via": "poll",
+      "step": 2968644,
+      "rip": "0x80281C28",
+      "mnemonic": "add r8, rbp",
+      "bytes": "4c03c5",
+      "regsChanged": [
+        {
+          "reg": "r8",
+          "from": "0x000001E0",
+          "to": "0x00000290"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C28",
+          "to": "0x80281C2B"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542336,
+      "via": "poll",
+      "step": 2968645,
+      "rip": "0x80281C2B",
+      "mnemonic": "cmp r8, rax",
+      "bytes": "4c3bc0",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281C2B",
+          "to": "0x80281C2E"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542337,
+      "via": "poll",
+      "step": 2968646,
+      "rip": "0x80281C2E",
+      "mnemonic": "jcc.short cc=6 taken target=0x0000000080281C62",
+      "bytes": "7632",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281C2E",
+          "to": "0x80281C62"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542338,
+      "via": "poll",
+      "step": 2968647,
+      "rip": "0x80281C62",
+      "mnemonic": "add rdi, rsi",
+      "bytes": "4803fe",
+      "regsChanged": [
+        {
+          "reg": "rdi",
+          "from": "0x00000010",
+          "to": "0x500201E0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C62",
+          "to": "0x80281C65"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542339,
+      "via": "poll",
+      "step": 2968648,
+      "rip": "0x80281C65",
+      "mnemonic": "lea rax, [0x0000000000000160]",
+      "bytes": "8d046d00000000",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x00400000",
+          "to": "0x00000160"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C65",
+          "to": "0x80281C6C"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542340,
+      "via": "poll",
+      "step": 2968649,
+      "rip": "0x80281C6C",
+      "mnemonic": "mov [mem], rax",
+      "bytes": "8947f8",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281C6C",
+          "to": "0x80281C6F"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542341,
+      "via": "poll",
+      "step": 2968650,
+      "rip": "0x80281C6F",
+      "mnemonic": "mov rax, [mem]",
+      "bytes": "488b8300010000",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x00000160",
+          "to": "0x50020170"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C6F",
+          "to": "0x80281C76"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542342,
+      "via": "poll",
+      "step": 2968651,
+      "rip": "0x80281C76",
+      "mnemonic": "mov [mem], rax",
+      "bytes": "488947f0",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281C76",
+          "to": "0x80281C7A"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542343,
+      "via": "poll",
+      "step": 2968652,
+      "rip": "0x80281C7A",
+      "mnemonic": "mov [mem], rdi",
+      "bytes": "4889bb00010000",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281C7A",
+          "to": "0x80281C81"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542344,
+      "via": "poll",
+      "step": 2968653,
+      "rip": "0x80281C81",
+      "mnemonic": "mov rsi, [mem]",
+      "bytes": "488b77f0",
+      "regsChanged": [
+        {
+          "reg": "rsi",
+          "from": "0x500201D0",
+          "to": "0x50020170"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C81",
+          "to": "0x80281C85"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542345,
+      "via": "poll",
+      "step": 2968654,
+      "rip": "0x80281C85",
+      "mnemonic": "test rsi, rsi",
+      "bytes": "4885f6",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281C85",
+          "to": "0x80281C88"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542346,
+      "via": "poll",
+      "step": 2968655,
+      "rip": "0x80281C88",
+      "mnemonic": "jcc.short cc=4 not-taken target=0x0000000080281CA1",
+      "bytes": "7417",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281C88",
+          "to": "0x80281C8A"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542347,
+      "via": "poll",
+      "step": 2968656,
+      "rip": "0x80281C8A",
+      "mnemonic": "mov rax, [mem]",
+      "bytes": "488b03",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x50020170",
+          "to": "0x81733E70"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C8A",
+          "to": "0x80281C8D"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542348,
+      "via": "poll",
+      "step": 2968657,
+      "rip": "0x80281C8D",
+      "mnemonic": "mov rdx, rsi",
+      "bytes": "488bd6",
+      "regsChanged": [
+        {
+          "reg": "rdx",
+          "from": "0x000000B0",
+          "to": "0x50020170"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C8D",
+          "to": "0x80281C90"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542349,
+      "via": "poll",
+      "step": 2968658,
+      "rip": "0x80281C90",
+      "mnemonic": "mov rcx, rbx",
+      "bytes": "488bcb",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x50020000",
+          "to": "0xD0000130"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C90",
+          "to": "0x80281C93"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542350,
+      "via": "poll",
+      "step": 2968659,
+      "rip": "0x80281C93",
+      "mnemonic": "call [0x0000000080282CD0]",
+      "bytes": "ff5030",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF8F8",
+          "to": "0x001EF8F0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C93",
+          "to": "0x80282CD0"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542351,
+      "via": "poll",
+      "step": 2968660,
+      "rip": "0x80282CD0",
+      "mnemonic": "mov32 rax, [mem]",
+      "bytes": "8b42f8",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x81733E70",
+          "to": "0x000000B0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80282CD0",
+          "to": "0x80282CD3"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542352,
+      "via": "poll",
+      "step": 2968661,
+      "rip": "0x80282CD3",
+      "mnemonic": "shr rax, 1",
+      "bytes": "48d1e8",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x000000B0",
+          "to": "0x00000058"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80282CD3",
+          "to": "0x80282CD6"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542353,
+      "via": "poll",
+      "step": 2968662,
+      "rip": "0x80282CD6",
+      "mnemonic": "ret",
+      "bytes": "c3",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF8F0",
+          "to": "0x001EF8F8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80282CD6",
+          "to": "0x80281C96"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542354,
+      "via": "poll",
+      "step": 2968663,
+      "rip": "0x80281C96",
+      "mnemonic": "mov rcx, rdi",
+      "bytes": "488bcf",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0xD0000130",
+          "to": "0x500201E0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C96",
+          "to": "0x80281C99"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542355,
+      "via": "poll",
+      "step": 2968664,
+      "rip": "0x80281C99",
+      "mnemonic": "sub rcx, rsi",
+      "bytes": "482bce",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x500201E0",
+          "to": "0x00000070"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C99",
+          "to": "0x80281C9C"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542356,
+      "via": "poll",
+      "step": 2968665,
+      "rip": "0x80281C9C",
+      "mnemonic": "sub rcx, rax",
+      "bytes": "482bc8",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x00000070",
+          "to": "0x00000018"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281C9C",
+          "to": "0x80281C9F"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542357,
+      "via": "poll",
+      "step": 2968666,
+      "rip": "0x80281C9F",
+      "mnemonic": "jmp.short 0x0000000080281CAB",
+      "bytes": "eb0a",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281C9F",
+          "to": "0x80281CAB"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542358,
+      "via": "poll",
+      "step": 2968667,
+      "rip": "0x80281CAB",
+      "mnemonic": "xadd [mem], rcx",
+      "bytes": "f0480fc14b68",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x00000018",
+          "to": "0x0000002B"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281CAB",
+          "to": "0x80281CB1"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542359,
+      "via": "poll",
+      "step": 2968668,
+      "rip": "0x80281CB1",
+      "mnemonic": "mov rcx, rbp",
+      "bytes": "488bcd",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x0000002B",
+          "to": "0x000000B0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281CB1",
+          "to": "0x80281CB4"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542360,
+      "via": "poll",
+      "step": 2968669,
+      "rip": "0x80281CB4",
+      "mnemonic": "xadd [mem], rcx",
+      "bytes": "f0480fc14b50",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281CB4",
+          "to": "0x80281CBA"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542361,
+      "via": "poll",
+      "step": 2968670,
+      "rip": "0x80281CBA",
+      "mnemonic": "mov rax, [mem]",
+      "bytes": "488b4360",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x00000058",
+          "to": "0x00000160"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281CBA",
+          "to": "0x80281CBE"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542362,
+      "via": "poll",
+      "step": 2968671,
+      "rip": "0x80281CBE",
+      "mnemonic": "add rcx, rbp",
+      "bytes": "4803cd",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x000000B0",
+          "to": "0x00000160"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281CBE",
+          "to": "0x80281CC1"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542363,
+      "via": "poll",
+      "step": 2968672,
+      "rip": "0x80281CC1",
+      "mnemonic": "cmp rcx, rax",
+      "bytes": "483bc8",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281CC1",
+          "to": "0x80281CC4"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542364,
+      "via": "poll",
+      "step": 2968673,
+      "rip": "0x80281CC4",
+      "mnemonic": "jcc.short cc=6 taken target=0x0000000080281CD3",
+      "bytes": "760d",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281CC4",
+          "to": "0x80281CD3"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542365,
+      "via": "poll",
+      "step": 2968674,
+      "rip": "0x80281CD3",
+      "mnemonic": "mov rax, [mem]",
+      "bytes": "488b4370",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281CD3",
+          "to": "0x80281CD7"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542366,
+      "via": "poll",
+      "step": 2968675,
+      "rip": "0x80281CD7",
+      "mnemonic": "cmp rcx, rax",
+      "bytes": "483bc8",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281CD7",
+          "to": "0x80281CDA"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542367,
+      "via": "poll",
+      "step": 2968676,
+      "rip": "0x80281CDA",
+      "mnemonic": "jcc.short cc=6 taken target=0x0000000080281CED",
+      "bytes": "7611",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80281CDA",
+          "to": "0x80281CED"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542368,
+      "via": "poll",
+      "step": 2968677,
+      "rip": "0x80281CED",
+      "mnemonic": "mov rcx, 0x0000000000000001",
+      "bytes": "b901000000",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x00000160",
+          "to": "0x00000001"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281CED",
+          "to": "0x80281CF2"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542369,
+      "via": "poll",
+      "step": 2968678,
+      "rip": "0x80281CF2",
+      "mnemonic": "xadd [mem], rcx",
+      "bytes": "f00fc14b4c",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x00000001",
+          "to": "0x00000002"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281CF2",
+          "to": "0x80281CF7"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542370,
+      "via": "poll",
+      "step": 2968679,
+      "rip": "0x80281CF7",
+      "mnemonic": "mov rax, rdi",
+      "bytes": "488bc7",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x00000160",
+          "to": "0x500201E0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281CF7",
+          "to": "0x80281CFA"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542371,
+      "via": "poll",
+      "step": 2968680,
+      "rip": "0x80281CFA",
+      "mnemonic": "mov rbx, [mem]",
+      "bytes": "488b5c2430",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0xD0000130",
+          "to": "0x00000001"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281CFA",
+          "to": "0x80281CFF"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542372,
+      "via": "poll",
+      "step": 2968681,
+      "rip": "0x80281CFF",
+      "mnemonic": "mov rbp, [mem]",
+      "bytes": "488b6c2438",
+      "regsChanged": [
+        {
+          "reg": "rbp",
+          "from": "0x000000B0",
+          "to": "0x00000010"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281CFF",
+          "to": "0x80281D04"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542373,
+      "via": "poll",
+      "step": 2968682,
+      "rip": "0x80281D04",
+      "mnemonic": "mov rsi, [mem]",
+      "bytes": "488b742440",
+      "regsChanged": [
+        {
+          "reg": "rsi",
+          "from": "0x50020170",
+          "to": "0x00000010"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281D04",
+          "to": "0x80281D09"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542374,
+      "via": "poll",
+      "step": 2968683,
+      "rip": "0x80281D09",
+      "mnemonic": "add rsp, 32",
+      "bytes": "4883c420",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF8F8",
+          "to": "0x001EF918"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281D09",
+          "to": "0x80281D0D"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542375,
+      "via": "poll",
+      "step": 2968684,
+      "rip": "0x80281D0D",
+      "mnemonic": "pop rdi",
+      "bytes": "5f",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF918",
+          "to": "0x001EF920"
+        },
+        {
+          "reg": "rdi",
+          "from": "0x500201E0",
+          "to": "0x81ACD470"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281D0D",
+          "to": "0x80281D0E"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542376,
+      "via": "poll",
+      "step": 2968685,
+      "rip": "0x80281D0E",
+      "mnemonic": "ret",
+      "bytes": "c3",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF920",
+          "to": "0x001EF928"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80281D0E",
+          "to": "0x8027B679"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542377,
+      "via": "poll",
+      "step": 2968686,
+      "rip": "0x8027B679",
+      "mnemonic": "jmp.short 0x000000008027B698",
+      "bytes": "eb1d",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8027B679",
+          "to": "0x8027B698"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542378,
+      "via": "poll",
+      "step": 2968687,
+      "rip": "0x8027B698",
+      "mnemonic": "test rax, rax",
+      "bytes": "4885c0",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8027B698",
+          "to": "0x8027B69B"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542379,
+      "via": "poll",
+      "step": 2968688,
+      "rip": "0x8027B69B",
+      "mnemonic": "jcc.near cc=5 taken target=0x000000008027B821",
+      "bytes": "0f8580010000",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8027B69B",
+          "to": "0x8027B821"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542380,
+      "via": "poll",
+      "step": 2968689,
+      "rip": "0x8027B821",
+      "mnemonic": "mov r15, [mem]",
+      "bytes": "4c8b7c2468",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8027B821",
+          "to": "0x8027B826"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542381,
+      "via": "poll",
+      "step": 2968690,
+      "rip": "0x8027B826",
+      "mnemonic": "mov rsi, [mem]",
+      "bytes": "488b742460",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8027B826",
+          "to": "0x8027B82B"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542382,
+      "via": "poll",
+      "step": 2968691,
+      "rip": "0x8027B82B",
+      "mnemonic": "mov rbx, [mem]",
+      "bytes": "488b5c2470",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8027B82B",
+          "to": "0x8027B830"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542383,
+      "via": "poll",
+      "step": 2968692,
+      "rip": "0x8027B830",
+      "mnemonic": "mov rbp, [mem]",
+      "bytes": "488b6c2478",
+      "regsChanged": [
+        {
+          "reg": "rbp",
+          "from": "0x00000010",
+          "to": "0x000000B0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8027B830",
+          "to": "0x8027B835"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542384,
+      "via": "poll",
+      "step": 2968693,
+      "rip": "0x8027B835",
+      "mnemonic": "add rsp, 64",
+      "bytes": "4883c440",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF928",
+          "to": "0x001EF968"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8027B835",
+          "to": "0x8027B839"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542385,
+      "via": "poll",
+      "step": 2968694,
+      "rip": "0x8027B839",
+      "mnemonic": "pop r14",
+      "bytes": "415e",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF968",
+          "to": "0x001EF970"
+        },
+        {
+          "reg": "r14",
+          "from": "0x000000B0",
+          "to": "0x00000057"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8027B839",
+          "to": "0x8027B83B"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542386,
+      "via": "poll",
+      "step": 2968695,
+      "rip": "0x8027B83B",
+      "mnemonic": "pop r12",
+      "bytes": "415c",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF970",
+          "to": "0x001EF978"
+        },
+        {
+          "reg": "r12",
+          "from": "0x00000001",
+          "to": "0x001EFAD0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8027B83B",
+          "to": "0x8027B83D"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542387,
+      "via": "poll",
+      "step": 2968696,
+      "rip": "0x8027B83D",
+      "mnemonic": "pop rdi",
+      "bytes": "5f",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF978",
+          "to": "0x001EF980"
+        },
+        {
+          "reg": "rdi",
+          "from": "0x81ACD470",
+          "to": "0x00000000"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8027B83D",
+          "to": "0x8027B83E"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542388,
+      "via": "poll",
+      "step": 2968697,
+      "rip": "0x8027B83E",
+      "mnemonic": "ret",
+      "bytes": "c3",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF980",
+          "to": "0x001EF988"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8027B83E",
+          "to": "0x80280BAE"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542389,
+      "via": "poll",
+      "step": 2968698,
+      "rip": "0x80280BAE",
+      "mnemonic": "mov rbx, [mem]",
+      "bytes": "488b5c2450",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0x00000001",
+          "to": "0x001EFAD0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80280BAE",
+          "to": "0x80280BB3"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542390,
+      "via": "poll",
+      "step": 2968699,
+      "rip": "0x80280BB3",
+      "mnemonic": "mov rbp, [mem]",
+      "bytes": "488b6c2458",
+      "regsChanged": [
+        {
+          "reg": "rbp",
+          "from": "0x000000B0",
+          "to": "0x0000000C"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80280BB3",
+          "to": "0x80280BB8"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542391,
+      "via": "poll",
+      "step": 2968700,
+      "rip": "0x80280BB8",
+      "mnemonic": "mov rsi, [mem]",
+      "bytes": "488b742460",
+      "regsChanged": [
+        {
+          "reg": "rsi",
+          "from": "0x00000010",
+          "to": "0x001EFAD0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80280BB8",
+          "to": "0x80280BBD"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542392,
+      "via": "poll",
+      "step": 2968701,
+      "rip": "0x80280BBD",
+      "mnemonic": "add rsp, 64",
+      "bytes": "4883c440",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF988",
+          "to": "0x001EF9C8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80280BBD",
+          "to": "0x80280BC1"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542393,
+      "via": "poll",
+      "step": 2968702,
+      "rip": "0x80280BC1",
+      "mnemonic": "pop rdi",
+      "bytes": "5f",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF9C8",
+          "to": "0x001EF9D0"
+        },
+        {
+          "reg": "rdi",
+          "from": "0x00000000",
+          "to": "0x0000000C"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80280BC1",
+          "to": "0x80280BC2"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542394,
+      "via": "poll",
+      "step": 2968703,
+      "rip": "0x80280BC2",
+      "mnemonic": "ret",
+      "bytes": "c3",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF9D0",
+          "to": "0x001EF9D8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80280BC2",
+          "to": "0x804ACD03"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542395,
+      "via": "poll",
+      "step": 2968704,
+      "rip": "0x804ACD03",
+      "mnemonic": "lea rbx, [0x0000000000000000]",
+      "bytes": "4b8d1c3f",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0x001EFAD0",
+          "to": "0x00000000"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD03",
+          "to": "0x804ACD07"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542396,
+      "via": "poll",
+      "step": 2968705,
+      "rip": "0x804ACD07",
+      "mnemonic": "mov rdx, r12",
+      "bytes": "498bd4",
+      "regsChanged": [
+        {
+          "reg": "rdx",
+          "from": "0x50020170",
+          "to": "0x001EFAD0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD07",
+          "to": "0x804ACD0A"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542397,
+      "via": "poll",
+      "step": 2968706,
+      "rip": "0x804ACD0A",
+      "mnemonic": "mov r8, rbx",
+      "bytes": "4c8bc3",
+      "regsChanged": [
+        {
+          "reg": "r8",
+          "from": "0x00000290",
+          "to": "0x00000000"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD0A",
+          "to": "0x804ACD0D"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542398,
+      "via": "poll",
+      "step": 2968707,
+      "rip": "0x804ACD0D",
+      "mnemonic": "mov rcx, rax",
+      "bytes": "488bc8",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x00000002",
+          "to": "0x500201E0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD0D",
+          "to": "0x804ACD10"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542399,
+      "via": "poll",
+      "step": 2968708,
+      "rip": "0x804ACD10",
+      "mnemonic": "mov rdi, rax",
+      "bytes": "488bf8",
+      "regsChanged": [
+        {
+          "reg": "rdi",
+          "from": "0x0000000C",
+          "to": "0x500201E0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD10",
+          "to": "0x804ACD13"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542400,
+      "via": "poll",
+      "step": 2968709,
+      "rip": "0x804ACD13",
+      "mnemonic": "call 0x000000008165EAD0",
+      "bytes": "e8b81d1b01",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF9D8",
+          "to": "0x001EF9D0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD13",
+          "to": "0x8165EAD0"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542401,
+      "via": "poll",
+      "step": 2968710,
+      "rip": "0x8165EAD0",
+      "mnemonic": "mov r11, rcx",
+      "bytes": "4c8bd9",
+      "regsChanged": [
+        {
+          "reg": "r11",
+          "from": "0x001EF918",
+          "to": "0x500201E0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8165EAD0",
+          "to": "0x8165EAD3"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542402,
+      "via": "poll",
+      "step": 2968711,
+      "rip": "0x8165EAD3",
+      "mnemonic": "mov r10, rdx",
+      "bytes": "4c8bd2",
+      "regsChanged": [
+        {
+          "reg": "r10",
+          "from": "0x0000B45624DE43DF",
+          "to": "0x001EFAD0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8165EAD3",
+          "to": "0x8165EAD6"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542403,
+      "via": "poll",
+      "step": 2968712,
+      "rip": "0x8165EAD6",
+      "mnemonic": "cmp r8, 16",
+      "bytes": "4983f810",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8165EAD6",
+          "to": "0x8165EADA"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542404,
+      "via": "poll",
+      "step": 2968713,
+      "rip": "0x8165EADA",
+      "mnemonic": "jcc.short cc=6 taken target=0x000000008165EB30",
+      "bytes": "7654",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8165EADA",
+          "to": "0x8165EB30"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542405,
+      "via": "poll",
+      "step": 2968714,
+      "rip": "0x8165EB30",
+      "mnemonic": "mov rax, rcx",
+      "bytes": "488bc1",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8165EB30",
+          "to": "0x8165EB33"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542406,
+      "via": "poll",
+      "step": 2968715,
+      "rip": "0x8165EB33",
+      "mnemonic": "lea r9, [0x0000000080000000]",
+      "bytes": "4c8d0dc6149afe",
+      "regsChanged": [
+        {
+          "reg": "r9",
+          "from": "0x00000001",
+          "to": "0x80000000"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8165EB33",
+          "to": "0x8165EB3A"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542407,
+      "via": "poll",
+      "step": 2968716,
+      "rip": "0x8165EB3A",
+      "mnemonic": "mov32 rcx, [mem]",
+      "bytes": "438b8c81e08ecd01",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x500201E0",
+          "to": "0x0165EB50"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8165EB3A",
+          "to": "0x8165EB42"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542408,
+      "via": "poll",
+      "step": 2968717,
+      "rip": "0x8165EB42",
+      "mnemonic": "add rcx, r9",
+      "bytes": "4903c9",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x0165EB50",
+          "to": "0x8165EB50"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8165EB42",
+          "to": "0x8165EB45"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542409,
+      "via": "poll",
+      "step": 2968718,
+      "rip": "0x8165EB45",
+      "mnemonic": "jmp [0x000000008165EB50]",
+      "bytes": "ffe1",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8165EB45",
+          "to": "0x8165EB50"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542410,
+      "via": "poll",
+      "step": 2968719,
+      "rip": "0x8165EB50",
+      "mnemonic": "ret",
+      "bytes": "c3",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF9D0",
+          "to": "0x001EF9D8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8165EB50",
+          "to": "0x804ACD18"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542411,
+      "via": "poll",
+      "step": 2968720,
+      "rip": "0x804ACD18",
+      "mnemonic": "mov r12, [mem]",
+      "bytes": "4c8b642470",
+      "regsChanged": [
+        {
+          "reg": "r12",
+          "from": "0x001EFAD0",
+          "to": "0x00000008"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD18",
+          "to": "0x804ACD1D"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542412,
+      "via": "poll",
+      "step": 2968721,
+      "rip": "0x804ACD1D",
+      "mnemonic": "xor rax, rax",
+      "bytes": "33c0",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x500201E0",
+          "to": "0x00000000"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD1D",
+          "to": "0x804ACD1F"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542413,
+      "via": "poll",
+      "step": 2968722,
+      "rip": "0x804ACD1F",
+      "mnemonic": "mov [mem], rax",
+      "bytes": "6689043b",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804ACD1F",
+          "to": "0x804ACD23"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542414,
+      "via": "poll",
+      "step": 2968723,
+      "rip": "0x804ACD23",
+      "mnemonic": "mov [mem], r15",
+      "bytes": "4c897e10",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804ACD23",
+          "to": "0x804ACD27"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542415,
+      "via": "poll",
+      "step": 2968724,
+      "rip": "0x804ACD27",
+      "mnemonic": "mov r15, [mem]",
+      "bytes": "4c8b7c2478",
+      "regsChanged": [
+        {
+          "reg": "r15",
+          "from": "0x00000000",
+          "to": "0x001EFB08"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD27",
+          "to": "0x804ACD2C"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542416,
+      "via": "poll",
+      "step": 2968725,
+      "rip": "0x804ACD2C",
+      "mnemonic": "mov [mem], rax",
+      "bytes": "884620",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804ACD2C",
+          "to": "0x804ACD2F"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542417,
+      "via": "poll",
+      "step": 2968726,
+      "rip": "0x804ACD2F",
+      "mnemonic": "mov rax, rdi",
+      "bytes": "488bc7",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x00000000",
+          "to": "0x500201E0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD2F",
+          "to": "0x804ACD32"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542418,
+      "via": "poll",
+      "step": 2968727,
+      "rip": "0x804ACD32",
+      "mnemonic": "mov [mem], r14",
+      "bytes": "4c897608",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804ACD32",
+          "to": "0x804ACD36"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542419,
+      "via": "poll",
+      "step": 2968728,
+      "rip": "0x804ACD36",
+      "mnemonic": "mov [mem], rdi",
+      "bytes": "48893e",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804ACD36",
+          "to": "0x804ACD39"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542420,
+      "via": "poll",
+      "step": 2968729,
+      "rip": "0x804ACD39",
+      "mnemonic": "jmp.short 0x00000000804ACD69",
+      "bytes": "eb2e",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804ACD39",
+          "to": "0x804ACD69"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542421,
+      "via": "poll",
+      "step": 2968730,
+      "rip": "0x804ACD69",
+      "mnemonic": "mov rbx, [mem]",
+      "bytes": "488b5c2460",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0x00000000",
+          "to": "0x001EFAD0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD69",
+          "to": "0x804ACD6E"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542422,
+      "via": "poll",
+      "step": 2968731,
+      "rip": "0x804ACD6E",
+      "mnemonic": "mov rdi, [mem]",
+      "bytes": "488b7c2468",
+      "regsChanged": [
+        {
+          "reg": "rdi",
+          "from": "0x500201E0",
+          "to": "0x0000000C"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD6E",
+          "to": "0x804ACD73"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542423,
+      "via": "poll",
+      "step": 2968732,
+      "rip": "0x804ACD73",
+      "mnemonic": "add rsp, 64",
+      "bytes": "4883c440",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF9D8",
+          "to": "0x001EFA18"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD73",
+          "to": "0x804ACD77"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542424,
+      "via": "poll",
+      "step": 2968733,
+      "rip": "0x804ACD77",
+      "mnemonic": "pop r14",
+      "bytes": "415e",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA18",
+          "to": "0x001EFA20"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD77",
+          "to": "0x804ACD79"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542425,
+      "via": "poll",
+      "step": 2968734,
+      "rip": "0x804ACD79",
+      "mnemonic": "pop rsi",
+      "bytes": "5e",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA20",
+          "to": "0x001EFA28"
+        },
+        {
+          "reg": "rsi",
+          "from": "0x001EFAD0",
+          "to": "0x00000000"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD79",
+          "to": "0x804ACD7A"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542426,
+      "via": "poll",
+      "step": 2968735,
+      "rip": "0x804ACD7A",
+      "mnemonic": "pop rbp",
+      "bytes": "5d",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA28",
+          "to": "0x001EFA30"
+        },
+        {
+          "reg": "rbp",
+          "from": "0x0000000C",
+          "to": "0x00000057"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD7A",
+          "to": "0x804ACD7B"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542427,
+      "via": "poll",
+      "step": 2968736,
+      "rip": "0x804ACD7B",
+      "mnemonic": "ret",
+      "bytes": "c3",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA30",
+          "to": "0x001EFA38"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804ACD7B",
+          "to": "0x804A9F72"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542428,
+      "via": "poll",
+      "step": 2968737,
+      "rip": "0x804A9F72",
+      "mnemonic": "cmp [mem], 1",
+      "bytes": "807b2001",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F72",
+          "to": "0x804A9F76"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542429,
+      "via": "poll",
+      "step": 2968738,
+      "rip": "0x804A9F76",
+      "mnemonic": "jcc.short cc=5 taken target=0x00000000804A9F83",
+      "bytes": "750b",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F76",
+          "to": "0x804A9F83"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542430,
+      "via": "poll",
+      "step": 2968739,
+      "rip": "0x804A9F83",
+      "mnemonic": "mov [mem], rbp",
+      "bytes": "48896b10",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F83",
+          "to": "0x804A9F87"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542431,
+      "via": "poll",
+      "step": 2968740,
+      "rip": "0x804A9F87",
+      "mnemonic": "cmp [mem], 1",
+      "bytes": "807b2001",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F87",
+          "to": "0x804A9F8B"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542432,
+      "via": "poll",
+      "step": 2968741,
+      "rip": "0x804A9F8B",
+      "mnemonic": "mov rax, rbx",
+      "bytes": "488bc3",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x500201E0",
+          "to": "0x001EFAD0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9F8B",
+          "to": "0x804A9F8E"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542433,
+      "via": "poll",
+      "step": 2968742,
+      "rip": "0x804A9F8E",
+      "mnemonic": "jcc.short cc=4 not-taken target=0x00000000804A9F93",
+      "bytes": "7403",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F8E",
+          "to": "0x804A9F90"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542434,
+      "via": "poll",
+      "step": 2968743,
+      "rip": "0x804A9F90",
+      "mnemonic": "mov rax, [mem]",
+      "bytes": "488b03",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x001EFAD0",
+          "to": "0x500201E0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9F90",
+          "to": "0x804A9F93"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542435,
+      "via": "poll",
+      "step": 2968744,
+      "rip": "0x804A9F93",
+      "mnemonic": "mov [mem], rsi",
+      "bytes": "66893468",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F93",
+          "to": "0x804A9F97"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542436,
+      "via": "poll",
+      "step": 2968745,
+      "rip": "0x804A9F97",
+      "mnemonic": "movzx rax, [mem]",
+      "bytes": "0fb64320",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x500201E0",
+          "to": "0x00000000"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9F97",
+          "to": "0x804A9F9B"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542437,
+      "via": "poll",
+      "step": 2968746,
+      "rip": "0x804A9F9B",
+      "mnemonic": "mov rbp, [mem]",
+      "bytes": "498b2f",
+      "regsChanged": [
+        {
+          "reg": "rbp",
+          "from": "0x00000057",
+          "to": "0xB000FF70"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9F9B",
+          "to": "0x804A9F9E"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542438,
+      "via": "poll",
+      "step": 2968747,
+      "rip": "0x804A9F9E",
+      "mnemonic": "cmp rax, 1",
+      "bytes": "3c01",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F9E",
+          "to": "0x804A9FA0"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542439,
+      "via": "poll",
+      "step": 2968748,
+      "rip": "0x804A9FA0",
+      "mnemonic": "jcc.short cc=5 taken target=0x00000000804A9FAA",
+      "bytes": "7508",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FA0",
+          "to": "0x804A9FAA"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542440,
+      "via": "poll",
+      "step": 2968749,
+      "rip": "0x804A9FAA",
+      "mnemonic": "mov32 rsi, [mem]",
+      "bytes": "8b7310",
+      "regsChanged": [
+        {
+          "reg": "rsi",
+          "from": "0x00000000",
+          "to": "0x00000057"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FAA",
+          "to": "0x804A9FAD"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542441,
+      "via": "poll",
+      "step": 2968750,
+      "rip": "0x804A9FAD",
+      "mnemonic": "mov32 rdi, rsi",
+      "bytes": "8bfe",
+      "regsChanged": [
+        {
+          "reg": "rdi",
+          "from": "0x0000000C",
+          "to": "0x00000057"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FAD",
+          "to": "0x804A9FAF"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542442,
+      "via": "poll",
+      "step": 2968751,
+      "rip": "0x804A9FAF",
+      "mnemonic": "cmp rax, 2",
+      "bytes": "3c02",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FAF",
+          "to": "0x804A9FB1"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542443,
+      "via": "poll",
+      "step": 2968752,
+      "rip": "0x804A9FB1",
+      "mnemonic": "jcc.short cc=5 taken target=0x00000000804A9FBF",
+      "bytes": "750c",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FB1",
+          "to": "0x804A9FBF"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542444,
+      "via": "poll",
+      "step": 2968753,
+      "rip": "0x804A9FBF",
+      "mnemonic": "cmp [mem], 1",
+      "bytes": "807b2001",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FBF",
+          "to": "0x804A9FC3"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542445,
+      "via": "poll",
+      "step": 2968754,
+      "rip": "0x804A9FC3",
+      "mnemonic": "jcc.short cc=4 not-taken target=0x00000000804A9FC8",
+      "bytes": "7403",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FC3",
+          "to": "0x804A9FC5"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542446,
+      "via": "poll",
+      "step": 2968755,
+      "rip": "0x804A9FC5",
+      "mnemonic": "mov rbx, [mem]",
+      "bytes": "488b1b",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0x001EFAD0",
+          "to": "0x500201E0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FC5",
+          "to": "0x804A9FC8"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542447,
+      "via": "poll",
+      "step": 2968756,
+      "rip": "0x804A9FC8",
+      "mnemonic": "mov [mem], rdi",
+      "bytes": "897c2428",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FC8",
+          "to": "0x804A9FCC"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542448,
+      "via": "poll",
+      "step": 2968757,
+      "rip": "0x804A9FCC",
+      "mnemonic": "mov32 r9, r14",
+      "bytes": "458bce",
+      "regsChanged": [
+        {
+          "reg": "r9",
+          "from": "0x80000000",
+          "to": "0x00000057"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FCC",
+          "to": "0x804A9FCF"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542449,
+      "via": "poll",
+      "step": 2968758,
+      "rip": "0x804A9FCF",
+      "mnemonic": "mov r8, rbp",
+      "bytes": "4c8bc5",
+      "regsChanged": [
+        {
+          "reg": "r8",
+          "from": "0x00000000",
+          "to": "0xB000FF70"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FCF",
+          "to": "0x804A9FD2"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542450,
+      "via": "poll",
+      "step": 2968759,
+      "rip": "0x804A9FD2",
+      "mnemonic": "mov [mem], rbx",
+      "bytes": "48895c2420",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FD2",
+          "to": "0x804A9FD7"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542451,
+      "via": "poll",
+      "step": 2968760,
+      "rip": "0x804A9FD7",
+      "mnemonic": "xor rdx, rdx",
+      "bytes": "33d2",
+      "regsChanged": [
+        {
+          "reg": "rdx",
+          "from": "0x001EFAD0",
+          "to": "0x00000000"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FD7",
+          "to": "0x804A9FD9"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542452,
+      "via": "poll",
+      "step": 2968761,
+      "rip": "0x804A9FD9",
+      "mnemonic": "mov rcx, 0x000000000000FDE9",
+      "bytes": "b9e9fd0000",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x8165EB50",
+          "to": "0x0000FDE9"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FD9",
+          "to": "0x804A9FDE"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542453,
+      "via": "poll",
+      "step": 2968762,
+      "rip": "0x804A9FE4",
+      "mnemonic": "mov rbp, [mem]",
+      "bytes": "488b6c2450",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x00000000",
+          "to": "0x00000057"
+        },
+        {
+          "reg": "rbp",
+          "from": "0xB000FF70",
+          "to": "0x001EFAF8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FDE",
+          "to": "0x804A9FE9"
+        }
+      ],
+      "hleDuringStep": 1
+    },
+    {
+      "seq": 2542454,
+      "via": "poll",
+      "step": 2968763,
+      "rip": "0x804A9FE9",
+      "mnemonic": "mov rbx, [mem]",
+      "bytes": "488b5c2458",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0x500201E0",
+          "to": "0xFFFFFFFFFFFFFFFF"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FE9",
+          "to": "0x804A9FEE"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542455,
+      "via": "poll",
+      "step": 2968764,
+      "rip": "0x804A9FEE",
+      "mnemonic": "mov rsi, [mem]",
+      "bytes": "488b742460",
+      "regsChanged": [
+        {
+          "reg": "rsi",
+          "from": "0x00000057",
+          "to": "0x8175DF08"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FEE",
+          "to": "0x804A9FF3"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542456,
+      "via": "poll",
+      "step": 2968765,
+      "rip": "0x804A9FF3",
+      "mnemonic": "add rsp, 48",
+      "bytes": "4883c430",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA38",
+          "to": "0x001EFA68"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FF3",
+          "to": "0x804A9FF7"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542457,
+      "via": "poll",
+      "step": 2968766,
+      "rip": "0x804A9FF7",
+      "mnemonic": "pop r15",
+      "bytes": "415f",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA68",
+          "to": "0x001EFA70"
+        },
+        {
+          "reg": "r15",
+          "from": "0x001EFB08",
+          "to": "0x00000018"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FF7",
+          "to": "0x804A9FF9"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542458,
+      "via": "poll",
+      "step": 2968767,
+      "rip": "0x804A9FF9",
+      "mnemonic": "pop r14",
+      "bytes": "415e",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA70",
+          "to": "0x001EFA78"
+        },
+        {
+          "reg": "r14",
+          "from": "0x00000057",
+          "to": "0x00000018"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FF9",
+          "to": "0x804A9FFB"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542459,
+      "via": "poll",
+      "step": 2968768,
+      "rip": "0x804A9FFB",
+      "mnemonic": "pop rdi",
+      "bytes": "5f",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA78",
+          "to": "0x001EFA80"
+        },
+        {
+          "reg": "rdi",
+          "from": "0x00000057",
+          "to": "0x8181FE0C"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FFB",
+          "to": "0x804A9FFC"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542460,
+      "via": "poll",
+      "step": 2968769,
+      "rip": "0x804A9FFC",
+      "mnemonic": "ret",
+      "bytes": "c3",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA80",
+          "to": "0x001EFA88"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FFC",
+          "to": "0x80DFD34A"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542461,
+      "via": "poll",
+      "step": 2968770,
+      "rip": "0x80DFD34A",
+      "mnemonic": "mov [mem], rdi",
+      "bytes": "48897d10",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80DFD34A",
+          "to": "0x80DFD34E"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542462,
+      "via": "poll",
+      "step": 2968771,
+      "rip": "0x80DFD34E",
+      "mnemonic": "nop",
+      "bytes": "6690",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80DFD34E",
+          "to": "0x80DFD350"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542463,
+      "via": "poll",
+      "step": 2968772,
+      "rip": "0x80DFD350",
+      "mnemonic": "inc rbx",
+      "bytes": "48ffc3",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0xFFFFFFFFFFFFFFFF",
+          "to": "0x00000000"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80DFD350",
+          "to": "0x80DFD353"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542464,
+      "via": "poll",
+      "step": 2968773,
+      "rip": "0x80DFD353",
+      "mnemonic": "cmp [mem], 0",
+      "bytes": "803c1f00",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80DFD353",
+          "to": "0x80DFD357"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542465,
+      "via": "poll",
+      "step": 2968774,
+      "rip": "0x80DFD357",
+      "mnemonic": "jcc.short cc=5 taken target=0x0000000080DFD350",
+      "bytes": "75f7",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80DFD357",
+          "to": "0x80DFD350"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542466,
+      "via": "poll",
+      "step": 2968775,
+      "rip": "0x80DFD350",
+      "mnemonic": "inc rbx",
+      "bytes": "48ffc3",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0x00000000",
+          "to": "0x00000001"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80DFD350",
+          "to": "0x80DFD353"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542467,
+      "via": "poll",
+      "step": 2968776,
+      "rip": "0x80DFD353",
+      "mnemonic": "cmp [mem], 0",
+      "bytes": "803c1f00",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80DFD353",
+          "to": "0x80DFD357"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542468,
+      "via": "poll",
+      "step": 2968777,
+      "rip": "0x80DFD357",
+      "mnemonic": "jcc.short cc=5 taken target=0x0000000080DFD350",
+      "bytes": "75f7",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80DFD357",
+          "to": "0x80DFD350"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542469,
+      "via": "poll",
+      "step": 2968778,
+      "rip": "0x80DFD350",
+      "mnemonic": "inc rbx",
+      "bytes": "48ffc3",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0x00000001",
+          "to": "0x00000002"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80DFD350",
+          "to": "0x80DFD353"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542470,
+      "via": "poll",
+      "step": 2968779,
+      "rip": "0x80DFD353",
+      "mnemonic": "cmp [mem], 0",
+      "bytes": "803c1f00",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80DFD353",
+          "to": "0x80DFD357"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542471,
+      "via": "poll",
+      "step": 2968780,
+      "rip": "0x80DFD357",
+      "mnemonic": "jcc.short cc=5 not-taken target=0x0000000080DFD350",
+      "bytes": "75f7",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80DFD357",
+          "to": "0x80DFD359"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542472,
+      "via": "poll",
+      "step": 2968781,
+      "rip": "0x80DFD359",
+      "mnemonic": "movzx r9, [mem]",
+      "bytes": "440fb64d10",
+      "regsChanged": [
+        {
+          "reg": "r9",
+          "from": "0x00000057",
+          "to": "0x0000000C"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80DFD359",
+          "to": "0x80DFD35E"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542473,
+      "via": "poll",
+      "step": 2968782,
+      "rip": "0x80DFD35E",
+      "mnemonic": "lea r8, [0x00000000001EFAA8]",
+      "bytes": "4c8d45b0",
+      "regsChanged": [
+        {
+          "reg": "r8",
+          "from": "0xB000FF70",
+          "to": "0x001EFAA8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80DFD35E",
+          "to": "0x80DFD362"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542474,
+      "via": "poll",
+      "step": 2968783,
+      "rip": "0x80DFD362",
+      "mnemonic": "mov rdx, rbx",
+      "bytes": "488bd3",
+      "regsChanged": [
+        {
+          "reg": "rdx",
+          "from": "0x00000000",
+          "to": "0x00000002"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80DFD362",
+          "to": "0x80DFD365"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542475,
+      "via": "poll",
+      "step": 2968784,
+      "rip": "0x80DFD365",
+      "mnemonic": "lea rcx, [0x00000000001EFB08]",
+      "bytes": "488d4d10",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x0000FDE9",
+          "to": "0x001EFB08"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80DFD365",
+          "to": "0x80DFD369"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542476,
+      "via": "poll",
+      "step": 2968785,
+      "rip": "0x80DFD369",
+      "mnemonic": "call 0x00000000804A9E90",
+      "bytes": "e822cb6aff",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA88",
+          "to": "0x001EFA80"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80DFD369",
+          "to": "0x804A9E90"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542477,
+      "via": "poll",
+      "step": 2968786,
+      "rip": "0x804A9E90",
+      "mnemonic": "mov [mem], rbx",
+      "bytes": "48895c2410",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9E90",
+          "to": "0x804A9E95"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542478,
+      "via": "poll",
+      "step": 2968787,
+      "rip": "0x804A9E95",
+      "mnemonic": "mov [mem], rsi",
+      "bytes": "4889742418",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9E95",
+          "to": "0x804A9E9A"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542479,
+      "via": "poll",
+      "step": 2968788,
+      "rip": "0x804A9E9A",
+      "mnemonic": "push rdi",
+      "bytes": "57",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA80",
+          "to": "0x001EFA78"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9E9A",
+          "to": "0x804A9E9B"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542480,
+      "via": "poll",
+      "step": 2968789,
+      "rip": "0x804A9E9B",
+      "mnemonic": "push r14",
+      "bytes": "4156",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA78",
+          "to": "0x001EFA70"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9E9B",
+          "to": "0x804A9E9D"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542481,
+      "via": "poll",
+      "step": 2968790,
+      "rip": "0x804A9E9D",
+      "mnemonic": "push r15",
+      "bytes": "4157",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA70",
+          "to": "0x001EFA68"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9E9D",
+          "to": "0x804A9E9F"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542482,
+      "via": "poll",
+      "step": 2968791,
+      "rip": "0x804A9E9F",
+      "mnemonic": "sub rsp, 48",
+      "bytes": "4883ec30",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA68",
+          "to": "0x001EFA38"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9E9F",
+          "to": "0x804A9EA3"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542483,
+      "via": "poll",
+      "step": 2968792,
+      "rip": "0x804A9EA3",
+      "mnemonic": "mov rbx, r8",
+      "bytes": "498bd8",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0x00000002",
+          "to": "0x001EFAA8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9EA3",
+          "to": "0x804A9EA6"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542484,
+      "via": "poll",
+      "step": 2968793,
+      "rip": "0x804A9EA6",
+      "mnemonic": "mov r14, rdx",
+      "bytes": "4c8bf2",
+      "regsChanged": [
+        {
+          "reg": "r14",
+          "from": "0x00000018",
+          "to": "0x00000002"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9EA6",
+          "to": "0x804A9EA9"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542485,
+      "via": "poll",
+      "step": 2968794,
+      "rip": "0x804A9EA9",
+      "mnemonic": "mov r15, rcx",
+      "bytes": "4c8bf9",
+      "regsChanged": [
+        {
+          "reg": "r15",
+          "from": "0x00000018",
+          "to": "0x001EFB08"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9EA9",
+          "to": "0x804A9EAC"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542486,
+      "via": "poll",
+      "step": 2968795,
+      "rip": "0x804A9EAC",
+      "mnemonic": "test rdx, rdx",
+      "bytes": "4885d2",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9EAC",
+          "to": "0x804A9EAF"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542487,
+      "via": "poll",
+      "step": 2968796,
+      "rip": "0x804A9EAF",
+      "mnemonic": "jcc.short cc=5 taken target=0x00000000804A9EEF",
+      "bytes": "753e",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9EAF",
+          "to": "0x804A9EEF"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542488,
+      "via": "poll",
+      "step": 2968797,
+      "rip": "0x804A9EEF",
+      "mnemonic": "mov r8, [mem]",
+      "bytes": "4c8b01",
+      "regsChanged": [
+        {
+          "reg": "r8",
+          "from": "0x001EFAA8",
+          "to": "0x8181FE0C"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9EEF",
+          "to": "0x804A9EF2"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542489,
+      "via": "poll",
+      "step": 2968798,
+      "rip": "0x804A9EF2",
+      "mnemonic": "xor rsi, rsi",
+      "bytes": "33f6",
+      "regsChanged": [
+        {
+          "reg": "rsi",
+          "from": "0x8175DF08",
+          "to": "0x00000000"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9EF2",
+          "to": "0x804A9EF4"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542490,
+      "via": "poll",
+      "step": 2968799,
+      "rip": "0x804A9EF4",
+      "mnemonic": "mov [mem], rsi",
+      "bytes": "89742428",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9EF4",
+          "to": "0x804A9EF8"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542491,
+      "via": "poll",
+      "step": 2968800,
+      "rip": "0x804A9EF8",
+      "mnemonic": "mov32 r9, r14",
+      "bytes": "458bce",
+      "regsChanged": [
+        {
+          "reg": "r9",
+          "from": "0x0000000C",
+          "to": "0x00000002"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9EF8",
+          "to": "0x804A9EFB"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542492,
+      "via": "poll",
+      "step": 2968801,
+      "rip": "0x804A9EFB",
+      "mnemonic": "xor rdx, rdx",
+      "bytes": "33d2",
+      "regsChanged": [
+        {
+          "reg": "rdx",
+          "from": "0x00000002",
+          "to": "0x00000000"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9EFB",
+          "to": "0x804A9EFD"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542493,
+      "via": "poll",
+      "step": 2968802,
+      "rip": "0x804A9EFD",
+      "mnemonic": "mov [mem], rsi",
+      "bytes": "4889742420",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9EFD",
+          "to": "0x804A9F02"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542494,
+      "via": "poll",
+      "step": 2968803,
+      "rip": "0x804A9F02",
+      "mnemonic": "mov rcx, 0x000000000000FDE9",
+      "bytes": "b9e9fd0000",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x001EFB08",
+          "to": "0x0000FDE9"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9F02",
+          "to": "0x804A9F07"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542495,
+      "via": "poll",
+      "step": 2968804,
+      "rip": "0x804A9F0D",
+      "mnemonic": "movzx rcx, [mem]",
+      "bytes": "0fb64b20",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x00000057",
+          "to": "0x00000002"
+        },
+        {
+          "reg": "rcx",
+          "from": "0x0000FDE9",
+          "to": "0x00000001"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9F07",
+          "to": "0x804A9F11"
+        }
+      ],
+      "hleDuringStep": 1
+    },
+    {
+      "seq": 2542496,
+      "via": "poll",
+      "step": 2968805,
+      "rip": "0x804A9F11",
+      "mnemonic": "test rax, rax",
+      "bytes": "85c0",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F11",
+          "to": "0x804A9F13"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542497,
+      "via": "poll",
+      "step": 2968806,
+      "rip": "0x804A9F13",
+      "mnemonic": "jcc.short cc=15 taken target=0x00000000804A9F4A",
+      "bytes": "7f35",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F13",
+          "to": "0x804A9F4A"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542498,
+      "via": "poll",
+      "step": 2968807,
+      "rip": "0x804A9F4A",
+      "mnemonic": "mov [mem], rbp",
+      "bytes": "48896c2450",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F4A",
+          "to": "0x804A9F4F"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542499,
+      "via": "poll",
+      "step": 2968808,
+      "rip": "0x804A9F4F",
+      "mnemonic": "mov rdi, 0x000000000000000C",
+      "bytes": "bf0c000000",
+      "regsChanged": [
+        {
+          "reg": "rdi",
+          "from": "0x8181FE0C",
+          "to": "0x0000000C"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9F4F",
+          "to": "0x804A9F54"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542500,
+      "via": "poll",
+      "step": 2968809,
+      "rip": "0x804A9F54",
+      "mnemonic": "movsxd rbp, rax",
+      "bytes": "4863e8",
+      "regsChanged": [
+        {
+          "reg": "rbp",
+          "from": "0x001EFAF8",
+          "to": "0x00000002"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9F54",
+          "to": "0x804A9F57"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542501,
+      "via": "poll",
+      "step": 2968810,
+      "rip": "0x804A9F57",
+      "mnemonic": "mov32 rax, rdi",
+      "bytes": "8bc7",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x00000002",
+          "to": "0x0000000C"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9F57",
+          "to": "0x804A9F59"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542502,
+      "via": "poll",
+      "step": 2968811,
+      "rip": "0x804A9F59",
+      "mnemonic": "cmp rcx, 1",
+      "bytes": "80f901",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F59",
+          "to": "0x804A9F5C"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542503,
+      "via": "poll",
+      "step": 2968812,
+      "rip": "0x804A9F5C",
+      "mnemonic": "jcc.short cc=4 taken target=0x00000000804A9F62",
+      "bytes": "7404",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F5C",
+          "to": "0x804A9F62"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542504,
+      "via": "poll",
+      "step": 2968813,
+      "rip": "0x804A9F62",
+      "mnemonic": "cmp rbp, rax",
+      "bytes": "483be8",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F62",
+          "to": "0x804A9F65"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542505,
+      "via": "poll",
+      "step": 2968814,
+      "rip": "0x804A9F65",
+      "mnemonic": "jcc.short cc=6 taken target=0x00000000804A9F72",
+      "bytes": "760b",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F65",
+          "to": "0x804A9F72"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542506,
+      "via": "poll",
+      "step": 2968815,
+      "rip": "0x804A9F72",
+      "mnemonic": "cmp [mem], 1",
+      "bytes": "807b2001",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F72",
+          "to": "0x804A9F76"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542507,
+      "via": "poll",
+      "step": 2968816,
+      "rip": "0x804A9F76",
+      "mnemonic": "jcc.short cc=5 not-taken target=0x00000000804A9F83",
+      "bytes": "750b",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F76",
+          "to": "0x804A9F78"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542508,
+      "via": "poll",
+      "step": 2968817,
+      "rip": "0x804A9F78",
+      "mnemonic": "mov32 rax, rdi",
+      "bytes": "8bc7",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F78",
+          "to": "0x804A9F7A"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542509,
+      "via": "poll",
+      "step": 2968818,
+      "rip": "0x804A9F7A",
+      "mnemonic": "sub rax, rbp",
+      "bytes": "662bc5",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x0000000C",
+          "to": "0x0000000A"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9F7A",
+          "to": "0x804A9F7D"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542510,
+      "via": "poll",
+      "step": 2968819,
+      "rip": "0x804A9F7D",
+      "mnemonic": "mov [mem], rax",
+      "bytes": "66894318",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F7D",
+          "to": "0x804A9F81"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542511,
+      "via": "poll",
+      "step": 2968820,
+      "rip": "0x804A9F81",
+      "mnemonic": "jmp.short 0x00000000804A9F87",
+      "bytes": "eb04",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F81",
+          "to": "0x804A9F87"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542512,
+      "via": "poll",
+      "step": 2968821,
+      "rip": "0x804A9F87",
+      "mnemonic": "cmp [mem], 1",
+      "bytes": "807b2001",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F87",
+          "to": "0x804A9F8B"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542513,
+      "via": "poll",
+      "step": 2968822,
+      "rip": "0x804A9F8B",
+      "mnemonic": "mov rax, rbx",
+      "bytes": "488bc3",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x0000000A",
+          "to": "0x001EFAA8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9F8B",
+          "to": "0x804A9F8E"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542514,
+      "via": "poll",
+      "step": 2968823,
+      "rip": "0x804A9F8E",
+      "mnemonic": "jcc.short cc=4 taken target=0x00000000804A9F93",
+      "bytes": "7403",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F8E",
+          "to": "0x804A9F93"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542515,
+      "via": "poll",
+      "step": 2968824,
+      "rip": "0x804A9F93",
+      "mnemonic": "mov [mem], rsi",
+      "bytes": "66893468",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F93",
+          "to": "0x804A9F97"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542516,
+      "via": "poll",
+      "step": 2968825,
+      "rip": "0x804A9F97",
+      "mnemonic": "movzx rax, [mem]",
+      "bytes": "0fb64320",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x001EFAA8",
+          "to": "0x00000001"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9F97",
+          "to": "0x804A9F9B"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542517,
+      "via": "poll",
+      "step": 2968826,
+      "rip": "0x804A9F9B",
+      "mnemonic": "mov rbp, [mem]",
+      "bytes": "498b2f",
+      "regsChanged": [
+        {
+          "reg": "rbp",
+          "from": "0x00000002",
+          "to": "0x8181FE0C"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9F9B",
+          "to": "0x804A9F9E"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542518,
+      "via": "poll",
+      "step": 2968827,
+      "rip": "0x804A9F9E",
+      "mnemonic": "cmp rax, 1",
+      "bytes": "3c01",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9F9E",
+          "to": "0x804A9FA0"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542519,
+      "via": "poll",
+      "step": 2968828,
+      "rip": "0x804A9FA0",
+      "mnemonic": "jcc.short cc=5 not-taken target=0x00000000804A9FAA",
+      "bytes": "7508",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FA0",
+          "to": "0x804A9FA2"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542520,
+      "via": "poll",
+      "step": 2968829,
+      "rip": "0x804A9FA2",
+      "mnemonic": "movzx rax, [mem]",
+      "bytes": "0fb74318",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x00000001",
+          "to": "0x0000000A"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FA2",
+          "to": "0x804A9FA6"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542521,
+      "via": "poll",
+      "step": 2968830,
+      "rip": "0x804A9FA6",
+      "mnemonic": "sub rdi, rax",
+      "bytes": "2bf8",
+      "regsChanged": [
+        {
+          "reg": "rdi",
+          "from": "0x0000000C",
+          "to": "0x00000002"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FA6",
+          "to": "0x804A9FA8"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542522,
+      "via": "poll",
+      "step": 2968831,
+      "rip": "0x804A9FA8",
+      "mnemonic": "jmp.short 0x00000000804A9FBF",
+      "bytes": "eb15",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FA8",
+          "to": "0x804A9FBF"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542523,
+      "via": "poll",
+      "step": 2968832,
+      "rip": "0x804A9FBF",
+      "mnemonic": "cmp [mem], 1",
+      "bytes": "807b2001",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FBF",
+          "to": "0x804A9FC3"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542524,
+      "via": "poll",
+      "step": 2968833,
+      "rip": "0x804A9FC3",
+      "mnemonic": "jcc.short cc=4 taken target=0x00000000804A9FC8",
+      "bytes": "7403",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FC3",
+          "to": "0x804A9FC8"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542525,
+      "via": "poll",
+      "step": 2968834,
+      "rip": "0x804A9FC8",
+      "mnemonic": "mov [mem], rdi",
+      "bytes": "897c2428",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FC8",
+          "to": "0x804A9FCC"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542526,
+      "via": "poll",
+      "step": 2968835,
+      "rip": "0x804A9FCC",
+      "mnemonic": "mov32 r9, r14",
+      "bytes": "458bce",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FCC",
+          "to": "0x804A9FCF"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542527,
+      "via": "poll",
+      "step": 2968836,
+      "rip": "0x804A9FCF",
+      "mnemonic": "mov r8, rbp",
+      "bytes": "4c8bc5",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FCF",
+          "to": "0x804A9FD2"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542528,
+      "via": "poll",
+      "step": 2968837,
+      "rip": "0x804A9FD2",
+      "mnemonic": "mov [mem], rbx",
+      "bytes": "48895c2420",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FD2",
+          "to": "0x804A9FD7"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542529,
+      "via": "poll",
+      "step": 2968838,
+      "rip": "0x804A9FD7",
+      "mnemonic": "xor rdx, rdx",
+      "bytes": "33d2",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x804A9FD7",
+          "to": "0x804A9FD9"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542530,
+      "via": "poll",
+      "step": 2968839,
+      "rip": "0x804A9FD9",
+      "mnemonic": "mov rcx, 0x000000000000FDE9",
+      "bytes": "b9e9fd0000",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x00000001",
+          "to": "0x0000FDE9"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FD9",
+          "to": "0x804A9FDE"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542531,
+      "via": "poll",
+      "step": 2968840,
+      "rip": "0x804A9FE4",
+      "mnemonic": "mov rbp, [mem]",
+      "bytes": "488b6c2450",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x0000000A",
+          "to": "0x00000002"
+        },
+        {
+          "reg": "rbp",
+          "from": "0x8181FE0C",
+          "to": "0x001EFAF8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FDE",
+          "to": "0x804A9FE9"
+        }
+      ],
+      "hleDuringStep": 1
+    },
+    {
+      "seq": 2542532,
+      "via": "poll",
+      "step": 2968841,
+      "rip": "0x804A9FE9",
+      "mnemonic": "mov rbx, [mem]",
+      "bytes": "488b5c2458",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0x001EFAA8",
+          "to": "0x00000002"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FE9",
+          "to": "0x804A9FEE"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542533,
+      "via": "poll",
+      "step": 2968842,
+      "rip": "0x804A9FEE",
+      "mnemonic": "mov rsi, [mem]",
+      "bytes": "488b742460",
+      "regsChanged": [
+        {
+          "reg": "rsi",
+          "from": "0x00000000",
+          "to": "0x8175DF08"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FEE",
+          "to": "0x804A9FF3"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542534,
+      "via": "poll",
+      "step": 2968843,
+      "rip": "0x804A9FF3",
+      "mnemonic": "add rsp, 48",
+      "bytes": "4883c430",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA38",
+          "to": "0x001EFA68"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FF3",
+          "to": "0x804A9FF7"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542535,
+      "via": "poll",
+      "step": 2968844,
+      "rip": "0x804A9FF7",
+      "mnemonic": "pop r15",
+      "bytes": "415f",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA68",
+          "to": "0x001EFA70"
+        },
+        {
+          "reg": "r15",
+          "from": "0x001EFB08",
+          "to": "0x00000018"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FF7",
+          "to": "0x804A9FF9"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542536,
+      "via": "poll",
+      "step": 2968845,
+      "rip": "0x804A9FF9",
+      "mnemonic": "pop r14",
+      "bytes": "415e",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA70",
+          "to": "0x001EFA78"
+        },
+        {
+          "reg": "r14",
+          "from": "0x00000002",
+          "to": "0x00000018"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FF9",
+          "to": "0x804A9FFB"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542537,
+      "via": "poll",
+      "step": 2968846,
+      "rip": "0x804A9FFB",
+      "mnemonic": "pop rdi",
+      "bytes": "5f",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA78",
+          "to": "0x001EFA80"
+        },
+        {
+          "reg": "rdi",
+          "from": "0x00000002",
+          "to": "0x8181FE0C"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FFB",
+          "to": "0x804A9FFC"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542538,
+      "via": "poll",
+      "step": 2968847,
+      "rip": "0x804A9FFC",
+      "mnemonic": "ret",
+      "bytes": "c3",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA80",
+          "to": "0x001EFA88"
+        },
+        {
+          "reg": "rip",
+          "from": "0x804A9FFC",
+          "to": "0x80DFD36E"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542539,
+      "via": "poll",
+      "step": 2968848,
+      "rip": "0x80DFD36E",
+      "mnemonic": "cmp [mem], 1",
+      "bytes": "807dd001",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80DFD36E",
+          "to": "0x80DFD372"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542540,
+      "via": "poll",
+      "step": 2968849,
+      "rip": "0x80DFD372",
+      "mnemonic": "lea rdx, [0x00000000001EFAA8]",
+      "bytes": "488d55b0",
+      "regsChanged": [
+        {
+          "reg": "rdx",
+          "from": "0x00000000",
+          "to": "0x001EFAA8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80DFD372",
+          "to": "0x80DFD376"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542541,
+      "via": "poll",
+      "step": 2968850,
+      "rip": "0x80DFD376",
+      "mnemonic": "lea rcx, [0x00000000001EFAD0]",
+      "bytes": "488d4dd8",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x0000FDE9",
+          "to": "0x001EFAD0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80DFD376",
+          "to": "0x80DFD37A"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542542,
+      "via": "poll",
+      "step": 2968851,
+      "rip": "0x80DFD37A",
+      "mnemonic": "cmovcc cc=5 rdx, [mem]",
+      "bytes": "480f4555b0",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80DFD37A",
+          "to": "0x80DFD37F"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542543,
+      "via": "poll",
+      "step": 2968852,
+      "rip": "0x80DFD37F",
+      "mnemonic": "cmp [mem], 1",
+      "bytes": "807df801",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x80DFD37F",
+          "to": "0x80DFD383"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542544,
+      "via": "poll",
+      "step": 2968853,
+      "rip": "0x80DFD383",
+      "mnemonic": "cmovcc cc=5 rcx, [mem]",
+      "bytes": "480f454dd8",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x001EFAD0",
+          "to": "0x500201E0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80DFD383",
+          "to": "0x80DFD388"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542545,
+      "via": "poll",
+      "step": 2968854,
+      "rip": "0x80DFD388",
+      "mnemonic": "call 0x0000000081672964",
+      "bytes": "e8d7558700",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA88",
+          "to": "0x001EFA80"
+        },
+        {
+          "reg": "rip",
+          "from": "0x80DFD388",
+          "to": "0x81672964"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542546,
+      "via": "poll",
+      "step": 2968855,
+      "rip": "0x81672964",
+      "mnemonic": "mov r8, 0x0000000000000040",
+      "bytes": "41b840000000",
+      "regsChanged": [
+        {
+          "reg": "r8",
+          "from": "0x8181FE0C",
+          "to": "0x00000040"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81672964",
+          "to": "0x8167296A"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542547,
+      "via": "poll",
+      "step": 2968856,
+      "rip": "0x8167296A",
+      "mnemonic": "jmp 0x0000000081672898",
+      "bytes": "e929ffffff",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8167296A",
+          "to": "0x81672898"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542548,
+      "via": "poll",
+      "step": 2968857,
+      "rip": "0x81672898",
+      "mnemonic": "mov [mem], rbx",
+      "bytes": "48895c2410",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x81672898",
+          "to": "0x8167289D"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542549,
+      "via": "poll",
+      "step": 2968858,
+      "rip": "0x8167289D",
+      "mnemonic": "mov [mem], rsi",
+      "bytes": "4889742418",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8167289D",
+          "to": "0x816728A2"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542550,
+      "via": "poll",
+      "step": 2968859,
+      "rip": "0x816728A2",
+      "mnemonic": "mov [mem], rdi",
+      "bytes": "48897c2420",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816728A2",
+          "to": "0x816728A7"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542551,
+      "via": "poll",
+      "step": 2968860,
+      "rip": "0x816728A7",
+      "mnemonic": "push r14",
+      "bytes": "4156",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA80",
+          "to": "0x001EFA78"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816728A7",
+          "to": "0x816728A9"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542552,
+      "via": "poll",
+      "step": 2968861,
+      "rip": "0x816728A9",
+      "mnemonic": "sub rsp, 48",
+      "bytes": "4883ec30",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA78",
+          "to": "0x001EFA48"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816728A9",
+          "to": "0x816728AD"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542553,
+      "via": "poll",
+      "step": 2968862,
+      "rip": "0x816728AD",
+      "mnemonic": "mov32 rsi, r8",
+      "bytes": "418bf0",
+      "regsChanged": [
+        {
+          "reg": "rsi",
+          "from": "0x8175DF08",
+          "to": "0x00000040"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816728AD",
+          "to": "0x816728B0"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542554,
+      "via": "poll",
+      "step": 2968863,
+      "rip": "0x816728B0",
+      "mnemonic": "mov rbx, rdx",
+      "bytes": "488bda",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0x00000002",
+          "to": "0x001EFAA8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816728B0",
+          "to": "0x816728B3"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542555,
+      "via": "poll",
+      "step": 2968864,
+      "rip": "0x816728B3",
+      "mnemonic": "mov rdi, rcx",
+      "bytes": "488bf9",
+      "regsChanged": [
+        {
+          "reg": "rdi",
+          "from": "0x8181FE0C",
+          "to": "0x500201E0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816728B3",
+          "to": "0x816728B6"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542556,
+      "via": "poll",
+      "step": 2968865,
+      "rip": "0x816728B6",
+      "mnemonic": "xor r14, r14",
+      "bytes": "4533f6",
+      "regsChanged": [
+        {
+          "reg": "r14",
+          "from": "0x00000018",
+          "to": "0x00000000"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816728B6",
+          "to": "0x816728B9"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542557,
+      "via": "poll",
+      "step": 2968866,
+      "rip": "0x816728B9",
+      "mnemonic": "test rcx, rcx",
+      "bytes": "4885c9",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816728B9",
+          "to": "0x816728BC"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542558,
+      "via": "poll",
+      "step": 2968867,
+      "rip": "0x816728BC",
+      "mnemonic": "jcc.short cc=5 taken target=0x00000000816728E6",
+      "bytes": "7528",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816728BC",
+          "to": "0x816728E6"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542559,
+      "via": "poll",
+      "step": 2968868,
+      "rip": "0x816728E6",
+      "mnemonic": "test rbx, rbx",
+      "bytes": "4885db",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816728E6",
+          "to": "0x816728E9"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542560,
+      "via": "poll",
+      "step": 2968869,
+      "rip": "0x816728E9",
+      "mnemonic": "jcc.short cc=4 not-taken target=0x00000000816728BE",
+      "bytes": "74d3",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816728E9",
+          "to": "0x816728EB"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542561,
+      "via": "poll",
+      "step": 2968870,
+      "rip": "0x816728EB",
+      "mnemonic": "cmp [mem], r14",
+      "bytes": "66443932",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816728EB",
+          "to": "0x816728EF"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542562,
+      "via": "poll",
+      "step": 2968871,
+      "rip": "0x816728EF",
+      "mnemonic": "jcc.short cc=4 not-taken target=0x00000000816728BE",
+      "bytes": "74cd",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816728EF",
+          "to": "0x816728F1"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542563,
+      "via": "poll",
+      "step": 2968872,
+      "rip": "0x816728F1",
+      "mnemonic": "cmp [mem], r14",
+      "bytes": "66443931",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816728F1",
+          "to": "0x816728F5"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542564,
+      "via": "poll",
+      "step": 2968873,
+      "rip": "0x816728F5",
+      "mnemonic": "jcc.short cc=5 taken target=0x0000000081672904",
+      "bytes": "750d",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816728F5",
+          "to": "0x81672904"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542565,
+      "via": "poll",
+      "step": 2968874,
+      "rip": "0x81672904",
+      "mnemonic": "lea rcx, [0x00000000001EFA88]",
+      "bytes": "488d4c2440",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x500201E0",
+          "to": "0x001EFA88"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81672904",
+          "to": "0x81672909"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542566,
+      "via": "poll",
+      "step": 2968875,
+      "rip": "0x81672909",
+      "mnemonic": "call 0x00000000816935F4",
+      "bytes": "e8e60c0200",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA48",
+          "to": "0x001EFA40"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81672909",
+          "to": "0x816935F4"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542567,
+      "via": "poll",
+      "step": 2968876,
+      "rip": "0x816935F4",
+      "mnemonic": "push rbx",
+      "bytes": "4053",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA40",
+          "to": "0x001EFA38"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816935F4",
+          "to": "0x816935F6"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542568,
+      "via": "poll",
+      "step": 2968877,
+      "rip": "0x816935F6",
+      "mnemonic": "sub rsp, 32",
+      "bytes": "4883ec20",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA38",
+          "to": "0x001EFA18"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816935F6",
+          "to": "0x816935FA"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542569,
+      "via": "poll",
+      "step": 2968878,
+      "rip": "0x816935FA",
+      "mnemonic": "mov rbx, rcx",
+      "bytes": "488bd9",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0x001EFAA8",
+          "to": "0x001EFA88"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816935FA",
+          "to": "0x816935FD"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542570,
+      "via": "poll",
+      "step": 2968879,
+      "rip": "0x816935FD",
+      "mnemonic": "and [mem], 0",
+      "bytes": "48832100",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816935FD",
+          "to": "0x81693601"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542571,
+      "via": "poll",
+      "step": 2968880,
+      "rip": "0x81693601",
+      "mnemonic": "mov rcx, 0x0000000000000008",
+      "bytes": "b908000000",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x001EFA88",
+          "to": "0x00000008"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693601",
+          "to": "0x81693606"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542572,
+      "via": "poll",
+      "step": 2968881,
+      "rip": "0x81693606",
+      "mnemonic": "call 0x000000008168C234",
+      "bytes": "e8298cffff",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA18",
+          "to": "0x001EFA10"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693606",
+          "to": "0x8168C234"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542573,
+      "via": "poll",
+      "step": 2968882,
+      "rip": "0x8168C234",
+      "mnemonic": "movsxd rax, rcx",
+      "bytes": "4863c1",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x00000002",
+          "to": "0x00000008"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8168C234",
+          "to": "0x8168C237"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542574,
+      "via": "poll",
+      "step": 2968883,
+      "rip": "0x8168C237",
+      "mnemonic": "lea rcx, [0x0000000000000028]",
+      "bytes": "488d0c80",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x00000008",
+          "to": "0x00000028"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8168C237",
+          "to": "0x8168C23B"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542575,
+      "via": "poll",
+      "step": 2968884,
+      "rip": "0x8168C23B",
+      "mnemonic": "lea rax, [0x0000000081BAE400]",
+      "bytes": "488d05be215200",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x00000008",
+          "to": "0x81BAE400"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8168C23B",
+          "to": "0x8168C242"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542576,
+      "via": "poll",
+      "step": 2968885,
+      "rip": "0x8168C242",
+      "mnemonic": "lea rcx, [0x0000000081BAE540]",
+      "bytes": "488d0cc8",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x00000028",
+          "to": "0x81BAE540"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8168C242",
+          "to": "0x8168C246"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542577,
+      "via": "poll",
+      "step": 2968886,
+      "rip": "0x8169360B",
+      "mnemonic": "nop",
+      "bytes": "90",
+      "regsChanged": [
+        {
+          "reg": "rax",
+          "from": "0x81BAE400",
+          "to": "0x00000000"
+        },
+        {
+          "reg": "rsp",
+          "from": "0x001EFA10",
+          "to": "0x001EFA18"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8168C246",
+          "to": "0x8169360C"
+        }
+      ],
+      "hleDuringStep": 1
+    },
+    {
+      "seq": 2542578,
+      "via": "poll",
+      "step": 2968887,
+      "rip": "0x8169360C",
+      "mnemonic": "lea rcx, [0x00000000001EFA48]",
+      "bytes": "488d4c2430",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x81BAE540",
+          "to": "0x001EFA48"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8169360C",
+          "to": "0x81693611"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542579,
+      "via": "poll",
+      "step": 2968888,
+      "rip": "0x81693611",
+      "mnemonic": "call 0x0000000081693668",
+      "bytes": "e852000000",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA18",
+          "to": "0x001EFA10"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693611",
+          "to": "0x81693668"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542580,
+      "via": "poll",
+      "step": 2968889,
+      "rip": "0x81693668",
+      "mnemonic": "mov [mem], rbx",
+      "bytes": "48895c2408",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x81693668",
+          "to": "0x8169366D"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542581,
+      "via": "poll",
+      "step": 2968890,
+      "rip": "0x8169366D",
+      "mnemonic": "mov [mem], rbp",
+      "bytes": "48896c2410",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8169366D",
+          "to": "0x81693672"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542582,
+      "via": "poll",
+      "step": 2968891,
+      "rip": "0x81693672",
+      "mnemonic": "mov [mem], rsi",
+      "bytes": "4889742418",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x81693672",
+          "to": "0x81693677"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542583,
+      "via": "poll",
+      "step": 2968892,
+      "rip": "0x81693677",
+      "mnemonic": "push rdi",
+      "bytes": "57",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA10",
+          "to": "0x001EFA08"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693677",
+          "to": "0x81693678"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542584,
+      "via": "poll",
+      "step": 2968893,
+      "rip": "0x81693678",
+      "mnemonic": "sub rsp, 32",
+      "bytes": "4883ec20",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EFA08",
+          "to": "0x001EF9E8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693678",
+          "to": "0x8169367C"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542585,
+      "via": "poll",
+      "step": 2968894,
+      "rip": "0x8169367C",
+      "mnemonic": "mov rdi, [mem]",
+      "bytes": "488b3d25ad5100",
+      "regsChanged": [
+        {
+          "reg": "rdi",
+          "from": "0x500201E0",
+          "to": "0x01001960"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8169367C",
+          "to": "0x81693683"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542586,
+      "via": "poll",
+      "step": 2968895,
+      "rip": "0x81693683",
+      "mnemonic": "mov rsi, rcx",
+      "bytes": "488bf1",
+      "regsChanged": [
+        {
+          "reg": "rsi",
+          "from": "0x00000040",
+          "to": "0x001EFA48"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693683",
+          "to": "0x81693686"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542587,
+      "via": "poll",
+      "step": 2968896,
+      "rip": "0x81693686",
+      "mnemonic": "movsxd rbp, [mem]",
+      "bytes": "48632d13ad5100",
+      "regsChanged": [
+        {
+          "reg": "rbp",
+          "from": "0x001EFAF8",
+          "to": "0x00000200"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693686",
+          "to": "0x8169368D"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542588,
+      "via": "poll",
+      "step": 2968897,
+      "rip": "0x8169368D",
+      "mnemonic": "add rdi, 24",
+      "bytes": "4883c718",
+      "regsChanged": [
+        {
+          "reg": "rdi",
+          "from": "0x01001960",
+          "to": "0x01001978"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8169368D",
+          "to": "0x81693691"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542589,
+      "via": "poll",
+      "step": 2968898,
+      "rip": "0x81693691",
+      "mnemonic": "add rbp, -3",
+      "bytes": "4883c5fd",
+      "regsChanged": [
+        {
+          "reg": "rbp",
+          "from": "0x00000200",
+          "to": "0x000001FD"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693691",
+          "to": "0x81693695"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542590,
+      "via": "poll",
+      "step": 2968899,
+      "rip": "0x81693695",
+      "mnemonic": "lea rbp, [0x0000000001002960]",
+      "bytes": "488d2cef",
+      "regsChanged": [
+        {
+          "reg": "rbp",
+          "from": "0x000001FD",
+          "to": "0x01002960"
+        },
+        {
+          "reg": "rip",
+          "from": "0x81693695",
+          "to": "0x81693699"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542591,
+      "via": "poll",
+      "step": 2968900,
+      "rip": "0x81693699",
+      "mnemonic": "cmp rdi, rbp",
+      "bytes": "483bfd",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x81693699",
+          "to": "0x8169369C"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542592,
+      "via": "poll",
+      "step": 2968901,
+      "rip": "0x8169369C",
+      "mnemonic": "jcc.near cc=4 not-taken target=0x0000000081693736",
+      "bytes": "0f8494000000",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x8169369C",
+          "to": "0x816936A2"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542593,
+      "via": "poll",
+      "step": 2968902,
+      "rip": "0x816936A2",
+      "mnemonic": "mov rbx, [mem]",
+      "bytes": "488b1f",
+      "regsChanged": [
+        {
+          "reg": "rbx",
+          "from": "0x001EFA88",
+          "to": "0x01003270"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816936A2",
+          "to": "0x816936A5"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542594,
+      "via": "poll",
+      "step": 2968903,
+      "rip": "0x816936A5",
+      "mnemonic": "test rbx, rbx",
+      "bytes": "4885db",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816936A5",
+          "to": "0x816936A8"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542595,
+      "via": "poll",
+      "step": 2968904,
+      "rip": "0x816936A8",
+      "mnemonic": "jcc.short cc=4 not-taken target=0x00000000816936E7",
+      "bytes": "743d",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816936A8",
+          "to": "0x816936AA"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542596,
+      "via": "poll",
+      "step": 2968905,
+      "rip": "0x816936AA",
+      "mnemonic": "mov32 rax, [mem]",
+      "bytes": "8b4314",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816936AA",
+          "to": "0x816936AD"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542597,
+      "via": "poll",
+      "step": 2968906,
+      "rip": "0x816936AD",
+      "mnemonic": "shr rax, 13",
+      "bytes": "c1e80d",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816936AD",
+          "to": "0x816936B0"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542598,
+      "via": "poll",
+      "step": 2968907,
+      "rip": "0x816936B0",
+      "mnemonic": "test rax, 1",
+      "bytes": "a801",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816936B0",
+          "to": "0x816936B2"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542599,
+      "via": "poll",
+      "step": 2968908,
+      "rip": "0x816936B2",
+      "mnemonic": "jcc.short cc=5 not-taken target=0x00000000816936E1",
+      "bytes": "752d",
+      "regsChanged": [
+        {
+          "reg": "rip",
+          "from": "0x816936B2",
+          "to": "0x816936B4"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542600,
+      "via": "poll",
+      "step": 2968909,
+      "rip": "0x816936B4",
+      "mnemonic": "mov rcx, rbx",
+      "bytes": "488bcb",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x001EFA48",
+          "to": "0x01003270"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816936B4",
+          "to": "0x816936B7"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542601,
+      "via": "poll",
+      "step": 2968910,
+      "rip": "0x816936B7",
+      "mnemonic": "call 0x000000008167F860",
+      "bytes": "e8a4c1feff",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF9E8",
+          "to": "0x001EF9E0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x816936B7",
+          "to": "0x8167F860"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542602,
+      "via": "poll",
+      "step": 2968911,
+      "rip": "0x8167F860",
+      "mnemonic": "add rcx, 48",
+      "bytes": "4883c130",
+      "regsChanged": [
+        {
+          "reg": "rcx",
+          "from": "0x01003270",
+          "to": "0x010032A0"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8167F860",
+          "to": "0x8167F864"
+        }
+      ],
+      "hleDuringStep": 0
+    },
+    {
+      "seq": 2542603,
+      "via": "fault",
+      "step": 2968911,
+      "rip": "0x816936BC",
+      "mnemonic": "<fault error> unsupported x64 0F 0x0000000D",
+      "bytes": "0f0d",
+      "regsChanged": [
+        {
+          "reg": "rsp",
+          "from": "0x001EF9E0",
+          "to": "0x001EF9E8"
+        },
+        {
+          "reg": "rip",
+          "from": "0x8167F864",
+          "to": "0x816936BE"
+        }
+      ],
+      "hleDuringStep": 1
+    }
+  ],
+  "recentLogs": [
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!GetFileAttributesExW (THUNK=0xFF00019C)"
+    },
+    {
+      "level": "warn",
+      "message": "[KERNEL32] GetFileAttributesExW(\"C:\\Users\\Visitante\") -> FALSE (erro 3)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!TlsGetValue (THUNK=0xFF0004C0)"
+    },
+    {
+      "level": "api",
+      "message": "[TLS/FLS] KERNEL32.DLL!TLSGETVALUE -> 0xd0000130 (chamada #120)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!GetFileAttributesExW (THUNK=0xFF00019C)"
+    },
+    {
+      "level": "warn",
+      "message": "[KERNEL32] GetFileAttributesExW(\"C:\\Users\") -> FALSE (erro 2)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!GetFileAttributesExW (THUNK=0xFF00019C)"
+    },
+    {
+      "level": "api",
+      "message": "[KERNEL32] GetFileAttributesExW(\"C:\") -> TRUE (attrs=0x10)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!GetFileAttributesExW (THUNK=0xFF00019C)"
+    },
+    {
+      "level": "api",
+      "message": "[KERNEL32] GetFileAttributesExW(\"C:\") -> TRUE (attrs=0x10)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!GetFileAttributesExW (THUNK=0xFF00019C)"
+    },
+    {
+      "level": "warn",
+      "message": "[KERNEL32] GetFileAttributesExW(\"C:\\Users\") -> FALSE (erro 2)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!CreateDirectoryW (THUNK=0xFF000180)"
+    },
+    {
+      "level": "warn",
+      "message": "[HLE] Sem handler: KERNEL32.DLL!CreateDirectoryW -> retorno 0 (cdecl)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!GetLastError (THUNK=0xFF000468)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!TlsSetValue (THUNK=0xFF0004BC)"
+    },
+    {
+      "level": "api",
+      "message": "[TLS/FLS] KERNEL32.DLL!TLSSETVALUE -> 0x1 (chamada #13)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!TlsGetValue (THUNK=0xFF0004C0)"
+    },
+    {
+      "level": "api",
+      "message": "[TLS/FLS] KERNEL32.DLL!TLSGETVALUE -> 0x2 (chamada #121)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!FormatMessageW (THUNK=0xFF000458)"
+    },
+    {
+      "level": "warn",
+      "message": "[HLE] Sem handler: KERNEL32.DLL!FormatMessageW -> retorno 0 (cdecl)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!GetLastError (THUNK=0xFF000468)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!FlsGetValue (THUNK=0xFFFDFFF4)"
+    },
+    {
+      "level": "api",
+      "message": "[TLS/FLS] KERNEL32.DLL!FLSGETVALUE -> 0x1000060 (chamada #182)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!SetLastError (THUNK=0xFF0003E8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!GetLastError (THUNK=0xFF000468)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!FlsGetValue (THUNK=0xFFFDFFF4)"
+    },
+    {
+      "level": "api",
+      "message": "[TLS/FLS] KERNEL32.DLL!FLSGETVALUE -> 0x1000060 (chamada #183)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!SetLastError (THUNK=0xFF0003E8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!GetLastError (THUNK=0xFF000468)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!FlsGetValue (THUNK=0xFFFDFFF4)"
+    },
+    {
+      "level": "api",
+      "message": "[TLS/FLS] KERNEL32.DLL!FLSGETVALUE -> 0x1000060 (chamada #184)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!SetLastError (THUNK=0xFF0003E8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!GetLastError (THUNK=0xFF000468)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!FlsGetValue (THUNK=0xFFFDFFF4)"
+    },
+    {
+      "level": "api",
+      "message": "[TLS/FLS] KERNEL32.DLL!FLSGETVALUE -> 0x1000060 (chamada #185)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!SetLastError (THUNK=0xFF0003E8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!TlsGetValue (THUNK=0xFF0004C0)"
+    },
+    {
+      "level": "api",
+      "message": "[TLS/FLS] KERNEL32.DLL!TLSGETVALUE -> 0xd0000130 (chamada #122)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!MultiByteToWideChar (THUNK=0xFF0004A8)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)"
+    },
+    {
+      "level": "api",
+      "message": "[HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)"
+    }
+  ],
+  "totalLogs": 8880,
+  "loadMs": 17,
+  "runMs": 18546,
+  "phaseError": null
+}

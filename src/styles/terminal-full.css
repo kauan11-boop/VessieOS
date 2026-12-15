@@ -1,0 +1,53 @@
+/* Terminal completo — portado de JS/apps/terminal/view.css (prefixo termf- p/ não colidir). */
+.termf {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: #0c0c0c;
+}
+
+.termf .termf-out {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 12px 16px;
+  background: #0c0c0c;
+  color: #cccccc;
+  font-family: 'Cascadia Code', 'Consolas', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.termf .termf-bar {
+  display: flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-top: 1px solid #1f1f1f;
+  background: #0c0c0c;
+}
+
+.termf .termf-prompt {
+  color: #cccccc;
+  font-family: 'Cascadia Code', 'Consolas', monospace;
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+  margin-right: 8px;
+}
+
+.termf .termf-inp {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  color: #cccccc;
+  caret-color: #cccccc;
+  font-family: 'Cascadia Code', 'Consolas', monospace;
+  font-size: 13px;
+  outline: none;
+}

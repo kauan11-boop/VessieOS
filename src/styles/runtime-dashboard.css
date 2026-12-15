@@ -1,0 +1,68 @@
+/* RuntimeDashboard — port de HTML/systems/dashboard.html + callback.html +
+   runtime-status.html + systems/vessielang/playground.html (tema escuro). */
+.runtime-dashboard { display: flex; flex-direction: column; gap: 14px; height: 100%; overflow-y: auto; padding: 16px; color: var(--text, #f4f5f9); background: radial-gradient(circle at 20% -10%, rgba(167, 139, 250, .18), transparent 55%), rgba(15, 15, 26, .4); }
+.runtime-dashboard h3, .runtime-dashboard h4 { margin: 0; }
+.runtime-dashboard section { background: rgba(20, 22, 30, .72); border: 1px solid var(--border, rgba(255,255,255,.09)); border-radius: 14px; padding: 14px; }
+.runtime-dashboard .rd-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.runtime-dashboard .rd-head h3 { display: inline-flex; align-items: center; gap: 8px; font-size: 1.05rem; }
+.runtime-dashboard .rd-badge { font-size: .72rem; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid var(--border, rgba(255,255,255,.1)); color: var(--text-2, #c9cdd8); display: inline-flex; align-items: center; gap: 6px; }
+.runtime-dashboard .rd-dot { width: 8px; height: 8px; border-radius: 50%; background: #6b7280; flex: none; }
+.runtime-dashboard .rd-dot.ok { background: #4ade80; }
+.runtime-dashboard .rd-dot.warn { background: #facc15; }
+.runtime-dashboard .rd-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.runtime-dashboard .rd-kpi { background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.07); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.runtime-dashboard .rd-kpi small { color: var(--dim, #9aa0b0); font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; display: inline-flex; gap: 6px; align-items: center; }
+.runtime-dashboard .rd-kpi strong { font-size: 1.25rem; }
+.runtime-dashboard .rd-kpi span { color: var(--dim, #9aa0b0); font-size: .74rem; }
+.runtime-dashboard .rd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.runtime-dashboard .rd-card { background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.07); border-radius: 12px; padding: 12px; }
+.runtime-dashboard .rd-card h4 { display: flex; align-items: center; gap: 8px; font-size: .92rem; margin-bottom: 6px; }
+.runtime-dashboard .rd-card p { color: var(--dim, #9aa0b0); font-size: .8rem; line-height: 1.5; margin: 0 0 8px; }
+.runtime-dashboard .rd-row { display: flex; justify-content: space-between; gap: 8px; font-size: .82rem; padding: 3px 0; }
+.runtime-dashboard .rd-row span:first-child { color: var(--dim, #9aa0b0); }
+.runtime-dashboard .rd-row span:last-child { color: var(--a, #60a5fa); font-weight: 600; text-align: right; }
+.runtime-dashboard .rd-status { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 4px 10px; border-radius: 999px; font-size: .74rem; font-weight: 700; background: rgba(74,222,128,.14); color: #86efac; }
+.runtime-dashboard .rd-status.warn { background: rgba(250,204,21,.14); color: #fde047; }
+.runtime-dashboard .rd-status.err { background: rgba(248,113,113,.14); color: #fca5a5; }
+.runtime-dashboard .rd-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.runtime-dashboard .rd-toolbar input[type="search"], .runtime-dashboard .rd-field input { background: rgba(255,255,255,.06); border: 1px solid var(--border, rgba(255,255,255,.1)); border-radius: 9px; padding: 8px 10px; color: var(--text, #f4f5f9); font-size: .85rem; }
+.runtime-dashboard .rd-toolbar input[type="search"] { flex: 1; min-width: 180px; }
+.runtime-dashboard .rd-chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border, rgba(255,255,255,.1)); background: rgba(255,255,255,.05); color: var(--text-2, #c9cdd8); font-size: .78rem; }
+.runtime-dashboard .rd-chip.on { background: linear-gradient(135deg, var(--a, #60a5fa), var(--a2, #a78bfa)); color: #0f0f1a; font-weight: 700; }
+.runtime-dashboard .rd-modules { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; align-items: start; }
+@media (max-width: 760px) { .runtime-dashboard .rd-modules { grid-template-columns: 1fr; } }
+.runtime-dashboard .rd-module-list { display: flex; flex-direction: column; max-height: 360px; overflow-y: auto; border: 1px solid rgba(255,255,255,.07); border-radius: 10px; }
+.runtime-dashboard .rd-module { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.05); color: var(--text-2, #c9cdd8); font-size: .8rem; background: none; border-top: none; border-left: none; border-right: none; }
+.runtime-dashboard .rd-module:hover { background: rgba(255,255,255,.06); }
+.runtime-dashboard .rd-module.on { background: rgba(96,165,250,.16); color: var(--text, #f4f5f9); }
+.runtime-dashboard .rd-module code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: Consolas, monospace; font-size: .76rem; }
+.runtime-dashboard .rd-tag { font-size: .62rem; text-transform: uppercase; letter-spacing: .04em; padding: 2px 7px; border-radius: 5px; background: rgba(255,255,255,.07); color: var(--dim, #9aa0b0); flex: none; }
+.runtime-dashboard .rd-order { color: var(--muted, #5b6172); font-size: .7rem; width: 26px; flex: none; text-align: right; }
+.runtime-dashboard .rd-detail { font-size: .82rem; display: flex; flex-direction: column; gap: 8px; }
+.runtime-dashboard .rd-detail code { word-break: break-all; background: rgba(0,0,0,.3); padding: 8px; border-radius: 8px; font-size: .72rem; color: #c4b5fd; }
+.runtime-dashboard .rd-bar { height: 10px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; display: flex; }
+.runtime-dashboard .rd-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--a, #60a5fa), var(--a2, #a78bfa)); }
+.runtime-dashboard .rd-log { background: #101014; border: 1px solid rgba(255,255,255,.07); border-radius: 10px; padding: 12px; max-height: 220px; overflow-y: auto; font-family: Consolas, monospace; font-size: .78rem; line-height: 1.55; }
+.runtime-dashboard .rd-log .rd-time { color: #888; }
+.runtime-dashboard .rd-log .rd-msg { color: #7ee2a8; }
+.runtime-dashboard .rd-log .rd-msg.err { color: #fca5a5; }
+.runtime-dashboard .rd-log .rd-msg.warn { color: #fde047; }
+.runtime-dashboard .rd-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.runtime-dashboard .rd-callback-card { max-width: 420px; margin: 0 auto; text-align: center; background: rgba(20,22,30,.86); border: 1px solid var(--border, rgba(255,255,255,.09)); border-radius: 18px; padding: 28px 22px; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+.runtime-dashboard .rd-cb-logo { width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, var(--a, #60a5fa), var(--a2, #a78bfa)); }
+.runtime-dashboard .rd-cb-logo svg { color: #fff; }
+.runtime-dashboard .rd-spin { width: 26px; height: 26px; margin: 0 auto 14px; border-radius: 50%; border: 3px solid rgba(255,255,255,.14); border-top-color: var(--a, #60a5fa); animation: rd-spin .8s linear infinite; }
+@keyframes rd-spin { to { transform: rotate(360deg); } }
+.runtime-dashboard .rd-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; text-align: left; font-size: .8rem; color: var(--text-2, #c9cdd8); }
+.runtime-dashboard .rd-field input { width: 100%; box-sizing: border-box; }
+.runtime-dashboard .rd-status-pre { background: #16161c; border-radius: 10px; padding: 12px; font-size: .78rem; white-space: pre-wrap; word-break: break-word; min-height: 64px; margin: 10px 0 0; color: #d6d9e6; }
+.runtime-dashboard .rd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.runtime-dashboard .rd-code { background: #0b0d14; border: 1px solid rgba(255,255,255,.07); border-radius: 10px; padding: 12px; font-family: Consolas, monospace; font-size: .78rem; line-height: 1.6; white-space: pre-wrap; overflow-x: auto; color: #d8dee9; }
+.runtime-dashboard .rd-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.runtime-dashboard .rd-boot-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .8rem; }
+.runtime-dashboard .rd-boot-flow code { background: rgba(255,255,255,.07); padding: 4px 9px; border-radius: 7px; font-size: .74rem; }
+.runtime-dashboard .rd-boot-flow svg { color: var(--dim, #9aa0b0); }
+.runtime-dashboard .rd-note { color: var(--dim, #9aa0b0); font-size: .78rem; line-height: 1.55; margin: 8px 0 0; }
+.runtime-dashboard .rd-kbd-list { color: var(--dim, #9aa0b0); font-size: .76rem; line-height: 1.7; word-break: break-word; }
+.runtime-dashboard .rd-kbd-list code { color: #93c5fd; font-size: .72rem; }
+@media (prefers-reduced-motion: reduce) { .runtime-dashboard .rd-spin { animation-duration: 2s; } }

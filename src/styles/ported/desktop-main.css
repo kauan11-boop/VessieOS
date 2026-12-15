@@ -1,0 +1,35 @@
+/* ==========================================================================
+   Portado de CSS/systems/desktop/main.css (manifesto de imports do legado)
+   --------------------------------------------------------------------------
+   O legado ligava reset/theme/layout + todos os componentes + base/main.css
+   + micro-systems por último por cima + mobile.css por último. No React 19
+   atual, reset/theme/layout e a maior parte dos componentes já estão em
+   src/styles.css (tokens :root, taskbar, start-menu, janelas, login, boot),
+   então este arquivo importa SOMENTE os portados em src/styles/ported/ que
+   faltavam lá. Importe DEPOIS de src/styles.css:
+
+     @import "./styles.css";            (arquivo do app — não editar aqui)
+     @import "./styles/ported/desktop-main.css";
+
+   Ordem = ordem de vitória em empates de especificidade no legado:
+   boot/login → apps (copilot/emulator/exe-runner/execute-exes/vessielang)
+   → settings (redesign vset-*) → search/tray/notifications → windows/desktop
+   → micro-systems (sobrescreve) → responsive/mobile (por último).
+   ========================================================================== */
+@import url("./boot.css");
+@import url("./login.css");
+@import url("./copilot.css");
+@import url("./emulator.css");
+@import url("./exe-runner.css");
+@import url("./execute-exes.css");
+@import url("./vessielang-studio.css");
+@import url("./settings.css");
+@import url("./search.css");
+@import url("./tray.css");
+@import url("./notifications.css");
+@import url("./windows.css");
+@import url("./desktop.css");
+@import url("./easter.css");
+@import url("./micro-systems.css");
+@import url("./responsive.css");
+@import url("./mobile.css");

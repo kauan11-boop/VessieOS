@@ -1,0 +1,393 @@
+/* BrowserFull (Tarefa 9/20) — Chrome completo do VessieOS.
+   Prefixo bf- para não colidir com .app-browser/.browser-* do styles.css legado.
+   Portado de JS/apps/browser/view.css (.bnav-go com var(--a)) e do shell view.html. */
+
+.bf-root {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--text, #f4f5f9);
+}
+
+/* ---------- abas ---------- */
+.bf-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 6px 10px 0;
+  flex: none;
+}
+.bf-tabs-list {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.bf-tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 220px;
+  min-width: 110px;
+  padding: 7px 8px 7px 12px;
+  border-radius: 10px 10px 0 0;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid var(--hairline, rgba(255, 255, 255, .055));
+  border-bottom: none;
+  color: var(--dim, #9aa0b0);
+  font-size: .8rem;
+  cursor: pointer;
+  user-select: none;
+  flex: none;
+}
+.bf-tab:hover { background: rgba(255, 255, 255, .08); color: var(--text-2, #c9cdd8); }
+.bf-tab.active {
+  background: rgba(255, 255, 255, .09);
+  color: var(--text, #f4f5f9);
+  box-shadow: inset 0 2px 0 var(--a, #60a5fa);
+}
+.bf-tab-ico { flex: none; opacity: .75; }
+.bf-tab-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bf-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: var(--dim, #9aa0b0);
+  flex: none;
+}
+.bf-tab-close:hover { background: rgba(255, 255, 255, .12); color: var(--text, #f4f5f9); }
+.bf-tab-new {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  color: var(--text-2, #c9cdd8);
+  flex: none;
+}
+.bf-tab-new:hover { background: rgba(255, 255, 255, .09); color: var(--text, #f4f5f9); }
+
+/* ---------- barra de navegação ---------- */
+.bf-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  flex: none;
+  flex-wrap: wrap;
+  background: rgba(255, 255, 255, .05);
+  border-top: 1px solid var(--hairline, rgba(255, 255, 255, .055));
+  border-bottom: 1px solid var(--hairline, rgba(255, 255, 255, .055));
+}
+.bf-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--text-2, #c9cdd8);
+  flex: none;
+}
+.bf-nav:hover { background: rgba(255, 255, 255, .09); color: var(--text, #f4f5f9); }
+.bf-nav:disabled { opacity: .35; cursor: default; }
+.bf-nav:disabled:hover { background: none; color: var(--text-2, #c9cdd8); }
+.bf-go { color: var(--a, #60a5fa); } /* view.css legado: seta "ir" na cor de destaque */
+.bf-star.on { color: #facc15; }
+
+.bf-url {
+  flex: 1;
+  min-width: 160px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid var(--hairline, rgba(255, 255, 255, .055));
+  color: var(--dim, #9aa0b0);
+}
+.bf-url:focus-within { border-color: var(--a, #60a5fa); }
+.bf-url input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  outline: none;
+  font-size: .84rem;
+  color: var(--text, #f4f5f9);
+}
+
+/* ---------- barra de favoritos ---------- */
+.bf-favbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  flex: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border-bottom: 1px solid var(--hairline, rgba(255, 255, 255, .055));
+}
+.bf-favbar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: .72rem;
+  color: var(--dim, #9aa0b0);
+  flex: none;
+}
+.bf-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid var(--hairline, rgba(255, 255, 255, .055));
+  flex: none;
+  overflow: hidden;
+}
+.bf-chip-main {
+  padding: 4px 6px 4px 10px;
+  font-size: .76rem;
+  color: var(--text-2, #c9cdd8);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bf-chip-main:hover { color: var(--text, #f4f5f9); }
+.bf-chip-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 2px;
+  border-radius: 50%;
+  color: var(--dim, #9aa0b0);
+}
+.bf-chip-x:hover { background: rgba(255, 255, 255, .1); color: var(--text, #f4f5f9); }
+
+/* ---------- painéis (favoritos/histórico) ---------- */
+.bf-panel {
+  flex: none;
+  max-height: 260px;
+  display: flex;
+  flex-direction: column;
+  background: rgba(255, 255, 255, .04);
+  border-bottom: 1px solid var(--hairline, rgba(255, 255, 255, .055));
+}
+.bf-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: .84rem;
+  flex: none;
+}
+.bf-panel-head strong { flex: 1; }
+.bf-panel-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid var(--border, rgba(255, 255, 255, .09));
+  color: var(--text-2, #c9cdd8);
+  font-size: .78rem;
+}
+.bf-panel-action:hover { background: rgba(255, 255, 255, .11); color: var(--text, #f4f5f9); }
+.bf-panel-close { width: 26px; height: 26px; }
+.bf-panel-list { overflow-y: auto; padding: 0 8px 8px; scrollbar-width: thin; }
+.bf-empty { color: var(--dim, #9aa0b0); padding: 14px; font-size: .83rem; }
+
+/* linhas reutilizadas no painel e na página inicial */
+.bf-row { display: flex; }
+.bf-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  text-align: left;
+}
+.bf-row-main:hover { background: rgba(255, 255, 255, .07); }
+.bf-row-ico { flex: none; color: var(--dim, #9aa0b0); }
+.bf-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bf-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .82rem;
+  color: var(--text, #f4f5f9);
+}
+.bf-row-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .72rem;
+  color: var(--muted, #5b6172);
+}
+.bf-row-time { flex: none; font-size: .72rem; color: var(--muted, #5b6172); }
+.bf-row-x {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--dim, #9aa0b0);
+  cursor: pointer;
+}
+.bf-row-x:hover { background: rgba(255, 255, 255, .1); color: #f87171; }
+
+/* ---------- área de conteúdo / abas ---------- */
+.bf-frames { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.bf-frame-wrap { display: none; flex: 1; flex-direction: column; min-height: 0; }
+.bf-frame-wrap.active { display: flex; }
+.bf-frame { flex: 1; width: 100%; border: none; background: #fff; min-height: 0; }
+
+/* ---------- página inicial (nova aba) ---------- */
+.bf-home {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 42px 20px 28px;
+  gap: 20px;
+  scrollbar-width: thin;
+}
+.bf-home-logo { display: flex; align-items: center; gap: 14px; }
+.bf-home-badge {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--a, #60a5fa), var(--a2, #a78bfa));
+  color: #fff;
+  flex: none;
+}
+.bf-home-logo h3 { font-size: 1.45rem; font-weight: 600; line-height: 1.15; }
+.bf-home-logo p { font-size: .82rem; color: var(--dim, #9aa0b0); }
+
+.bf-home-form {
+  width: min(560px, 100%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid var(--border, rgba(255, 255, 255, .09));
+}
+.bf-home-form:focus-within { border-color: var(--a, #60a5fa); }
+.bf-home-search-ico { color: var(--dim, #9aa0b0); flex: none; }
+.bf-home-form input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  outline: none;
+  font-size: .9rem;
+  color: var(--text, #f4f5f9);
+}
+.bf-home-go {
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: var(--a, #60a5fa);
+  color: #fff;
+  font-weight: 600;
+  font-size: .84rem;
+  flex: none;
+}
+.bf-home-go:hover { filter: brightness(1.12); }
+
+.bf-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+}
+.bf-shortcut {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  width: 92px;
+  font-size: .8rem;
+  color: var(--text-2, #c9cdd8);
+}
+.bf-shortcut-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid var(--border, rgba(255, 255, 255, .09));
+  color: var(--a, #60a5fa);
+}
+.bf-shortcut:hover .bf-shortcut-icon { background: rgba(255, 255, 255, .11); color: var(--text, #f4f5f9); }
+.bf-shortcut:hover { color: var(--text, #f4f5f9); }
+
+.bf-section { width: min(560px, 100%); }
+.bf-section h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--text-2, #c9cdd8);
+  margin-bottom: 6px;
+}
+.bf-section-list { display: flex; flex-direction: column; }
+.bf-home-hint { font-size: .74rem; color: var(--muted, #5b6172); text-align: center; }
+
+/* ---------- aviso discreto X-Frame-Options ---------- */
+.bf-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 12px;
+  flex: none;
+  font-size: .72rem;
+  line-height: 1.45;
+  color: var(--muted, #5b6172);
+  border-top: 1px solid var(--hairline, rgba(255, 255, 255, .055));
+}
+.bf-note-ico { flex: none; margin-top: 1px; }
+.bf-note span { flex: 1; }
+.bf-note-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: var(--dim, #9aa0b0);
+  flex: none;
+}
+.bf-note-x:hover { background: rgba(255, 255, 255, .09); color: var(--text, #f4f5f9); }

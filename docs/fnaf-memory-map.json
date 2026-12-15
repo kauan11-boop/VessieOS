@@ -1,0 +1,163 @@
+{
+  "updatedAt": "2026-12-14T21:10:14.700Z",
+  "target": "C:\\Users\\kauat\\Pictures\\Vessie-OS\\Fnaf\\Game\\FAP N.A.F. ARCADE MODE.exe",
+  "currentFault": {
+    "target": "C:\\Users\\kauat\\Pictures\\Vessie-OS\\Fnaf\\Game\\FAP N.A.F. ARCADE MODE.exe",
+    "stopKind": "step_limit",
+    "stopMessage": "",
+    "eip": 2152956977,
+    "steps": 2418737,
+    "regs": [
+      0,
+      2175981952,
+      1,
+      311,
+      2030552,
+      0,
+      254,
+      2175444516
+    ],
+    "faults": [
+      {
+        "kind": "unmapped_memory",
+        "message": "Endereço não mapeado: VA=0x0"
+      }
+    ],
+    "recentLogs": [
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)",
+      "[api] [HLE] KERNEL32.DLL!EnterCriticalSection (THUNK=0xFF000238)",
+      "[api] [HLE] KERNEL32.DLL!LeaveCriticalSection (THUNK=0xFF00023C)"
+    ],
+    "sections": [],
+    "importsMissing": []
+  },
+  "fixList": [
+    {
+      "subsystem": "loader",
+      "file": "engine/loader/memory-manager.ts",
+      "priority": "alta",
+      "title": "MaOnamento/relocação na região do fault",
+      "detail": "Fault de memória em Endereço não mapeado: VA=0xc57cf800. Verificar se a região foi mapeada/commitada e se as relocações DIR64 foram aplicadas sobre os slots lidos (delta = baseReal - preferida).",
+      "id": "h1"
+    },
+    {
+      "subsystem": "heap",
+      "file": "engine/memory/heap-manager.ts",
+      "priority": "media",
+      "title": "Conteúdo não inicializado/zeramento de heap",
+      "detail": "Endereço garbage sugere leitura de ponteiro não inicializado: conferir HeapAlloc/zero-fill e o estado do heap do processo (PEB.ProcessHeap).",
+      "id": "h2"
+    },
+    {
+      "subsystem": "runtime",
+      "file": "engine/win32/runtime.ts",
+      "priority": "media",
+      "title": "Auditar retornos HLE recentes",
+      "detail": "Últimas chamadas HLE do log devem ser conferidas contra a API real (assinatura, ponteiros de saída, códigos de erro). Trecho: [api] [HLE] KERNEL32.DLL!GetProcAddress (THUNK=0xFF000074) | [api] [HLE] KERNEL32.DLL!InitializeCriticalSectionEx (THUNK=0xFFFE0000) | [warn] [FAULT][unmapped_memory] EIP=0xC57CF800 Endereço não mapeado: VA=0xc57cf800",
+      "id": "h3"
+    },
+    {
+      "id": "ai1",
+      "subsystem": "kernel32",
+      "file": "engine/win32/runtime.ts",
+      "title": "Endereçamento de memória não mapeado",
+      "detail": "O erro 'unmapped_memory' indica que o jogo Unity está tentando acessar um endereço de memória que não é mapeado para o segmento da memória do sistema operacional (geralmente 0x00000000). Isso geralmente ocorre quando há conflito entre a memória alocada pelo emulador e a memória reservada pelo kernel ou outros processos. Verifique se a alocação de memória no jogo Unity está realmente ocorrendo antes da tentativa de leitura na linha falha, e assegure-se de que não há outras partes do código tentando usar o mesmo endereço simultaneamente.",
+      "priority": "alta"
+    }
+  ],
+  "runs": [
+    {
+      "at": "2026-12-14T01:41:09.612Z",
+      "source": "heuristic",
+      "model": null,
+      "steps": 685,
+      "stopKind": "fault",
+      "stopMessage": "Endereço não mapeado: VA=0xc57cf800",
+      "eip": "0xC57CF800",
+      "suggestions": [
+        {
+          "subsystem": "loader",
+          "file": "engine/loader/memory-manager.ts",
+          "priority": "alta",
+          "title": "MaOnamento/relocação na região do fault",
+          "detail": "Fault de memória em Endereço não mapeado: VA=0xc57cf800. Verificar se a região foi mapeada/commitada e se as relocações DIR64 foram aplicadas sobre os slots lidos (delta = baseReal - preferida).",
+          "id": "h1"
+        },
+        {
+          "subsystem": "heap",
+          "file": "engine/memory/heap-manager.ts",
+          "priority": "media",
+          "title": "Conteúdo não inicializado/zeramento de heap",
+          "detail": "Endereço garbage sugere leitura de ponteiro não inicializado: conferir HeapAlloc/zero-fill e o estado do heap do processo (PEB.ProcessHeap).",
+          "id": "h2"
+        },
+        {
+          "subsystem": "runtime",
+          "file": "engine/win32/runtime.ts",
+          "priority": "media",
+          "title": "Auditar retornos HLE recentes",
+          "detail": "Últimas chamadas HLE do log devem ser conferidas contra a API real (assinatura, ponteiros de saída, códigos de erro). Trecho: [api] [HLE] KERNEL32.DLL!GetProcAddress (THUNK=0xFF000074) | [api] [HLE] KERNEL32.DLL!InitializeCriticalSectionEx (THUNK=0xFFFE0000) | [warn] [FAULT][unmapped_memory] EIP=0xC57CF800 Endereço não mapeado: VA=0xc57cf800",
+          "id": "h3"
+        }
+      ]
+    },
+    {
+      "at": "2026-12-14T21:10:14.700Z",
+      "source": "lmstudio",
+      "fingerprint": null,
+      "fingerprintSource": null,
+      "model": "lfm2-1.2b",
+      "steps": 2418737,
+      "stopKind": "step_limit",
+      "stopMessage": "",
+      "eip": "0x80538431",
+      "suggestions": [
+        {
+          "id": "ai1",
+          "subsystem": "kernel32",
+          "file": "engine/win32/runtime.ts",
+          "title": "Endereçamento de memória não mapeado",
+          "detail": "O erro 'unmapped_memory' indica que o jogo Unity está tentando acessar um endereço de memória que não é mapeado para o segmento da memória do sistema operacional (geralmente 0x00000000). Isso geralmente ocorre quando há conflito entre a memória alocada pelo emulador e a memória reservada pelo kernel ou outros processos. Verifique se a alocação de memória no jogo Unity está realmente ocorrendo antes da tentativa de leitura na linha falha, e assegure-se de que não há outras partes do código tentando usar o mesmo endereço simultaneamente.",
+          "priority": "alta"
+        }
+      ]
+    }
+  ]
+}

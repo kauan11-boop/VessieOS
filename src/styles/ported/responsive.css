@@ -1,0 +1,41 @@
+/* Portado de CSS/base/responsive.css — SOMENTE as classes utilitárias,
+   escopadas em .os-root e com a paleta escura de src/styles.css.
+   NÃO portados de propósito (quebrariam o app atual): o reset global,
+   html/body claro (#fff/#343a40), headings h1–h6 globais, `img`, `nav`,
+   `table`, `input/textarea/select` globais e os tokens :root
+   --color-primary/#007bff etc. — tudo isso já é coberto por styles.css.
+   Classes genéricas (.container/.row/.btn/.card) só valem dentro de
+   .os-root para não vazar para a página hospedeira. */
+.os-root { --rsp-unit: 8px; --rsp-xs: calc(var(--rsp-unit) * .5); --rsp-sm: var(--rsp-unit); --rsp-md: calc(var(--rsp-unit) * 2); --rsp-lg: calc(var(--rsp-unit) * 3); }
+.os-root .container { width: 100%; padding-left: var(--rsp-md); padding-right: var(--rsp-md); margin-left: auto; margin-right: auto; }
+@media (min-width: 576px) { .os-root .container { max-width: 540px; } }
+@media (min-width: 768px) { .os-root .container { max-width: 720px; padding-left: var(--rsp-lg); padding-right: var(--rsp-lg); } }
+@media (min-width: 992px) { .os-root .container { max-width: 960px; } }
+@media (min-width: 1200px) { .os-root .container { max-width: 1140px; } }
+@media (min-width: 1400px) { .os-root .container { max-width: 1320px; } }
+.os-root .row { display: flex; flex-wrap: wrap; margin-left: calc(var(--rsp-unit) * -.5); margin-right: calc(var(--rsp-unit) * -.5); }
+.os-root .col { flex: 1 0 0%; padding-left: calc(var(--rsp-unit) * .5); padding-right: calc(var(--rsp-unit) * .5); min-width: 0; }
+.os-root .col-auto { flex: 0 0 auto; width: auto; padding-left: calc(var(--rsp-unit) * .5); padding-right: calc(var(--rsp-unit) * .5); }
+.os-root .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: var(--rsp-sm) var(--rsp-md); border: 1px solid var(--border); border-radius: 9px; font-family: inherit; font-size: .85rem; cursor: pointer; transition: filter .15s var(--ease), background .15s var(--ease); text-decoration: none; text-align: center; background: rgba(255, 255, 255, .06); color: var(--text-2); }
+.os-root .btn:hover { filter: brightness(1.12); color: var(--text); }
+.os-root .btn-primary { background: var(--a); border-color: transparent; color: #fff; font-weight: 600; }
+.os-root .btn-secondary { background: rgba(255, 255, 255, .08); color: var(--text); }
+.os-root .btn:disabled { opacity: .45; cursor: default; }
+.os-root .card { border: 1px solid var(--hairline); border-radius: 14px; padding: var(--rsp-lg); margin-bottom: var(--rsp-md); background: rgba(255, 255, 255, .04); box-shadow: var(--shadow-2); transition: box-shadow .2s var(--ease); color: var(--text-2); }
+.os-root .card:hover { box-shadow: var(--shadow-win, 0 24px 64px rgba(0, 0, 0, .55)); }
+.os-root .card h1, .os-root .card h2, .os-root .card h3, .os-root .card h4 { margin-bottom: var(--rsp-md); color: var(--text); }
+.os-root [data-breakpoint="xs"] .hidden-xs, .os-root [data-breakpoint="sm"] .hidden-sm, .os-root [data-breakpoint="md"] .hidden-md, .os-root [data-breakpoint="lg"] .hidden-lg, .os-root [data-breakpoint="xl"] .hidden-xl, .os-root [data-breakpoint="xxl"] .hidden-xxl { display: none !important; }
+.os-root .menu-toggle { display: none; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text); padding: 8px; }
+@media (max-width: 768px) { .os-root .menu-toggle { display: inline-flex; } }
+.os-root .rsp-table { width: 100%; border-collapse: collapse; margin-bottom: var(--rsp-md); font-size: .88rem; }
+.os-root .rsp-table th, .os-root .rsp-table td { padding: var(--rsp-sm); text-align: left; border-bottom: 1px solid var(--hairline); color: var(--text-2); }
+.os-root .rsp-table th { color: var(--dim); font-weight: 600; }
+@media (max-width: 576px) {
+  .os-root .rsp-table { font-size: .82rem; }
+  .os-root .rsp-table th, .os-root .rsp-table td { padding: var(--rsp-xs); }
+}
+.os-root .rsp-img { max-width: 100%; height: auto; display: block; border-radius: 10px; }
+@media print { .os-root .hidden-print { display: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .os-root *, .os-root *::before, .os-root *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

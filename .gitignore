@@ -28,3 +28,10 @@ Desktop.ini
 
 # Backup externo (gerado fora do repositorio, nunca versionar)
 /Backup
+/node_modules
+/dist
+
+# Web Assembly: só artefatos gerados fora do GitHub (código-fonte em
+# Web Assembly/Biblioteca e Web Assembly/scripts É versionado normalmente)
+/Web Assembly/modules/
+/public/wasm/

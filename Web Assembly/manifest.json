@@ -1,0 +1,38 @@
+[
+  {
+    "id": "wasm-demo-add",
+    "file": "add.wasm",
+    "description": "Soma de dois i32 — prova de execução WASM nativa no navegador",
+    "exports": ["add"]
+  },
+  {
+    "id": "wasm-demo-counter",
+    "file": "counter.wasm",
+    "description": "Memória WASM exportada: tick() incrementa o byte 0 e retorna o valor",
+    "exports": ["memory", "tick"]
+  },
+  {
+    "id": "wasm-accel-memchr",
+    "file": "memchr.wasm",
+    "description": "Busca de byte em memória WASM: memchr(ptr, byte, start, end) -> índice ou -1 (usado pela Biblioteca)",
+    "exports": ["memory", "memchr"]
+  },
+  {
+    "id": "wasm-accel-strlen",
+    "file": "strlen.wasm",
+    "description": "Comprimento até o NUL em memória WASM: strlen(ptr) -> n (usado pela Biblioteca)",
+    "exports": ["memory", "strlen"]
+  },
+  {
+    "id": "wasm-accel-fnv1a",
+    "file": "fnv1a.wasm",
+    "description": "Hash FNV-1a 32 sobre bytes em memória WASM (usado pela Biblioteca)",
+    "exports": ["memory", "fnv1a"]
+  },
+  {
+    "id": "wasm-accel-crc32",
+    "file": "crc32.wasm",
+    "description": "CRC32 IEEE sobre bytes em memória WASM (usado pela Biblioteca)",
+    "exports": ["memory", "crc32"]
+  }
+]

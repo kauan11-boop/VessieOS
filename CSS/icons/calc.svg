@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Calculadora">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#43cea2"/><stop offset="1" stop-color="#185a9d"/></linearGradient></defs>
-  <rect width="64" height="64" rx="14" fill="url(#g)"/>
-  <rect x="16" y="10" width="32" height="44" rx="5" fill="#fff"/>
-  <rect x="21" y="15" width="22" height="9" rx="2" fill="#bae6fd"/>
-  <path d="M23 31h5m5 0h5m-10 7h5m5 0h5m-10 7h5m5 0h5" stroke="#475569" stroke-width="3" stroke-linecap="round"/>
-</svg>

@@ -1,0 +1,321 @@
+/* VessieLang Studio (VessieLangFull) — prefixo .vlf- exclusivo. */
+
+.vlf-root {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: rgba(9, 11, 18, .97);
+  color: #e2e8f0;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+/* ---------- barra de ferramentas ---------- */
+.vlf-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, .18);
+  background: rgba(15, 18, 30, .9);
+}
+
+.vlf-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.vlf-mark {
+  display: grid;
+  place-items: center;
+  width: 32px; height: 32px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #7c3aed, #2563eb);
+  color: #fff;
+  flex: none;
+}
+.vlf-brand strong { display: block; font-size: .92rem; line-height: 1.15; }
+.vlf-brand small { display: block; font-size: .72rem; color: #94a3b8; }
+
+.vlf-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+
+.vlf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, .28);
+  background: rgba(148, 163, 184, .1);
+  color: #e2e8f0;
+  font-size: .8rem;
+  cursor: pointer;
+}
+.vlf-btn:hover { background: rgba(148, 163, 184, .2); }
+.vlf-btn-run {
+  background: linear-gradient(135deg, #7c3aed, #2563eb);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+.vlf-btn-run:hover { filter: brightness(1.15); background: linear-gradient(135deg, #7c3aed, #2563eb); }
+.vlf-btn-small { padding: 3px 8px; font-size: .74rem; }
+
+/* ---------- abas de arquivos ---------- */
+.vlf-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px 10px 0;
+  overflow-x: auto;
+  border-bottom: 1px solid rgba(148, 163, 184, .18);
+  background: rgba(12, 15, 24, .9);
+  flex: none;
+}
+
+.vlf-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 8px 8px 0 0;
+  border: 1px solid transparent;
+  border-bottom: none;
+  color: #94a3b8;
+  font-size: .8rem;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+}
+.vlf-tab:hover { color: #e2e8f0; background: rgba(148, 163, 184, .08); }
+.vlf-tab.on {
+  color: #fff;
+  background: rgba(124, 58, 237, .22);
+  border-color: rgba(148, 163, 184, .22);
+}
+.vlf-tab-name { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+
+.vlf-tab-close {
+  display: grid;
+  place-items: center;
+  width: 17px; height: 17px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+.vlf-tab-close:hover { background: rgba(248, 113, 113, .35); color: #fff; }
+
+.vlf-tab-new {
+  display: grid;
+  place-items: center;
+  width: 26px; height: 26px;
+  margin-bottom: 3px;
+  border: 1px dashed rgba(148, 163, 184, .35);
+  border-radius: 7px;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  flex: none;
+}
+.vlf-tab-new:hover { color: #fff; border-color: #a78bfa; }
+
+/* ---------- corpo: lateral + editor/saída ---------- */
+.vlf-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.vlf-side {
+  width: 238px;
+  flex: none;
+  overflow-y: auto;
+  padding: 10px;
+  border-right: 1px solid rgba(148, 163, 184, .18);
+  background: rgba(12, 15, 24, .85);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.vlf-side-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: #94a3b8;
+  margin-top: 4px;
+}
+
+.vlf-examples { display: flex; flex-direction: column; gap: 5px; }
+
+.vlf-example {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, .16);
+  background: rgba(148, 163, 184, .06);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+.vlf-example:hover { background: rgba(124, 58, 237, .18); }
+.vlf-example.on { border-color: #7c3aed; background: rgba(124, 58, 237, .25); color: #fff; }
+.vlf-example strong { display: block; font-size: .78rem; font-weight: 600; }
+.vlf-example small { display: block; font-size: .68rem; color: #94a3b8; }
+
+.vlf-syntax { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.vlf-syntax code {
+  font-family: Consolas, "Cascadia Code", monospace;
+  font-size: .7rem;
+  color: #a5b4fc;
+  word-break: break-word;
+}
+
+.vlf-note { font-size: .72rem; line-height: 1.45; color: #94a3b8; margin: 4px 0 0; }
+.vlf-note code { color: #a5b4fc; font-size: .7rem; }
+
+.vlf-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---------- editor com linha de erro destacada ---------- */
+.vlf-editor-wrap {
+  flex: 1;
+  display: flex;
+  min-height: 120px;
+  position: relative;
+  background: #0a0d16;
+}
+
+.vlf-gutter {
+  width: 46px;
+  flex: none;
+  overflow: hidden;
+  padding: 14px 0;
+  text-align: right;
+  font-family: Consolas, "Cascadia Code", monospace;
+  font-size: .88rem;
+  line-height: 1.6;
+  color: #475569;
+  border-right: 1px solid rgba(148, 163, 184, .14);
+  user-select: none;
+}
+.vlf-gutter span { display: block; padding-right: 9px; }
+.vlf-gutter span.vlf-gutter-err {
+  color: #fff;
+  background: rgba(220, 38, 38, .55);
+  border-radius: 4px;
+}
+
+.vlf-editor {
+  flex: 1;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #e2e8f0;
+  caret-color: #a78bfa;
+  padding: 14px 14px 14px 12px;
+  font-family: Consolas, "Cascadia Code", monospace;
+  font-size: .88rem;
+  line-height: 1.6;
+  white-space: pre;
+  overflow: auto;
+}
+.vlf-editor::placeholder { color: #475569; }
+
+/* ---------- saída ---------- */
+.vlf-console {
+  flex: none;
+  height: 190px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid rgba(148, 163, 184, .22);
+  background: rgba(8, 10, 16, .95);
+}
+
+.vlf-console-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: #94a3b8;
+  border-bottom: 1px solid rgba(148, 163, 184, .14);
+}
+
+.vlf-erro-badge {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, .8);
+  color: #fff;
+  letter-spacing: 0;
+}
+
+.vlf-erro {
+  padding: 6px 12px;
+  font-size: .8rem;
+  color: #fecaca;
+  background: rgba(220, 38, 38, .16);
+  border-bottom: 1px solid rgba(220, 38, 38, .35);
+}
+
+.vlf-output {
+  flex: 1;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  font-family: Consolas, "Cascadia Code", monospace;
+  font-size: .84rem;
+  line-height: 1.55;
+  color: #86efac;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.vlf-output.is-error { color: #fca5a5; }
+
+/* ---------- status ---------- */
+.vlf-status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 5px 12px;
+  font-size: .74rem;
+  color: #94a3b8;
+  border-top: 1px solid rgba(148, 163, 184, .18);
+  background: rgba(12, 15, 24, .9);
+}
+.vlf-status-file { display: inline-flex; align-items: center; gap: 5px; color: #e2e8f0; font-weight: 600; }
+.vlf-status-save { color: #86efac; }
+.vlf-status-del { margin-left: auto; }
+
+/* ---------- janela estreita ---------- */
+@media (max-width: 760px) {
+  .vlf-body { flex-direction: column; }
+  .vlf-side {
+    width: auto;
+    max-height: 128px;
+    border-right: none;
+    border-bottom: 1px solid rgba(148, 163, 184, .18);
+  }
+  .vlf-examples { flex-direction: row; overflow-x: auto; }
+  .vlf-example { flex: none; }
+  .vlf-syntax, .vlf-note { display: none; }
+  .vlf-console { height: 150px; }
+  .vlf-brand small { display: none; }
+}

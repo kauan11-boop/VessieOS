@@ -1,0 +1,21 @@
+/* Portado de CSS/components/windows.css — extras sobre src/styles.css.
+   .window/.window-header/.window-title/.window-body já estão completos em
+   styles.css (usados por src/components/WindowFrame.tsx). O legado usava
+   semáforo decorativo (span redondo); aqui vira variante .tl-dot p/ quem
+   quiser trocar os botões atuais (Minus/Square/X) por pontos coloridos. */
+.window-controls button.tl-dot { width: 12px; height: 12px; min-width: 12px; border-radius: 50%; padding: 0; display: inline-block; }
+.window-controls button.tl-dot:hover { filter: brightness(1.18); }
+.window-controls button.tl-close { background: var(--tl-close); }
+.window-controls button.tl-min { background: var(--tl-min); }
+.window-controls button.tl-max { background: var(--tl-max); }
+.window-controls button:focus-visible { outline: 2px solid var(--a3, var(--a)); outline-offset: 1px; }
+
+/* Estado de arrasto (micro-systems legado usa .dragging em .window) */
+.window.is-dragging, .window.dragging { box-shadow: var(--shadow-win-deep, 0 60px 120px rgba(0, 0, 0, .7), 0 4px 16px rgba(0, 0, 0, .55)); cursor: grabbing; }
+.window.is-dragging .window-header, .window.dragging .window-header { cursor: grabbing; }
+
+/* Classe .maximized p/ quem adotar no WindowFrame (hoje: estilo inline). */
+.window.maximized { border-radius: 0; }
+
+/* Corpo com respiro do legado — opt-in (apps atuais preenchem o corpo). */
+.window-body--padded { padding: 14px; color: var(--text-2); overflow-y: auto; min-height: 0; }

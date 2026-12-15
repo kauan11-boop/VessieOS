@@ -1,0 +1,14 @@
+export { registerWin16Kernel } from './kernel/index';
+export { registerWin16User } from './user/index';
+export { registerWin16Gdi } from './gdi';
+export { registerWin16Shell } from './shell';
+export { registerWin16Ddeml } from './ddeml';
+export { registerWin16Mmsystem } from './mmsystem';
+export { registerWin16Commdlg } from './commdlg';
+export { registerWin16Keyboard } from './keyboard';
+export { registerWin16Win87em } from './win87em';
+export { registerWin16Sound } from './sound';
+export { registerWin16Ver } from './ver';
+export { registerWin16Commctrl } from './commctrl';
+export { registerWin16Sconfig } from './sconfig';
+export { registerWin16Lzexpand } from './lzexpand';
