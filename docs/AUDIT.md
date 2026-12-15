@@ -215,3 +215,49 @@ reescrita estrutural não feita nesta rodada, modo single-thread preservado.
 Permanece: NX decorativo, x87/SSE e REP-fatiado no x86, DXBC/blending,
 VFS persistente no modo retro, Web Worker/COI-SW (§10 acima), janelas guest
 secundárias compostas, menu FNAF NÃO VERIFICADO.
+
+---
+
+## Rodada 6 — Prompt Master UI/UX PC Runtime §§1–20 (2026-12-15)
+
+Auditoria de UI em 2 frentes (defeitos do lançador + responsivo/acessibilidade),
+só com achados confirmados em código; reconstrução visual restrita ao subsistema
+do emulador (`src/apps/EmulatorExe.tsx`, `src/styles/emulator-exe.css`,
+`src/components/WindowFrame.tsx`, `Web Assembly/Biblioteca/pasta.ts`). Nenhum
+motor, loader ou handler Win32 foi alterado.
+
+| Sev | Achado | Correção |
+|---|---|---|
+| **P1** | Violação de hooks em `EmulatorGameApp` (`if (!token) return` antes de `useRef/useState/useEffect`): troca de sessão com a janela aberta quebrava o invariante do React | Todos os hooks movidos para antes do retorno condicional |
+| **P1** | Cancelar o picker FS Access reabria o picker `webkitdirectory` (duplo prompt); fallback não resetava o input | `escolherPasta()` distingue cancelamento (`null`) de indisponibilidade; inputs com `value=''` após picker |
+| **P1** | Ações principais enterradas sob a lista (Executar a ~16 mil px com 400 arquivos) | Lista rolável independente (`flex:1; overflow-y:auto`); ações/processo/diagnóstico em rodapé fixo rolável (`.exx-side-foot`) |
+| **P1** | Dump de memória cortado <560px; foco anulado nos inputs do emulador (`outline:none` vencia o global) | `overflow-x:auto` no dump; regra `:focus-visible` local com especificidade maior |
+| **P2** | Trocar pasta/arquivo rodando misturava estados; parar durante a coleta não cancelava; backend inválido só falhava após ler a pasta | Guards `procState` nos 4 fluxos de seleção; `launchSeqRef` cancela a coleta; pré-check `selecionarBackend` antes dos secundários |
+| **P2** | `Esc` fechava a janela digitando no console; logs mudos p/ leitor de tela; alvos <36px; sem `prefers-reduced-motion` | `WindowFrame` ignora `Esc` em campos; `role="log"`; alvos ≥36px; media query de movimento reduzido nas janelas do emulador |
+| **P2** | Console: todo estado virava "Parado —"; `mem` com typo lia `0xC0001` em silêncio; exportar ignorava o filtro | Estado real em `emu:state`; `mem` sem/inválido = erro explícito; exportar/copiar respeitam o filtro (nome `-filtrado`) |
+| **P2** | Memória: endereço fabricado `0x40001000`, EntryPoint sempre habilitado, Enter não lia, trocar tamanho não relia | Sem endereço fictício; botão desabilitado sem PE; barra em `<form>` (Enter lê); troca de tamanho relê; leituras serializadas por sequência |
+| **P3** | Dependências obsoletas após trocar seleção; seleção oculta pelo filtro; canvas-espelho vendido como tela; autoscroll roubando leitura; truncamento de 400 silencioso | `deps` limpa na troca; aviso "selecionado oculto" com limpar filtro; canvas rotulado "espelho do log"; autoscroll só perto do fim; aviso de truncamento (`pasta.ts: truncado`) |
+
+Novos recursos funcionais (todos ligados ao runtime real): dropzone
+"Solte seu aplicativo Windows aqui", abrir `.exe/.com` múltiplos, busca +
+chips de arquitetura x16/x32/x64 (detecção estrutural, não extensão), inspetor
+de dependências via `parsePE` (imports + delay-load, presente/sistema/ausente),
+tempo de execução ao vivo, FPS derivado de `emu:perf.presents`, tela cheia real
+do jogo (`requestFullscreen`) + tamanho da área, filtros/histórico/exportar no
+console, exportar dump de memória, estado de erro/recuperação do frame do jogo.
+
+Gates: `npm run typecheck` limpo · `npm test` PASS (detector, soft-present,
+shared-fs 9/9, cpu 20/20, pe 3/3; aviso conhecido do `compile-fnaf` sobre
+`erro` em cache tolerado) · `npm run build` verde com `dist/wasm` (7 arquivos).
+Verificação em browser (build local, janela maximizada): login→desktop→
+Emulador EXE renderiza dropzone, chips x16/x32/x64 e ações fixas; arrastar
+`README.md` lista o arquivo (“Outro”) sem auto-selecionar executável suportado;
+selecionar + Executar prova o pré-check (`[DETECT] UNSUPPORTED` →
+“Formato não suportado”, pill “parado”, sem abrir o frame). O teste também
+pegou a lista espremida sob o rodapé em janela baixa — corrigido com
+`min-height:120px` na lista e teto de 40% no rodapé. Execução de guest real
+nesta rodada: **NÃO VERIFICADA**.
+
+Permanece: guest desktop próprio (janelas guest compostas) NÃO implementado —
+a janela Jogo mostra a saída real do engine em iframe; menu FNAF NÃO VERIFICADO;
+DXBC/blending e demais tetos da matriz inalterados.

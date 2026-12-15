@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FolderOpen, Folder, Play, Square, RefreshCw, Cpu, X, Info, FileCode2,
-  TerminalSquare, MemoryStick,
+  TerminalSquare, MemoryStick, Upload, Maximize, Search, Download, Copy, Gauge,
 } from 'lucide-react';
 import type { AppApi } from '../types';
 import { escolherPasta } from '../../Web Assembly/Biblioteca/pasta';
@@ -10,6 +10,7 @@ import { detectarHardware } from '../../Web Assembly/Biblioteca/hw';
 import { detectarExecutavel } from '../../Web Assembly/Biblioteca/detector';
 import type { Detection } from '../../Web Assembly/Biblioteca/detector';
 import { selecionarBackend } from '../../Web Assembly/Biblioteca/runtime-manager';
+import { parsePE, BinaryReader, readImportEntries } from '../../Web Assembly/Biblioteca/engine/loader/pe-parser';
 import '../styles/emulator-exe.css';
 
 /**
@@ -19,9 +20,11 @@ import '../styles/emulator-exe.css';
  *  - Jogo (canvas HTML5 em janela própria),
  *  - Console (log + comandos run/step/stop/regs/mem),
  *  - Memória (dump hexadecimal das seções/carregamento).
- * A engine roda dentro de um iframe sandboxado (sem same-origin) e só
- * conversa com o SO por postMessage com token — o iframe é a trava de
- * segurança entre o executável convidado e o sistema.
+ * A engine roda num iframe sandboxado (allow-scripts + allow-same-origin:
+ * same-origin é necessário para a persistência localStorage do frame; o
+ * código executado ali é first-party, e o PE convidado roda como guest x86
+ * dentro da engine, sem acesso direto ao DOM) e só conversa com o SO por
+ * postMessage com token de sessão.
  */
 
 type FileKind = 'PE (Windows)' | 'DOS/NE' | 'DOS COM' | 'Batch' | 'DLL' | 'Outro';
@@ -80,6 +83,18 @@ export function EmulatorExe({ api }: { api: AppApi }) {
   const [stopReason, setStopReason] = useState('');
   const [regs, setRegs] = useState<{ name: string; value: string }[]>([]);
   const [perf, setPerf] = useState<Record<string, unknown> | null>(null);
+  const [fileQuery, setFileQuery] = useState('');
+  const [archFilter, setArchFilter] = useState<'all' | 'x16' | 'x32' | 'x64'>('all');
+  const [dragOver, setDragOver] = useState(false);
+  const [runStartedAt, setRunStartedAt] = useState<number | null>(null);
+  const [durationMs, setDurationMs] = useState<number | null>(null);
+  const [fps, setFps] = useState<number | null>(null);
+  const [deps, setDeps] = useState<Array<{ dll: string; funcs: number | null; status: 'presente' | 'sistema' | 'ausente'; delay: boolean }> | null>(null);
+  const [depsBusy, setDepsBusy] = useState(false);
+  const perfPrevRef = useRef<{ presents: number; at: number } | null>(null);
+  const runStartedRef = useRef<number | null>(null);
+  const launchSeqRef = useRef(0);
+  const exeInputRef = useRef<HTMLInputElement>(null);
   const [attempts, setAttempts] = useState<Attempt[]>(() => {
     try { return JSON.parse(localStorage.getItem(ATTEMPTS_KEY) || '[]') as Attempt[]; } catch { return []; }
   });
@@ -102,7 +117,22 @@ export function EmulatorExe({ api }: { api: AppApi }) {
     } catch { /* ignore */ }
   }, []);
 
-  useEffect(() => { logBoxRef.current?.closest('.exx-stage')?.scrollTo({ top: 999999 }); }, [logs]);
+  // Autoscroll só quando o usuário já está perto do fim (não rouba a leitura).
+  useEffect(() => {
+    const el = logBoxRef.current?.closest('.exx-stage') as HTMLElement | null;
+    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTo({ top: 999999 });
+  }, [logs]);
+
+  // Ticker do tempo de execução ao vivo (sem depender de novos eventos).
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  useEffect(() => {
+    if (procState !== 'running' && procState !== 'loading') return;
+    const id = window.setInterval(() => setNowTick(Date.now()), 500);
+    return () => window.clearInterval(id);
+  }, [procState]);
+
+  // Dependências inspecionadas pertencem ao arquivo selecionado: trocar limpa.
+  useEffect(() => { setDeps(null); }, [selPath]);
 
   const pushLog = (level: string, msg: string) =>
     setLogs((l) => [...l.slice(-299), { level, msg }]);
@@ -134,6 +164,13 @@ export function EmulatorExe({ api }: { api: AppApi }) {
     } else if (ev.type === 'emu:perf') {
       const p = ev.payload as { stats?: Record<string, unknown> | null };
       setPerf(p.stats ?? null);
+      const presents = typeof p.stats?.presents === 'number' ? p.stats.presents : null;
+      const now = Date.now();
+      const prev = perfPrevRef.current;
+      if (presents !== null && prev && now - prev.at >= 400 && presents >= prev.presents) {
+        setFps(Math.round((presents - prev.presents) / ((now - prev.at) / 1000)));
+      }
+      if (presents !== null) perfPrevRef.current = { presents, at: now };
     } else if (ev.type === 'emu:regs') {
       const s = ev.payload as { regs?: number[]; eip?: number; steps?: number; eflags?: number | string; faults?: number; halted?: boolean } | null;
       if (s?.regs) {
@@ -162,6 +199,7 @@ export function EmulatorExe({ api }: { api: AppApi }) {
       setExitCode(typeof p.exitCode === 'number' ? p.exitCode : null);
       if (st === 'idle') { setSteps(0); setRegs([]); setExitCode(null); }
       if (st === 'stopped') {
+        if (runStartedRef.current) { setDurationMs(Date.now() - runStartedRef.current); runStartedRef.current = null; }
         recordAttempt(procNameRef.current || 'programa', 'execução', String(p.reason ?? 'parado').slice(0, 80));
       }
     } else if (ev.type === 'emu:loaded') {
@@ -177,9 +215,51 @@ export function EmulatorExe({ api }: { api: AppApi }) {
 
   const selected = files.find((f) => f.path === selPath) ?? null;
 
+  const archOf = (f: PickedFile): string => {
+    if (f.det?.arch) return f.det.arch;
+    if (f.kind === 'DOS COM' || f.kind === 'DOS/NE') return 'x16';
+    if (f.kind === 'PE (Windows)') return 'x32';
+    return 'unknown';
+  };
+  const archCounts = {
+    x32: files.filter((f) => archOf(f) === 'x86').length,
+    x64: files.filter((f) => archOf(f) === 'x64').length,
+    x16: files.filter((f) => archOf(f) === 'x16').length,
+  };
+  const visibleFiles = files.filter((f) => {
+    if (archFilter !== 'all') {
+      const a = archOf(f);
+      const want = archFilter === 'x32' ? 'x86' : archFilter;
+      if (a !== want) return false;
+    }
+    const q = fileQuery.trim().toLowerCase();
+    return !q || f.path.toLowerCase().includes(q) || f.kind.toLowerCase().includes(q);
+  });
+  const fmtDuration = (ms: number | null): string => {
+    if (ms === null) return '—';
+    const s = Math.floor(ms / 1000);
+    const mm = Math.floor(s / 60);
+    const ss = s % 60;
+    return mm > 0 ? `${mm}m ${String(ss).padStart(2, '0')}s` : `${ss}s`;
+  };
+  const liveDuration = durationMs ?? (runStartedAt && (procState === 'running' || procState === 'loading') ? nowTick - runStartedAt : null);
+  const selectedHidden = !!selected && !visibleFiles.includes(selected);
+
+  const pickAndSelect = (out: PickedFile[]): string | null => {
+    const exe = out.find((f) => f.det?.backend === 'pe' && !f.det.isDll)
+      ?? out.find((f) => f.det?.backend === 'retro')
+      ?? null;
+    return exe?.path ?? null;
+  };
+
   const pickFolder = async () => {
+    if (procState === 'running' || procState === 'loading') {
+      pushLog('warn', 'Pare a execução atual antes de trocar os arquivos.');
+      return;
+    }
     const res = await escolherPasta();
-    if (!res) {
+    if (res === null) return; // cancelado pelo usuário: não reabrir outro picker
+    if (res === 'indisponivel') {
       dirInputRef.current?.click();
       return;
     }
@@ -190,13 +270,18 @@ export function EmulatorExe({ api }: { api: AppApi }) {
     }
     setFolderName(res.rootName);
     setFiles(out);
-    const firstExe = out.find((f) => f.kind === 'PE (Windows)' || f.kind === 'DOS/NE' || f.kind === 'DOS COM');
-    setSelPath(firstExe?.path ?? out[0]?.path ?? null);
+    setTargetGame(null);
+    setSelPath(pickAndSelect(out));
     pushLog('info', `Pasta "${res.rootName}" montada: ${out.length} arquivo(s) acessíveis ao emulador.`);
+    if (res.truncado) pushLog('warn', `Pasta "${res.rootName}" foi truncada no teto de ${MAX_WALK} arquivos — nem tudo foi montado; estreite a pasta.`);
   };
 
   const onDirInput = async (list: FileList | null) => {
     if (!list?.length) return;
+    if (procState === 'running' || procState === 'loading') {
+      pushLog('warn', 'Pare a execução atual antes de trocar os arquivos.');
+      return;
+    }
     const arr = [...list];
     const root = (arr[0] as File & { webkitRelativePath?: string }).webkitRelativePath?.split('/')[0] || 'pasta';
     const out: PickedFile[] = [];
@@ -207,12 +292,17 @@ export function EmulatorExe({ api }: { api: AppApi }) {
     }
     setFolderName(root);
     setFiles(out);
-    const firstExe = out.find((f) => f.kind === 'PE (Windows)' || f.kind === 'DOS/NE' || f.kind === 'DOS COM');
-    setSelPath(firstExe?.path ?? out[0]?.path ?? null);
+    setTargetGame(null);
+    setSelPath(pickAndSelect(out));
     pushLog('info', `Pasta "${root}" montada: ${out.length} arquivo(s) acessíveis ao emulador.`);
+    if (arr.length > MAX_WALK) pushLog('warn', `Pasta "${root}" tem ${arr.length} arquivos; só os primeiros ${MAX_WALK} foram montados.`);
   };
 
   const stopAll = (reason = 'Parado pelo usuário') => {
+    launchSeqRef.current++; // cancela coleta de secundários em andamento
+    if (runStartedRef.current) { setDurationMs(Date.now() - runStartedRef.current); runStartedRef.current = null; }
+    // Snapshot da sessão encerrada não é "atual": limpa regs/perf/FPS.
+    setRegs([]); setPerf(null); setFps(null); perfPrevRef.current = null;
     emulatorHost.stop();
     setLoadStage('');
     setProcState('stopped');
@@ -224,14 +314,23 @@ export function EmulatorExe({ api }: { api: AppApi }) {
     const sel = override?.sel ?? selected;
     const allFiles = override?.all ?? files;
     if (!sel || procState === 'running' || procState === 'loading') return;
+    if (sel.det?.isDll) {
+      pushLog('warn', `${sel.path} é uma DLL (biblioteca) — ela é carregada como dependência de um EXE, não executada sozinha. Selecione o .exe do aplicativo.`);
+      api.notify('Emulador', 'DLL não é executável standalone — selecione o EXE do app.', 'warn');
+      return;
+    }
     if (sel.size > 1024 * 1024 * 1024) {
       pushLog('warn', `Executável principal grande demais (${fmtSize(sel.size)} > teto de 1 GiB) — refusado por quota de memória.`);
       api.notify('Emulador', `${sel.name} excede o teto de 1 GiB para o executável principal.`, 'warn');
       return;
     }
+    const launchSeq = ++launchSeqRef.current;
     setProcName(sel.name);
     procNameRef.current = sel.name;
     setSteps(0); setExitCode(null); setStopReason(''); setRegs([]);
+    setDurationMs(null); setFps(null); perfPrevRef.current = null;
+    setRunStartedAt(Date.now());
+    runStartedRef.current = Date.now();
     setProcState('loading');
     setLoadStage(`Carregando… ${sel.path}`);
     pushLog('info', `Iniciando ${sel.path} (${sel.kind}, ${fmtSize(sel.size)}) na Biblioteca (iframe isolado)…`);
@@ -239,6 +338,20 @@ export function EmulatorExe({ api }: { api: AppApi }) {
       const bytes = await sel.file.arrayBuffer();
       setLoadStage(`Carregando… ${sel.name} lido (${fmtSize(sel.size)}) — reunindo arquivos da pasta…`);
       await breathe();
+      if (launchSeq !== launchSeqRef.current) return;
+      // Pré-check de backend ANTES de ler os secundários: formato não suportado
+      // falha em ms, não depois de baixar a pasta inteira.
+      const headBytes = new Uint8Array(bytes.slice(0, 4096));
+      const selection = selecionarBackend(headBytes, sel.name);
+      for (const d of selection.diagnostics) pushLog('info', `[DETECT] ${d}`);
+      if (!selection.hostKind) {
+        setLoadStage('');
+        setProcState('stopped');
+        pushLog('warn', `Formato não suportado: ${selection.detection.format} (${selection.detection.detail}).`);
+        recordAttempt(sel.name, selection.detection.format, 'backend não suportado');
+        api.notify('Emulador', `${sel.name}: ${selection.detection.detail}`, 'warn');
+        return;
+      }
       const secondary: { name: string; bytes: ArrayBuffer }[] = [];
       const tetoSecundarios = detectarHardware().maxSecondaryBytes;
       const tetoArquivo = Math.min(67_108_864, tetoSecundarios);
@@ -252,6 +365,12 @@ export function EmulatorExe({ api }: { api: AppApi }) {
         return ad - bd || a.size - b.size;
       });
       for (const f of ordered) {
+        if (launchSeq !== launchSeqRef.current) {
+          pushLog('warn', 'Coleta de arquivos cancelada pelo usuário.');
+          setLoadStage('');
+          setProcState('stopped');
+          return;
+        }
         if (f.path === sel.path) continue;
         const ess = ehDllUnity(f.name);
         if ((!ess && f.size > tetoArquivo) || total + f.size > tetoSecundarios || secondary.length >= 200) { skipped++; continue; }
@@ -264,18 +383,7 @@ export function EmulatorExe({ api }: { api: AppApi }) {
         }
       }
       if (skipped) pushLog('warn', `${skipped} arquivo(s) pulado(s): teto por arquivo ${fmtSize(tetoArquivo)} / total secundário ${fmtSize(tetoSecundarios)} deste hardware.`);
-      // Detecção estrutural + seleção de backend (Prompt Master §4/§13):
-      const headBytes = new Uint8Array(bytes.slice(0, 4096));
-      const selection = selecionarBackend(headBytes, sel.name);
-      for (const d of selection.diagnostics) pushLog('info', `[DETECT] ${d}`);
-      if (!selection.hostKind) {
-        setLoadStage('');
-        setProcState('stopped');
-        pushLog('warn', `Formato não suportado: ${selection.detection.format} (${selection.detection.detail}).`);
-        recordAttempt(sel.name, selection.detection.format, 'backend não suportado');
-        api.notify('Emulador', `${sel.name}: ${selection.detection.detail}`, 'warn');
-        return;
-      }
+      if (launchSeq !== launchSeqRef.current) return;
       emulatorHost.beginSession();
       api.openApp('emugame');
       api.openApp('emuconsole');
@@ -342,8 +450,10 @@ export function EmulatorExe({ api }: { api: AppApi }) {
         if (essBytes > teto) pushLog('warn', `autoexe: essenciais somam ${fmtSize(essBytes)} (acima do teto de secundários de ${fmtSize(teto)}) — download mantido por ser indispensável.`);
         setFolderName('autoexe');
         setFiles(out);
-        const exe = out.find((f) => f.kind === 'PE (Windows)') ?? out[0];
-        if (!exe) throw new Error('manifesto sem executável');
+        const exe = out.find((f) => f.det?.backend === 'pe' && !f.det.isDll)
+          ?? out.find((f) => f.det?.backend === 'retro')
+          ?? null;
+        if (!exe) throw new Error('manifesto sem executável suportado (PE/DOS)');
         setSelPath(exe.path);
         pushLog('info', `autoexe: lançando ${exe.path}…`);
         await launch({ sel: exe, all: out });
@@ -370,29 +480,95 @@ export function EmulatorExe({ api }: { api: AppApi }) {
     });
     if (!lines.length) {
       ctx.fillStyle = '#5b7a52';
-      ctx.fillText('Terminal gráfico do processo — execute um PE para ver a saída aqui.', 12, 24);
+      ctx.fillText('Espelho do log — execute um programa; a tela real aparece na janela Jogo.', 12, 24);
     }
   };
   useEffect(() => { drawLogCanvas(); }, [logs]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const onExeFiles = async (list: FileList | null): Promise<void> => {
+    if (!list?.length) return;
+    if (procState === 'running' || procState === 'loading') {
+      pushLog('warn', 'Pare a execução atual antes de trocar os arquivos.');
+      return;
+    }
+    const picked: PickedFile[] = [];
+    for (const f of [...list].slice(0, 50)) {
+      const det = await detOf(f);
+      picked.push({ path: f.name, name: f.name, size: f.size, kind: kindFromDet(det, f.name), file: f, det });
+    }
+    // Substitui a lista (mesma semântica do arrastar): misturar pastas enviaria
+    // arquivos de dois jogos como secundários um do outro.
+    setFiles(picked);
+    setTargetGame(null);
+    const selPath = pickAndSelect(picked);
+    setSelPath(selPath);
+    setFolderName(`arquivos selecionados (${picked.length})`);
+    pushLog('info', `${picked.length} arquivo(s) selecionado(s)${selPath ? `; selecionado: ${selPath}` : ' — nenhum executável suportado na seleção'}.`);
+  };
+
+  const inspectDeps = async (): Promise<void> => {
+    if (!selected || depsBusy) return;
+    setDepsBusy(true);
+    try {
+      const buf = await selected.file.arrayBuffer();
+      const pe = parsePE(buf, selected.name);
+      const reader = new BinaryReader(buf);
+      const baseNames = new Set(files.map((f) => f.name.toLowerCase()));
+      const SYSTEM_LIKE = /^(kernel32|user32|gdi32|advapi32|shell32|ole32|oleaut32|comctl32|comdlg32|winmm|ws2_32|msvcrt|ucrtbase|ntdll|kernelbase|d3d11|dxgi|d3dcompiler_47|mscoee|api-ms-win-|ext-ms-win-)/i;
+      const classify = (dll: string): 'presente' | 'sistema' | 'ausente' => {
+        if (baseNames.has(dll.toLowerCase())) return 'presente';
+        if (SYSTEM_LIKE.test(dll)) return 'sistema';
+        return 'ausente';
+      };
+      const out: Array<{ dll: string; funcs: number | null; status: 'presente' | 'sistema' | 'ausente'; delay: boolean }> = [];
+      for (const d of pe.imports) {
+        let funcs: number | null = null;
+        try { funcs = readImportEntries(reader, pe.sections, pe.optional, d).length; } catch { funcs = null; }
+        out.push({ dll: d.dllName, funcs, status: classify(d.dllName), delay: false });
+      }
+      for (const d of pe.delayImports ?? []) {
+        out.push({ dll: d.dllName, funcs: null, status: classify(d.dllName), delay: true });
+      }
+      setDeps(out);
+      const aus = out.filter((x) => x.status === 'ausente').length;
+      pushLog(aus ? 'warn' : 'info', `Dependências de ${selected.name}: ${out.length} DLL(s) (${aus} ausente(s) na pasta).`);
+    } catch (err) {
+      pushLog('error', `Falha ao inspecionar dependências: ${err instanceof Error ? err.message : String(err)}`);
+      setDeps(null);
+    } finally {
+      setDepsBusy(false);
+    }
+  };
+
   const onDropExe = async (e: React.DragEvent): Promise<void> => {
     e.preventDefault();
+    if (procState === 'running' || procState === 'loading') {
+      pushLog('warn', 'Pare a execução atual antes de trocar os arquivos.');
+      return;
+    }
     const dropped = [...(e.dataTransfer.files ?? [])].slice(0, 50);
     if (!dropped.length) return;
     const picked: PickedFile[] = [];
     for (const f of dropped) {
       const det = await detOf(f);
-      picked.push({ path: f.name, name: f.name, size: f.size, kind: kindFromDet(det, f.name), file: f, det });
+      const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
+      picked.push({ path: rel, name: f.name, size: f.size, kind: kindFromDet(det, f.name), file: f, det });
     }
     setFiles(picked);
+    setTargetGame(null);
     setFolderName(`arrastado (${picked.length} arquivo(s))`);
-    const exe = picked.find((p) => p.det?.backend === 'pe' && !p.det.isDll) ?? picked[0];
-    if (exe) setSelPath(exe.path);
-    pushLog('info', `${picked.length} arquivo(s) arrastado(s) p/ o lançador${exe ? `; selecionado: ${exe.path}` : ''}.`);
+    const selPath = pickAndSelect(picked);
+    setSelPath(selPath);
+    pushLog('info', `${picked.length} arquivo(s) arrastado(s) p/ o lançador${selPath ? `; selecionado: ${selPath}` : ' — nenhum executável suportado no arraste'}.`);
   };
 
   return (
-    <div className="exx-root" onDragOver={(e) => e.preventDefault()} onDrop={(e) => void onDropExe(e)}>
+    <div
+      className="exx-root"
+      onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false); }}
+      onDrop={(e) => { setDragOver(false); void onDropExe(e); }}
+    >
       <header className="exx-head">
         <div>
           <h3>Emulador + EXE-Runner</h3>
@@ -400,7 +576,9 @@ export function EmulatorExe({ api }: { api: AppApi }) {
         </div>
         <span className="exx-flex" />
         <button className="primary-btn" onClick={() => void pickFolder()}><FolderOpen size={15} /> Selecionar pasta do jogo</button>
-        <input ref={dirInputRef} type="file" hidden {...({ webkitdirectory: '' } as Record<string, string>)} onChange={(e) => void onDirInput(e.target.files)} />
+        <button className="mini-btn" onClick={() => exeInputRef.current?.click()}><Upload size={14} /> Abrir .exe/.com</button>
+        <input ref={dirInputRef} type="file" hidden {...({ webkitdirectory: '' } as Record<string, string>)} onChange={(e) => { void onDirInput(e.target.files); e.target.value = ''; }} />
+        <input ref={exeInputRef} type="file" accept=".exe,.com,.dll" multiple hidden onChange={(e) => { void onExeFiles(e.target.files); e.target.value = ''; }} />
       </header>
 
       {targetGame && (
@@ -409,18 +587,45 @@ export function EmulatorExe({ api }: { api: AppApi }) {
 
       <div className="exx-body">
         <aside className="exx-files">
-          <div className="exx-files-head"><Folder size={14} /> {folderName || 'Nenhuma pasta montada'}<span>{files.length ? `${files.length} arq.` : ''}</span></div>
+          <div
+            className={`exx-dropzone${dragOver ? ' over' : ''}`}
+            role="button" tabIndex={0}
+            aria-label="Solte um aplicativo Windows aqui ou clique para selecionar arquivos .exe ou .com"
+            onClick={() => exeInputRef.current?.click()}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); exeInputRef.current?.click(); } }}
+          >
+            <Upload size={18} />
+            <b>Solte seu aplicativo Windows aqui</b>
+            <small>.exe · .com · DLLs e dados da pasta — a arquitetura é detectada pela estrutura do binário, sem executar nada nesta leitura.</small>
+          </div>
+          <div className="exx-files-head"><Folder size={14} /> {folderName || 'Nenhuma pasta montada'}<span>{files.length ? `${visibleFiles.length}/${files.length} arq.` : ''}</span></div>
+          <div className="exx-archchips" role="group" aria-label="Filtrar por arquitetura">
+            {(['all', 'x64', 'x32', 'x16'] as const).map((a) => (
+              <button key={a} type="button" aria-pressed={archFilter === a} className={`exx-chip${archFilter === a ? ' on' : ''}`} onClick={() => setArchFilter(a)}>
+                {a === 'all' ? `Todos (${files.length})` : a === 'x64' ? `x64 (${archCounts.x64})` : a === 'x32' ? `x32 (${archCounts.x32})` : `x16 (${archCounts.x16})`}
+              </button>
+            ))}
+          </div>
+          <label className="exx-search"><Search size={13} /><input value={fileQuery} onChange={(e) => setFileQuery(e.target.value)} placeholder="Filtrar arquivos…" aria-label="Filtrar arquivos por nome ou tipo" /></label>
+          {selectedHidden && (
+            <p className="exx-hidden-note" role="status">
+              Selecionado oculto pelo filtro: <b>{selected!.path}</b>{' '}
+              <button type="button" className="mini-btn" onClick={() => { setFileQuery(''); setArchFilter('all'); }}>Limpar filtro</button>
+            </p>
+          )}
           <div className="exx-filelist">
-            {files.map((f) => (
-              <button key={f.path} className={`exx-file${selPath === f.path ? ' on' : ''}`} onClick={() => setSelPath(f.path)}>
+            {visibleFiles.map((f) => (
+              <button key={f.path} className={`exx-file${selPath === f.path ? ' on' : ''}`} onClick={() => setSelPath(f.path)} aria-pressed={selPath === f.path}>
                 <FileCode2 size={14} />
-                <span className="exx-file-info"><b>{f.path}</b><small>{f.kind} · {fmtSize(f.size)}</small></span>
+                <span className="exx-file-info"><b title={f.path}>{f.path}</b><small>{f.kind} · {fmtSize(f.size)}{f.det?.isDll ? ' · dependência (DLL)' : ''}</small></span>
               </button>
             ))}
             {!files.length && <p className="exx-empty">Selecione a pasta do jogo para liberar os arquivos e recursos que o executável precisa (DLLs, dados, saves).</p>}
+            {!!files.length && !visibleFiles.length && <p className="exx-empty">Nenhum arquivo neste filtro — limpe a busca ou troque a arquitetura.</p>}
           </div>
+          <div className="exx-side-foot">
           <div className="exx-actions">
-            <button className="primary-btn" disabled={!selected || procState === 'running' || procState === 'loading'} onClick={() => void launch()}><Play size={14} /> {procState === 'loading' ? 'Carregando…' : 'Executar'}</button>
+            <button className="primary-btn" disabled={!selected || !!selected.det?.isDll || procState === 'running' || procState === 'loading'} title={selected?.det?.isDll ? 'DLL é dependência, não executável standalone' : undefined} onClick={() => void launch()}><Play size={14} /> {procState === 'loading' ? 'Carregando…' : 'Executar'}</button>
             <button className="mini-btn" disabled={procState !== 'running' && procState !== 'loading'} onClick={() => stopAll()}><Square size={13} /> Parar</button>
             <button className="mini-btn" onClick={() => { setLogs([]); }}><RefreshCw size={13} /> Limpar log</button>
           </div>
@@ -442,7 +647,7 @@ export function EmulatorExe({ api }: { api: AppApi }) {
           <details className="exx-diag">
             <summary><Info size={13} /> Diagnóstico do runtime</summary>
             <dl>
-              <div><dt>Arquivo</dt><dd>{selected?.path || procName || '—'}</dd></div>
+              <div><dt>Arquivo</dt><dd title={selected?.path || procName || undefined}>{selected?.path || procName || '—'}</dd></div>
               <div><dt>Formato</dt><dd>{selected?.det ? `${selected.det.format} · ${selected.det.arch}` : (selected?.kind ?? '—')}</dd></div>
               <div><dt>Machine / Magic</dt><dd>{selected?.det ? `0x${selected.det.machine.toString(16)} / 0x${selected.det.magic.toString(16)}` : '—'}</dd></div>
               <div><dt>Entry RVA</dt><dd>{selected?.det ? `0x${selected.det.entryPointRva.toString(16)}` : '—'}</dd></div>
@@ -455,8 +660,27 @@ export function EmulatorExe({ api }: { api: AppApi }) {
               <div><dt>Apresentações</dt><dd>{typeof perf?.presents === 'number' ? perf.presents.toLocaleString('pt-BR') : '—'}</dd></div>
               <div><dt>Draw calls</dt><dd>{typeof perf?.drawCalls === 'number' ? perf.drawCalls.toLocaleString('pt-BR') : '—'}</dd></div>
               <div><dt>Triângulos</dt><dd>{typeof perf?.triangles === 'number' ? perf.triangles.toLocaleString('pt-BR') : '—'}</dd></div>
-              <div><dt>Hardware</dt><dd>{hwProfile.cores} núcleos ({hwProfile.guestCores} ao guest) · {hwProfile.memoryGb === null ? 'RAM ?' : `${hwProfile.memoryGb} GB`} · tier {hwProfile.tier} · fatia {hwProfile.sliceSteps} steps</dd></div>
-              <div><dt>Detalhe</dt><dd>{selected?.det?.detail ?? '—'}</dd></div>
+              <div><dt>Hardware</dt><dd title={`${hwProfile.cores} núcleos (${hwProfile.guestCores} ao guest) · ${hwProfile.memoryGb === null ? 'RAM ?' : `${hwProfile.memoryGb} GB`} · tier ${hwProfile.tier} · fatia ${hwProfile.sliceSteps} steps`}>{hwProfile.cores} núcleos ({hwProfile.guestCores} ao guest) · {hwProfile.memoryGb === null ? 'RAM ?' : `${hwProfile.memoryGb} GB`} · tier {hwProfile.tier} · fatia {hwProfile.sliceSteps} steps</dd></div>
+              <div><dt>Tempo de execução</dt><dd>{fmtDuration(liveDuration)}</dd></div>
+              <div><dt>FPS aproximado</dt><dd>{fps === null ? '—' : `${fps} (de Present)`}</dd></div>
+              <div><dt>Detalhe</dt><dd title={selected?.det?.detail}>{selected?.det?.detail ?? '—'}</dd></div>
+              <div className="exx-deps-actions">
+                <button className="mini-btn" disabled={!selected || depsBusy} onClick={() => void inspectDeps()}>
+                  <Gauge size={13} /> {depsBusy ? 'Inspecionando…' : 'Inspecionar dependências do executável'}
+                </button>
+              </div>
+              {deps && (
+                <div className="exx-deps" aria-label="Dependências do executável selecionado">
+                  {deps.length === 0 && <p className="exx-empty">Nenhuma importação no cabeçalho deste arquivo.</p>}
+                  {deps.map((d) => (
+                    <div key={d.dll + (d.delay ? ':delay' : '')} className="exx-dep-row">
+                      <span className={`exx-badge ${d.status}`}>{d.status === 'presente' ? 'na pasta' : d.status === 'sistema' ? 'sistema (HLE)' : 'ausente'}</span>
+                      <b>{d.dll}</b>
+                      <small>{d.funcs === null ? 'imports não contados' : `${d.funcs} import(s)`}{d.delay ? ' · delay-load' : ''}</small>
+                    </div>
+                  ))}
+                </div>
+              )}
             </dl>
           </details>
           {attempts.length > 0 && (
@@ -468,18 +692,19 @@ export function EmulatorExe({ api }: { api: AppApi }) {
               <button className="mini-btn" onClick={() => { setAttempts([]); try { localStorage.removeItem(ATTEMPTS_KEY); } catch { /* ignore */ } }}><X size={12} /> Limpar histórico</button>
             </div>
           )}
+          </div>
         </aside>
 
         <div className="exx-stage">
           <div className="exx-screen-head">
-            <span>{selected ? `${selected.path} — ${selected.kind}` : 'Janela do processo'}</span>
+            <span title={selected?.path}>{selected ? `${selected.path} — ${selected.kind}` : 'Espelho do log do processo'}</span>
             <span className="exx-flex" />
             <span className={`exx-state-pill ${procState}`}>{procState === 'running' ? '● rodando' : procState === 'loading' ? '◌ carregando…' : procState === 'idle' ? '○ ocioso' : procState === 'loaded' ? 'carregado' : 'parado'}</span>
           </div>
           {procState === 'loading' && loadStage && (
             <p className="exx-banner" role="status">{loadStage}</p>
           )}
-          <canvas ref={canvasRef} className="exx-canvas" width={640} height={400} />
+          <canvas ref={canvasRef} className="exx-canvas" width={640} height={400} role="img" aria-label="Espelho textual do log do processo — a tela real do jogo aparece apenas na janela Jogo" />
           <div className="exx-log" ref={logBoxRef} aria-label="Log do emulador">
             {logs.length ? logs.slice(-80).map((l, i) => (
               <div key={i} className={`exx-log-line ${l.level}`}><span>[{l.level}]</span>{l.msg}</div>
@@ -518,6 +743,22 @@ export function EmulatorGameApp({ api }: { api: AppApi }) {
       setLoadStage('');
     }
   }), []);
+  // TODOS os hooks ANTES do retorno condicional (token muda entre renders:
+  // hooks depois do `if (!token) return` quebravam o invariante do React).
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [gameSize, setGameSize] = useState('');
+  const [frameError, setFrameError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setGameSize(`${Math.round(el.clientWidth)}×${Math.round(el.clientHeight)}`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [token]);
+  const goFullscreen = () => {
+    try { void wrapRef.current?.requestFullscreen?.().catch(() => undefined); } catch { /* fullscreen indisponível */ }
+  };
   if (!token) {
     return (
       <div className="exx-game-empty">
@@ -528,9 +769,13 @@ export function EmulatorGameApp({ api }: { api: AppApi }) {
     );
   }
   return (
-    <div style={{ position: 'relative', flex: 1, display: 'flex', minHeight: 0 }}>
+    <div ref={wrapRef} style={{ position: 'relative', flex: 1, display: 'flex', minHeight: 0 }}>
+      <div className="exx-game-tools">
+        {gameSize && <span className="exx-game-size">{gameSize}</span>}
+        <button type="button" className="mini-btn" aria-label="Tela cheia do jogo" title="Tela cheia" onClick={goFullscreen}><Maximize size={13} /> Tela cheia</button>
+      </div>
       <iframe
-        key={token}
+        key={`${token}:${reloadKey}`}
         ref={frameRef}
         className="exx-game-frame"
         title="Jogo emulado"
@@ -538,7 +783,15 @@ export function EmulatorGameApp({ api }: { api: AppApi }) {
         sandbox="allow-scripts allow-same-origin"
         allow="fullscreen"
         referrerPolicy="no-referrer"
+        onError={() => setFrameError(true)}
+        onLoad={() => setFrameError(false)}
       />
+      {frameError && (
+        <div className="exx-frame-error" role="alert">
+          <p>O frame do jogo falhou ao carregar (sessão expirada ou frame encerrado).</p>
+          <button type="button" className="mini-btn" onClick={() => { setFrameError(false); setReloadKey((k) => k + 1); }}><RefreshCw size={12} /> Recarregar frame</button>
+        </div>
+      )}
       {!!loadStage && (
         <div
           role="status"
@@ -557,9 +810,12 @@ export function EmulatorGameApp({ api }: { api: AppApi }) {
 
 /** Janela do console: log ao vivo + comandos ao emulador (run/step/stop/regs/mem). */
 export function EmulatorConsoleApp({ api }: { api: AppApi }) {
-  void api;
   const [lines, setLines] = useState<LogLine[]>(() => [...emulatorHost.logs]);
   const [cmd, setCmd] = useState('');
+  const [filterText, setFilterText] = useState('');
+  const [levelFilter, setLevelFilter] = useState('todos');
+  const [hist, setHist] = useState<string[]>([]);
+  const [histIdx, setHistIdx] = useState<number | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const off = emulatorHost.on((ev) => {
@@ -575,24 +831,39 @@ export function EmulatorConsoleApp({ api }: { api: AppApi }) {
         const p = ev.payload as { name?: string; kind?: string };
         setLines((l) => [...l, { level: 'ok', msg: `Carregado: ${p.name ?? ''} (${p.kind ?? ''})` }]);
       } else if (ev.type === 'emu:state') {
-        const p = ev.payload as { reason?: string };
-        setLines((l) => [...l, { level: 'warn', msg: `Parado — ${p.reason ?? ''}` }]);
+        const p = ev.payload as { state?: string; reason?: string };
+        const msg = p.state === 'running' ? 'Executando.'
+          : p.state === 'loaded' ? 'Carregado e aguardando execução.'
+          : p.state === 'idle' ? 'Sessão encerrada.'
+          : `Parado${p.reason ? ` — ${p.reason}` : ''}`;
+        setLines((l) => [...l, { level: p.state === 'running' || p.state === 'loaded' ? 'ok' : 'warn', msg }]);
       }
     });
     return off;
   }, []);
-  useEffect(() => { boxRef.current?.scrollTo({ top: 999999 }); }, [lines]);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTo({ top: 999999 });
+  }, [lines]);
 
   const submit = async () => {
     const raw = cmd.trim();
     if (!raw) return;
+    setHist((h) => [...h, raw].slice(-50));
+    setHistIdx(null);
     setLines((l) => [...l, { level: 'cmd', msg: `> ${raw}` }]);
     setCmd('');
     const [head, ...rest] = raw.split(/\s+/);
     const arg = rest.join(' ');
     switch ((head || '').toLowerCase()) {
-      case 'run': emulatorHost.runPe(); break;
-      case 'step': emulatorHost.stepPe(); break;
+      case 'run':
+        if (!emulatorHost.loadedKind) setLines((l) => [...l, { level: 'warn', msg: 'Nenhum programa carregado — selecione um executável e clique em Executar no Emulador primeiro.' }]);
+        else emulatorHost.runPe();
+        break;
+      case 'step':
+        if (!emulatorHost.loadedKind) setLines((l) => [...l, { level: 'warn', msg: 'Nenhum programa carregado — selecione um executável e clique em Executar no Emulador primeiro.' }]);
+        else emulatorHost.stepPe();
+        break;
       case 'stop': emulatorHost.stop(); break;
       case 'regs': {
         const s = emulatorHost.lastRegs as { regs?: number[]; eip?: number; steps?: number } | null;
@@ -603,7 +874,11 @@ export function EmulatorConsoleApp({ api }: { api: AppApi }) {
         break;
       }
       case 'mem': {
-        const addr = parseAddr(arg.replace(/^0x0*/, '0x') || '0xC0001') ?? 0xc0001;
+        const addr = arg ? parseAddr(arg) : null;
+        if (addr === null) {
+          setLines((l) => [...l, { level: 'error', msg: 'Uso: mem <0xADDR> (ex.: mem 0xC0001).' }]);
+          break;
+        }
         const bytes = await emulatorHost.readMemory(addr, 256);
         if (!bytes.length) setLines((l) => [...l, { level: 'warn', msg: `Memória vazia/indisponível em 0x${addr.toString(16).toUpperCase()}.` }]);
         else setLines((l) => [...l, { level: 'info', msg: `0x${addr.toString(16).toUpperCase()}: ${bytes.slice(0, 32).map((b) => b.toString(16).padStart(2, '0')).join(' ')}…` }]);
@@ -615,17 +890,71 @@ export function EmulatorConsoleApp({ api }: { api: AppApi }) {
     }
   };
 
+  const visibleLines = lines.filter((l) => {
+    if (levelFilter !== 'todos' && l.level !== levelFilter) return false;
+    const q = filterText.trim().toLowerCase();
+    return !q || l.msg.toLowerCase().includes(q) || l.level.toLowerCase().includes(q);
+  });
+  const filtered = levelFilter !== 'todos' || filterText.trim() !== '';
+  const exportLog = () => {
+    const src = filtered ? visibleLines : lines;
+    const text = src.map((l) => `[${l.level}] ${l.msg}`).join('\n');
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filtered ? 'vessieos-console-filtrado.log' : 'vessieos-console.log';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  const copyLog = async () => {
+    try {
+      const src = filtered ? visibleLines : lines;
+      await navigator.clipboard.writeText(src.map((l) => `[${l.level}] ${l.msg}`).join('\n'));
+      api.notify('Console', filtered ? `Linhas filtradas copiadas (${src.length}).` : 'Log copiado para a área de transferência.', 'success');
+    } catch {
+      api.notify('Console', 'Não foi possível copiar (permissão da área de transferência).', 'warn');
+    }
+  };
+
   return (
     <div className="exx-console-root">
-      <div className="exx-console-head"><TerminalSquare size={14} /> Console do emulador <span>run · step · stop · regs · mem 0xADDR · clear</span></div>
-      <div className="exx-console-log" ref={boxRef}>
-        {lines.length ? lines.map((l, i) => (
+      <div className="exx-console-head">
+        <TerminalSquare size={14} /> Console do emulador
+        <span className="exx-console-tools">
+          <input value={filterText} onChange={(e) => setFilterText(e.target.value)} placeholder="Filtrar log…" aria-label="Filtrar linhas do log" />
+          <select value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)} aria-label="Filtrar por nível">
+            <option value="todos">todos</option><option value="error">error</option><option value="warn">warn</option>
+            <option value="api">api</option><option value="info">info</option><option value="ok">ok</option><option value="cmd">cmd</option>
+          </select>
+          <button type="button" className="mini-btn" onClick={exportLog}><Download size={12} /> Exportar</button>
+          <button type="button" className="mini-btn" onClick={() => void copyLog()}><Copy size={12} /> Copiar</button>
+        </span>
+      </div>
+      <div className="exx-console-log" ref={boxRef} role="log" aria-label="Log do emulador">
+        {visibleLines.length ? visibleLines.map((l, i) => (
           <div key={i} className={`exx-log-line ${l.level}`}><span>[{l.level}]</span>{l.msg}</div>
-        )) : <p className="exx-empty">Nenhum log ainda — execute um programa no Emulador.</p>}
+        )) : <p className="exx-empty">{lines.length ? 'Nenhuma linha neste filtro.' : 'Nenhum log ainda — execute um programa no Emulador.'}</p>}
       </div>
       <form className="exx-console-input" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <span>emu&gt;</span>
-        <input value={cmd} onChange={(e) => setCmd(e.target.value)} placeholder="run, step, regs, mem 0xC0001…" aria-label="Comando do emulador" />
+        <input
+          value={cmd}
+          onChange={(e) => setCmd(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowUp' && hist.length) {
+              e.preventDefault();
+              const idx = histIdx === null ? hist.length - 1 : Math.max(0, histIdx - 1);
+              setHistIdx(idx); setCmd(hist[idx] ?? '');
+            } else if (e.key === 'ArrowDown' && histIdx !== null) {
+              e.preventDefault();
+              const idx = histIdx + 1;
+              if (idx >= hist.length) { setHistIdx(null); setCmd(''); }
+              else { setHistIdx(idx); setCmd(hist[idx] ?? ''); }
+            }
+          }}
+          placeholder="run, step, regs, mem 0xC0001… (↑/↓ histórico)"
+          aria-label="Comando do emulador"
+        />
       </form>
     </div>
   );
@@ -634,13 +963,17 @@ export function EmulatorConsoleApp({ api }: { api: AppApi }) {
 /** Janela da memória: dump hexadecimal das seções do PE carregado. */
 export function EmulatorMemoryApp({ api }: { api: AppApi }) {
   void api;
-  const initialAddr = emulatorHost.entryPointVa || emulatorHost.sections[0]?.va || (emulatorHost.imageBase ? emulatorHost.imageBase + 0x1000 : 0x40001000);
-  const [addrStr, setAddrStr] = useState('0x' + initialAddr.toString(16).toUpperCase());
+  const initialAddr = emulatorHost.entryPointVa || emulatorHost.sections[0]?.va || 0;
+  const [addrStr, setAddrStr] = useState(initialAddr > 0 ? '0x' + initialAddr.toString(16).toUpperCase() : '');
   const [len, setLen] = useState(256);
+  const lenRef = useRef(256);
   const [bytes, setBytes] = useState<number[]>([]);
   const [baseAddr, setBaseAddr] = useState(initialAddr);
   const [sections, setSections] = useState(emulatorHost.sections);
   const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const refreshSeqRef = useRef(0);
+  useEffect(() => { lenRef.current = len; }, [len]);
 
   // Janela aberta com PE já carregado: despeja na montagem.
   useEffect(() => {
@@ -656,16 +989,33 @@ export function EmulatorMemoryApp({ api }: { api: AppApi }) {
       const target = emulatorHost.entryPointVa || emulatorHost.sections[0]?.va || 0;
       if (target > 0) {
         setAddrStr('0x' + target.toString(16).toUpperCase());
-        void refresh(target, len);
+        void refresh(target, lenRef.current);
       }
     }
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refresh = async (addr: number, length: number) => {
-    const data = await emulatorHost.readMemory(addr, length);
-    setBaseAddr(addr);
-    setBytes(data);
-    setNote(data.length ? '' : 'Memória vazia ou indisponível neste modo (o dump exige PE carregado).');
+    const seq = ++refreshSeqRef.current;
+    setBusy(true);
+    try {
+      const data = await emulatorHost.readMemory(addr, length);
+      if (seq !== refreshSeqRef.current) return; // leitura mais nova já venceu
+      setBaseAddr(addr);
+      setBytes(data);
+      setNote(data.length ? '' : 'Memória vazia ou indisponível neste modo (o dump exige PE carregado).');
+    } finally {
+      if (seq === refreshSeqRef.current) setBusy(false);
+    }
+  };
+
+  const readFromInput = () => {
+    const a = parseAddr(addrStr);
+    if (a === null) {
+      setBytes([]);
+      setNote('Endereço inválido — use 0x... ou decimal.');
+      return;
+    }
+    void refresh(a, lenRef.current);
   };
 
   const rows: { off: number; hex: string; ascii: string }[] = [];
@@ -680,19 +1030,35 @@ export function EmulatorMemoryApp({ api }: { api: AppApi }) {
 
   return (
     <div className="exx-mem-root">
-      <div className="exx-mem-bar">
+      <form className="exx-mem-bar" onSubmit={(e) => { e.preventDefault(); readFromInput(); }}>
         <MemoryStick size={14} />
         <input value={addrStr} onChange={(e) => setAddrStr(e.target.value)} aria-label="Endereço hexadecimal" placeholder="0xC0001" />
-        <select value={len} onChange={(e) => setLen(+e.target.value)} aria-label="Tamanho do dump">
+        <select value={len} onChange={(e) => {
+          const v = +e.target.value;
+          setLen(v);
+          lenRef.current = v;
+          const a = parseAddr(addrStr);
+          if (a !== null && bytes.length) void refresh(a, v);
+        }} aria-label="Tamanho do dump">
           <option value={256}>256 B</option><option value={512}>512 B</option><option value={1024}>1 KB</option>
         </select>
-        <button className="mini-btn" onClick={() => { const a = parseAddr(addrStr); if (a !== null) void refresh(a, len); else setNote('Endereço inválido — use 0x... ou decimal.'); }}><RefreshCw size={13} /> Ler</button>
-        <button className="mini-btn" onClick={() => { setAddrStr('0x' + emulatorHost.entryPointVa.toString(16).toUpperCase()); void refresh(emulatorHost.entryPointVa, len); }}>Ir para o EntryPoint</button>
-      </div>
+        <button type="submit" className="mini-btn" disabled={busy}><RefreshCw size={13} /> {busy ? 'Lendo…' : 'Ler'}</button>
+        <button type="button" className="mini-btn" disabled={!emulatorHost.entryPointVa || busy} title={emulatorHost.entryPointVa ? undefined : 'Nenhum PE carregado'} onClick={() => { setAddrStr('0x' + emulatorHost.entryPointVa.toString(16).toUpperCase()); void refresh(emulatorHost.entryPointVa, lenRef.current); }}>Ir para o EntryPoint</button>
+        <button type="button" className="mini-btn" disabled={!rows.length} onClick={() => {
+          const text = rows.map((r) => `${'0x' + r.off.toString(16).toUpperCase().padStart(8, '0')}  ${r.hex.padEnd(47, ' ')}  ${r.ascii}`).join('\n');
+          const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'vessieos-memory-dump.txt';
+          a.click();
+          URL.revokeObjectURL(url);
+        }}><Download size={13} /> Exportar dump</button>
+      </form>
+      {note && <p className="exx-mem-note" role="status">{note}</p>}
       {!!sections.length && (
         <div className="exx-mem-sections">
           {sections.map((s) => (
-            <button key={s.name + s.va} onClick={() => { setAddrStr('0x' + s.va.toString(16).toUpperCase()); void refresh(s.va, len); }}>
+            <button key={s.name + s.va} type="button" onClick={() => { setAddrStr('0x' + s.va.toString(16).toUpperCase()); void refresh(s.va, lenRef.current); }}>
               .{s.name} <small>0x{s.va.toString(16).toUpperCase()} · {s.size} B</small>
             </button>
           ))}
@@ -707,7 +1073,6 @@ export function EmulatorMemoryApp({ api }: { api: AppApi }) {
           </div>
         )) : <p className="exx-empty">{note || 'Carregue um PE no Emulador e clique em Ler para despejar a memória.'}</p>}
       </div>
-      {note && !!rows.length && <p className="exx-mem-note">{note}</p>}
     </div>
   );
 }

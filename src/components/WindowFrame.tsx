@@ -75,7 +75,11 @@ export function WindowFrame({ win, active, onFocus, onClose, onToggleMin, onTogg
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose(win.appId);
+      if (e.key !== 'Escape') return;
+      // Digitando num campo (console/memória do emulador, buscas): Esc não fecha a janela.
+      const t = e.target as HTMLElement | null;
+      if (t && (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.isContentEditable)) return;
+      onClose(win.appId);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
