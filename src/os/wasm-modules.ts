@@ -1,9 +1,9 @@
 /**
  * Loader de módulos WebAssembly do sistema.
  *
- * Lê `wasm/manifest.json` (servido de `public/wasm/`, sincronizado a partir
- * da pasta-fonte "Web Assembly/" via scripts/wasm-sync.mjs — ambas fora do
- * GitHub Pages pelo .gitignore) e instancia os módulos sob demanda.
+ * Lê `wasm/manifest.json` (servido de `public/wasm/`, versionado no git e
+ * sincronizado a partir da pasta-fonte "Web Assembly/" via
+ * scripts/wasm-sync.mjs) e instancia os módulos sob demanda.
  */
 
 export interface WasmModuleInfo {

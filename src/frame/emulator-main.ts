@@ -623,6 +623,96 @@ function runPeLoop(): void {
   loop();
 }
 
+/**
+ * Input do usuário -> guest PE (antes: nenhum listener; o guest não recebia
+ * teclado/mouse). Encaminha WM_KEYDOWN/WM_UP/WM_CHAR e mensagens de botão do
+ * mouse para a janela principal via runtime.postMessage (mesma fila do
+ * PostMessage do guest), mantém cursorPos/keysDown do runtime atualizados
+ * para GetCursorPos/GetAsyncKeyState e foca o canvas no clique. Modo retro
+ * não é encaminhado aqui (SessaoRetroTick tem fila própria sem hwnd público).
+ */
+function installGuestInput(): void {
+  canvas.tabIndex = 0;
+  canvas.style.outline = 'none';
+  const WM_KEYDOWN = 0x0100;
+  const WM_KEYUP = 0x0101;
+  const WM_CHAR = 0x0102;
+  const WM_LBUTTONDOWN = 0x0201;
+  const WM_LBUTTONUP = 0x0202;
+  const WM_MOUSEMOVE = 0x0200;
+  const vkOf = (e: KeyboardEvent): number => {
+    const k = e.key;
+    if (k.length === 1) {
+      const c = k.toUpperCase().charCodeAt(0);
+      if ((c >= 65 && c <= 90) || (c >= 48 && c <= 57)) return c;
+    }
+    const map: Record<string, number> = {
+      ArrowUp: 0x26, ArrowDown: 0x28, ArrowLeft: 0x25, ArrowRight: 0x27,
+      ' ': 0x20, Enter: 0x0d, Escape: 0x1b, Backspace: 0x08, Tab: 0x09,
+      Shift: e.code === 'ShiftRight' ? 0xa1 : 0xa0,
+      Control: e.code === 'ControlRight' ? 0xa3 : 0xa2,
+      Alt: e.code === 'AltRight' ? 0xa5 : 0xa4,
+    };
+    if (map[k] !== undefined) return map[k];
+    const fm = /^F(\d{1,2})$/.exec(k);
+    if (fm) return 0x70 + (Number(fm[1]) - 1);
+    return 0;
+  };
+  const destino = (): number => (frameHost?.principalHwnd() ?? 0) >>> 0;
+  const packPos = (e: MouseEvent): number => {
+    const r = canvas.getBoundingClientRect();
+    const sx = r.width > 0 ? canvas.width / r.width : 1;
+    const sy = r.height > 0 ? canvas.height / r.height : 1;
+    const x = Math.round((e.clientX - r.left) * sx);
+    const y = Math.round((e.clientY - r.top) * sy);
+    if (runtime) runtime.cursorPos = { x, y };
+    return (((y & 0xffff) << 16) | (x & 0xffff)) >>> 0;
+  };
+  canvas.addEventListener('keydown', (e) => {
+    if (!runtime || mode !== 'pe') return;
+    const hwnd = destino();
+    if (!hwnd) return;
+    const vk = vkOf(e);
+    if (vk) {
+      runtime.keysDown.add(vk);
+      runtime.postMessage(hwnd, WM_KEYDOWN, vk, e.repeat ? (1 << 30) : 0);
+      if (e.key.length === 1) runtime.postMessage(hwnd, WM_CHAR, e.key.charCodeAt(0), e.repeat ? (1 << 30) : 0);
+      e.preventDefault();
+    }
+  });
+  canvas.addEventListener('keyup', (e) => {
+    if (!runtime || mode !== 'pe') return;
+    const hwnd = destino();
+    const vk = vkOf(e);
+    if (vk) runtime.keysDown.delete(vk);
+    if (!hwnd || !vk) return;
+    runtime.postMessage(hwnd, WM_KEYUP, vk, (1 << 30) | (1 << 31));
+  });
+  canvas.addEventListener('mousedown', (e) => {
+    canvas.focus();
+    if (!runtime || mode !== 'pe') return;
+    const hwnd = destino();
+    if (!hwnd) return;
+    const w = (e.button === 0 ? 0x0001 : 0) | (e.ctrlKey ? 0x08 : 0) | (e.shiftKey ? 0x04 : 0);
+    runtime.postMessage(hwnd, WM_LBUTTONDOWN, w, packPos(e));
+  });
+  canvas.addEventListener('mouseup', (e) => {
+    if (!runtime || mode !== 'pe') return;
+    const hwnd = destino();
+    if (!hwnd) return;
+    runtime.postMessage(hwnd, WM_LBUTTONUP, 0, packPos(e));
+  });
+  canvas.addEventListener('mousemove', (e) => {
+    packPos(e);
+    if (!runtime || mode !== 'pe' || e.buttons === 0) return;
+    const hwnd = destino();
+    if (!hwnd) return;
+    runtime.postMessage(hwnd, WM_MOUSEMOVE, e.buttons & 1 ? 1 : 0, packPos(e));
+  });
+  canvas.addEventListener('blur', () => { runtime?.keysDown.clear(); });
+}
+installGuestInput();
+
 window.addEventListener('message', (e: MessageEvent) => {
   const d = e.data as {
     token?: string; type?: string;

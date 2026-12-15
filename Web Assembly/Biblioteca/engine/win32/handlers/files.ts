@@ -3,12 +3,10 @@ import type { HleContext } from '../../cpu';
 
 /**
  * Handlers HLE de arquivo (KERNEL32) sobre o VFS do `Win32Runtime` montado
- * por `mountFiles(...)` — módulo isolado, no padrão de `unity-stubs.ts`:
- * quem integra chama `registerFileHandlers(registry, runtime)`. Nada aqui é
- * fiado pelo runtime (ver `runtime.ts`); ao integrar, estes handlers
- * substituem os stubs atuais de CreateFile/ReadFile/SetFilePointer/Find*
- * (que ignoram o VFS ou devolvem dados fictícios) porque registram por cima
- * nas mesmas chaves `KERNEL32.DLL!Função`.
+ * por `mountFiles(...)` — módulo isolado, no padrão de `unity-stubs.ts`.
+ * Fiado pelo runtime em `runtime.ts` (`wire('files')` no install); estes
+ * handlers substituem os stubs inline de CreateFile/ReadFile/SetFilePointer/
+ * Find* porque registram por cima nas mesmas chaves `KERNEL32.DLL!Função`.
  *
  * Acesso ao VFS: o runtime guarda `vfs`/`vfsNames`/`fileHandles` e
  * `lookupVfs`/`normalizeVfsPath`/`allocHandle`/`setLastError` como privados
@@ -227,6 +225,42 @@ export const FILE_HANDLERS_ESPERADOS: string[] = [
   'KERNEL32.DLL!MapViewOfFile',
   'KERNEL32.DLL!UnmapViewOfFile',
   'KERNEL32.DLL!FlushFileBuffers',
+  'KERNEL32.DLL!GetFileAttributesW',
+  'KERNEL32.DLL!GetFileAttributesA',
+  'KERNEL32.DLL!CreateDirectoryW',
+  'KERNEL32.DLL!CreateDirectoryA',
+  'KERNEL32.DLL!DeleteFileW',
+  'KERNEL32.DLL!DeleteFileA',
+  'KERNEL32.DLL!CopyFileW',
+  'KERNEL32.DLL!CopyFileA',
+  'KERNEL32.DLL!MoveFileW',
+  'KERNEL32.DLL!MoveFileA',
+  'KERNEL32.DLL!MoveFileExW',
+  'KERNEL32.DLL!MoveFileExA',
+  'KERNEL32.DLL!GetCurrentDirectoryW',
+  'KERNEL32.DLL!GetCurrentDirectoryA',
+  'KERNEL32.DLL!SetCurrentDirectoryW',
+  'KERNEL32.DLL!SetCurrentDirectoryA',
+  'KERNEL32.DLL!GetFullPathNameW',
+  'KERNEL32.DLL!GetFullPathNameA',
+  'KERNEL32.DLL!GetEnvironmentVariableW',
+  'KERNEL32.DLL!GetEnvironmentVariableA',
+  'KERNEL32.DLL!SetEnvironmentVariableW',
+  'KERNEL32.DLL!SetEnvironmentVariableA',
+  'KERNEL32.DLL!ExpandEnvironmentStringsW',
+  'KERNEL32.DLL!ExpandEnvironmentStringsA',
+  'KERNEL32.DLL!GetEnvironmentStringsW',
+  'KERNEL32.DLL!GetEnvironmentStringsA',
+  'KERNEL32.DLL!FreeEnvironmentStringsW',
+  'KERNEL32.DLL!FreeEnvironmentStringsA',
+  'KERNEL32.DLL!GetWindowsDirectoryW',
+  'KERNEL32.DLL!GetWindowsDirectoryA',
+  'KERNEL32.DLL!GetSystemDirectoryW',
+  'KERNEL32.DLL!GetSystemDirectoryA',
+  'KERNEL32.DLL!GetTempPathW',
+  'KERNEL32.DLL!GetTempPathA',
+  'KERNEL32.DLL!OutputDebugStringW',
+  'KERNEL32.DLL!OutputDebugStringA',
 ];
 
 interface MemLike {
@@ -1198,6 +1232,301 @@ export function registerFileHandlers(registry: RegistroFiles, runtime: FileHandl
     log('warn', `[KERNEL32] CloseHandle(${h >>> 0}) -> FALSE (handle inválido)`);
     return 0;
   });
+
+  // ---------------- Ambiente, cwd e operações de path (rodada PM) ----------------
+  // Antes ausentes: guest Unity/baselib lê env, canonicaliza paths de assets
+  // e savegames fazem rename/delete — sem estes handlers o retorno era o
+  // dispatch sem handler (0 silencioso).
+  const ERROR_ALREADY_EXISTS_ARQ = 183;
+  const ERROR_ENVVAR_NOT_FOUND = 203;
+  const INVALID_FILE_ATTRIBUTES_VAL = 0xffffffff;
+  const envVars = new Map<string, string>([
+    ['PATH', 'C:\\Windows\\system32;C:\\Windows;C:\\Windows\\System32\\Wbem'],
+    ['PATHEXT', '.COM;.EXE;.BAT;.CMD'],
+    ['SYSTEMROOT', 'C:\\Windows'],
+    ['WINDIR', 'C:\\Windows'],
+    ['TEMP', 'C:\\Windows\\Temp'],
+    ['TMP', 'C:\\Windows\\Temp'],
+    ['USERNAME', 'Default'],
+    ['USERPROFILE', 'C:\\Users\\Default'],
+    ['COMSPEC', 'C:\\Windows\\system32\\cmd.exe'],
+    ['PROCESSOR_ARCHITECTURE', 'AMD64'],
+    ['NUMBER_OF_PROCESSORS', String((() => { try { return navigator.hardwareConcurrency || 4; } catch { return 4; } })())],
+  ]);
+  let cwdDisplay = 'C:\\';
+
+  function escreverTexto(ctx: HleContext, mem: MemLike | null, ptr: number, texto: string, wide: boolean, maxChars: number): number {
+    if (!ptr) return -1;
+    const n = Math.min(texto.length, Math.max(0, maxChars - 1));
+    const trecho = texto.slice(0, n);
+    if (wide) {
+      const bytes = new Uint8Array((trecho.length + 1) * 2);
+      for (let i = 0; i < trecho.length; i++) {
+        const c = trecho.charCodeAt(i);
+        bytes[i * 2] = c & 0xff;
+        bytes[i * 2 + 1] = (c >> 8) & 0xff;
+      }
+      writeBytesGuest(ctx, mem as MemLike, ptr, bytes);
+    } else {
+      writeBytesGuest(ctx, mem as MemLike, ptr, new TextEncoder().encode(trecho + '\0'));
+    }
+    return n;
+  }
+  /** Semântica Win32 de cópia p/ buffer: sucesso = length sem NUL; pequeno/ausente = length+1 (requerido). */
+  function copiarTexto(ctx: HleContext, mem: MemLike | null, texto: string, wide: boolean, bufPtr: number, bufChars: number): number {
+    const needed = texto.length + 1;
+    if (!bufPtr || bufChars < needed) return needed;
+    escreverTexto(ctx, mem, bufPtr, texto, wide, bufChars);
+    return texto.length;
+  }
+  function excluirDoVfs(key: string): void {
+    const m = vfs();
+    if (!m) return;
+    const nomes = vfsNames();
+    m.delete(key);
+    nomes?.delete(key);
+    const base = basenameDe(key);
+    if (base && base !== key) { m.delete(base); nomes?.delete(base); }
+  }
+  function expandirEnv(s: string): string {
+    return s.replace(/%([^%]+)%/g, (whole, name: string) => envVars.get(name.toUpperCase()) ?? whole);
+  }
+
+  const attrsDe = (wide: boolean) => (ctx: HleContext): number => {
+    const mem = getMem(ctx);
+    const name = wide ? readStrW(ctx, mem, lerArg(ctx, 0)) : readStrA(ctx, mem, lerArg(ctx, 0));
+    if (lookupArquivo(name)) return 0x80; // FILE_ATTRIBUTE_NORMAL
+    if (existeDiretorio(name)) return FILE_ATTRIBUTE_DIRECTORY;
+    const erro = erroNaoEncontrado(name);
+    setLastError(erro);
+    return INVALID_FILE_ATTRIBUTES_VAL;
+  };
+  reg('GetFileAttributesW', INVALID_FILE_ATTRIBUTES_VAL, 4, attrsDe(true));
+  reg('GetFileAttributesA', INVALID_FILE_ATTRIBUTES_VAL, 4, attrsDe(false));
+
+  const criarDir = (wide: boolean) => (ctx: HleContext): number => {
+    const mem = getMem(ctx);
+    const name = wide ? readStrW(ctx, mem, lerArg(ctx, 0)) : readStrA(ctx, mem, lerArg(ctx, 0));
+    const norm = normalizePath(name);
+    const tag = wide ? 'CreateDirectoryW' : 'CreateDirectoryA';
+    if (!norm || lookupArquivo(name) || existeDiretorio(name)) {
+      setLastError(ERROR_ALREADY_EXISTS_ARQ);
+      log('warn', `[KERNEL32] ${tag}("${name}") -> FALSE (já existe)`);
+      return 0;
+    }
+    const parent = dirnameDe(norm);
+    if (parent && !existeDiretorio(parent)) {
+      setLastError(ERROR_PATH_NOT_FOUND);
+      log('warn', `[KERNEL32] ${tag}("${name}") -> FALSE (pai não encontrado)`);
+      return 0;
+    }
+    // Diretórios são implícitos (prefixos); marcador com '/' final os materializa.
+    storeInVfs(name.trim(), new Uint8Array(0), norm + '/');
+    setLastError(0);
+    log('api', `[KERNEL32] ${tag}("${name}") -> criado no VFS`);
+    return 1;
+  };
+  reg('CreateDirectoryW', 0, 8, criarDir(true));
+  reg('CreateDirectoryA', 0, 8, criarDir(false));
+
+  const apagarArq = (wide: boolean) => (ctx: HleContext): number => {
+    const mem = getMem(ctx);
+    const name = wide ? readStrW(ctx, mem, lerArg(ctx, 0)) : readStrA(ctx, mem, lerArg(ctx, 0));
+    const found = lookupArquivo(name);
+    const tag = wide ? 'DeleteFileW' : 'DeleteFileA';
+    if (!found) {
+      const erro = existeDiretorio(name) ? ERROR_ACCESS_DENIED : erroNaoEncontrado(name);
+      setLastError(erro);
+      log('warn', `[KERNEL32] ${tag}("${name}") -> FALSE (erro ${erro})`);
+      return 0;
+    }
+    excluirDoVfs(found.key);
+    setLastError(0);
+    log('api', `[KERNEL32] ${tag}("${name}") -> removido do VFS`);
+    return 1;
+  };
+  reg('DeleteFileW', 0, 4, apagarArq(true));
+  reg('DeleteFileA', 0, 4, apagarArq(false));
+
+  const copiarArq = (wide: boolean, mover: boolean, ex: boolean) => (ctx: HleContext): number => {
+    const mem = getMem(ctx);
+    const tag = `${mover ? 'MoveFile' : 'CopyFile'}${ex ? 'Ex' : ''}${wide ? 'W' : 'A'}`;
+    const src = wide ? readStrW(ctx, mem, lerArg(ctx, 0)) : readStrA(ctx, mem, lerArg(ctx, 0));
+    const dst = wide ? readStrW(ctx, mem, lerArg(ctx, 1)) : readStrA(ctx, mem, lerArg(ctx, 1));
+    const arg2 = lerArg(ctx, 2);
+    const found = lookupArquivo(src);
+    if (!found) {
+      const erro = erroNaoEncontrado(src);
+      setLastError(erro);
+      log('warn', `[KERNEL32] ${tag}("${src}", ...) -> FALSE (origem, erro ${erro})`);
+      return 0;
+    }
+    const substituir = mover ? ex && (arg2 & 1) !== 0 : arg2 !== 0;
+    if (lookupArquivo(dst) && !substituir) {
+      setLastError(ERROR_ALREADY_EXISTS_ARQ);
+      log('warn', `[KERNEL32] ${tag}("${src}", "${dst}") -> FALSE (destino existe)`);
+      return 0;
+    }
+    const parent = dirnameDe(normalizePath(dst));
+    if (parent && !existeDiretorio(parent)) {
+      setLastError(ERROR_PATH_NOT_FOUND);
+      log('warn', `[KERNEL32] ${tag}("${src}", "${dst}") -> FALSE (pai do destino não encontrado)`);
+      return 0;
+    }
+    storeInVfs(dst.trim(), new Uint8Array(found.data));
+    if (mover) excluirDoVfs(found.key);
+    setLastError(0);
+    log('api', `[KERNEL32] ${tag}("${src}", "${dst}") -> TRUE`);
+    return 1;
+  };
+  reg('CopyFileW', 0, 12, copiarArq(true, false, false));
+  reg('CopyFileA', 0, 12, copiarArq(false, false, false));
+  reg('MoveFileW', 0, 8, copiarArq(true, true, false));
+  reg('MoveFileA', 0, 8, copiarArq(false, true, false));
+  reg('MoveFileExW', 0, 12, copiarArq(true, true, true));
+  reg('MoveFileExA', 0, 12, copiarArq(false, true, true));
+
+  const dirAtual = (wide: boolean) => (ctx: HleContext): number => {
+    const mem = getMem(ctx);
+    return copiarTexto(ctx, mem, cwdDisplay, wide, lerArg(ctx, 1), lerArg(ctx, 0));
+  };
+  reg('GetCurrentDirectoryW', 0, 8, dirAtual(true));
+  reg('GetCurrentDirectoryA', 0, 8, dirAtual(false));
+
+  const setDirAtual = (wide: boolean) => (ctx: HleContext): number => {
+    const mem = getMem(ctx);
+    const name = wide ? readStrW(ctx, mem, lerArg(ctx, 0)) : readStrA(ctx, mem, lerArg(ctx, 0));
+    const norm = normalizePath(name);
+    if (norm === '') { cwdDisplay = 'C:\\'; setLastError(0); return 1; }
+    if (!existeDiretorio(name)) {
+      const erro = erroNaoEncontrado(name);
+      setLastError(erro);
+      return 0;
+    }
+    cwdDisplay = 'C:\\' + norm.split('/').join('\\');
+    setLastError(0);
+    return 1;
+  };
+  reg('SetCurrentDirectoryW', 0, 4, setDirAtual(true));
+  reg('SetCurrentDirectoryA', 0, 4, setDirAtual(false));
+
+  const caminhoCompleto = (wide: boolean) => (ctx: HleContext): number => {
+    const mem = getMem(ctx);
+    const name = wide ? readStrW(ctx, mem, lerArg(ctx, 0)) : readStrA(ctx, mem, lerArg(ctx, 0));
+    const len = lerArg(ctx, 1);
+    const buf = lerArg(ctx, 2);
+    const parte = lerArg(ctx, 3);
+    const ehAbsoluto = /^[a-zA-Z]:[\\/]/.test(name) || name.startsWith('\\');
+    const baseSegs = ehAbsoluto ? [] : cwdDisplay.replace(/^[a-zA-Z]:\\?/, '').split('\\').filter(Boolean);
+    const segs: string[] = [...baseSegs];
+    for (const seg of name.replace(/^[a-zA-Z]:/, '').split(/[\\/]+/)) {
+      if (!seg || seg === '.') continue;
+      if (seg === '..') segs.pop();
+      else segs.push(seg);
+    }
+    const full = segs.length ? 'C:\\' + segs.join('\\') : 'C:\\';
+    const ret = copiarTexto(ctx, mem, full, wide, buf, len);
+    if (buf && len >= full.length + 1) {
+      if (parte) {
+        const idx = full.lastIndexOf('\\');
+        writeU32Out(ctx, mem, parte, (buf + (idx + 1) * (wide ? 2 : 1)) >>> 0);
+      }
+      return full.length;
+    }
+    return ret;
+  };
+  reg('GetFullPathNameW', 0, 16, caminhoCompleto(true));
+  reg('GetFullPathNameA', 0, 16, caminhoCompleto(false));
+
+  const envGet = (wide: boolean) => (ctx: HleContext): number => {
+    const mem = getMem(ctx);
+    const name = wide ? readStrW(ctx, mem, lerArg(ctx, 0)) : readStrA(ctx, mem, lerArg(ctx, 0));
+    const val = envVars.get((name ?? '').toUpperCase());
+    if (val === undefined) {
+      setLastError(ERROR_ENVVAR_NOT_FOUND);
+      return 0;
+    }
+    const bufChars = lerArg(ctx, 1);
+    return copiarTexto(ctx, mem, val, wide, lerArg(ctx, 2), bufChars);
+  };
+  reg('GetEnvironmentVariableW', 0, 12, envGet(true));
+  reg('GetEnvironmentVariableA', 0, 12, envGet(false));
+
+  const envSet = (wide: boolean) => (ctx: HleContext): number => {
+    const mem = getMem(ctx);
+    const name = wide ? readStrW(ctx, mem, lerArg(ctx, 0)) : readStrA(ctx, mem, lerArg(ctx, 0));
+    const valPtr = lerArg(ctx, 1);
+    const val = valPtr === 0 ? '' : (wide ? readStrW(ctx, mem, valPtr) : readStrA(ctx, mem, valPtr));
+    if (!name) { setLastError(ERROR_INVALID_PARAMETER); return 0; }
+    if (val === '') envVars.delete(name.toUpperCase());
+    else envVars.set(name.toUpperCase(), val);
+    setLastError(0);
+    return 1;
+  };
+  reg('SetEnvironmentVariableW', 0, 8, envSet(true));
+  reg('SetEnvironmentVariableA', 0, 8, envSet(false));
+
+  const envExpand = (wide: boolean) => (ctx: HleContext): number => {
+    const mem = getMem(ctx);
+    const src = wide ? readStrW(ctx, mem, lerArg(ctx, 0)) : readStrA(ctx, mem, lerArg(ctx, 0));
+    return copiarTexto(ctx, mem, expandirEnv(src ?? ''), wide, lerArg(ctx, 2), lerArg(ctx, 1));
+  };
+  reg('ExpandEnvironmentStringsW', 0, 12, envExpand(true));
+  reg('ExpandEnvironmentStringsA', 0, 12, envExpand(false));
+
+  const envStrings = (wide: boolean) => (ctx: HleContext): number => {
+    const mem = getMem(ctx);
+    const bloco = [...envVars.entries()].map(([k, v]) => `${k}=${v}`).join('\0') + '\0\0';
+    try {
+      const alloc = (rtAny as { allocBytes?: (size: number, align?: number) => number }).allocBytes;
+      if (typeof alloc !== 'function') return 0;
+      const ptr = alloc.call(runtime, (bloco.length + 1) * (wide ? 2 : 1) + 2, 8);
+      if (!ptr) return 0;
+      if (wide) {
+        const bytes = new Uint8Array((bloco.length + 1) * 2);
+        for (let i = 0; i < bloco.length; i++) {
+          const c = bloco.charCodeAt(i);
+          bytes[i * 2] = c & 0xff;
+          bytes[i * 2 + 1] = (c >> 8) & 0xff;
+        }
+        writeBytesGuest(ctx, mem as MemLike, ptr, bytes);
+      } else {
+        writeBytesGuest(ctx, mem as MemLike, ptr, new TextEncoder().encode(bloco + '\0'));
+      }
+      return ptr >>> 0;
+    } catch {
+      return 0;
+    }
+  };
+  reg('GetEnvironmentStringsW', 0, 0, envStrings(true));
+  reg('GetEnvironmentStringsA', 0, 0, envStrings(false));
+  const envStringsFree = (wide: boolean) => (ctx: HleContext): number => {
+    void wide; void ctx;
+    // Alocação do guest vive até o unload da sessão; liberar é no-op seguro aqui.
+    return 1;
+  };
+  reg('FreeEnvironmentStringsW', 0, 4, envStringsFree(true));
+  reg('FreeEnvironmentStringsA', 0, 4, envStringsFree(false));
+
+  const dirFixa = (texto: string, wide: boolean) => (ctx: HleContext): number => {
+    const mem = getMem(ctx);
+    return copiarTexto(ctx, mem, texto, wide, lerArg(ctx, 1), lerArg(ctx, 0));
+  };
+  reg('GetWindowsDirectoryW', 0, 8, dirFixa('C:\\Windows', true));
+  reg('GetWindowsDirectoryA', 0, 8, dirFixa('C:\\Windows', false));
+  reg('GetSystemDirectoryW', 0, 8, dirFixa('C:\\Windows\\System32', true));
+  reg('GetSystemDirectoryA', 0, 8, dirFixa('C:\\Windows\\System32', false));
+  reg('GetTempPathW', 0, 8, dirFixa('C:\\Windows\\Temp\\', true));
+  reg('GetTempPathA', 0, 8, dirFixa('C:\\Windows\\Temp\\', false));
+
+  const debugStr = (wide: boolean) => (ctx: HleContext): number => {
+    const mem = getMem(ctx);
+    const s = wide ? readStrW(ctx, mem, lerArg(ctx, 0)) : readStrA(ctx, mem, lerArg(ctx, 0));
+    if (s) log('api', `[debug] ${s}`);
+    return 0;
+  };
+  reg('OutputDebugStringW', 0, 4, debugStr(true));
+  reg('OutputDebugStringA', 0, 4, debugStr(false));
 
   return [...FILE_HANDLERS_ESPERADOS];
 }

@@ -15,6 +15,7 @@ import { registerUnwindHandlers } from './handlers/unwind';
 import { registerRegistryHandlers } from './handlers/registry';
 import { registerShellHandlers } from './handlers/shell';
 import { registerComHandlers } from './handlers/com';
+import { registerWinsockHandlers } from './handlers/winsock';
 import { registerFileHandlers } from './handlers/files';
 import { registerGdiHandlers } from './handlers/gdi';
 import { registerUser32Handlers } from './handlers/user32';
@@ -46,7 +47,7 @@ const STATUS_CONFLICTING_ADDRESSES = 0xc0000018;
 const STATUS_INVALID_PARAMETER = 0xc000000d;
 const STATUS_INVALID_INFO_CLASS = 0xc000000a;
 // Módulos fornecidos por este HLE (namespace -> existe mesmo fora do VFS).
-const KNOWN_SYSTEM_MODULES = new Set(['KERNEL32.DLL', 'USER32.DLL', 'GDI32.DLL', 'MSVCRT.DLL', 'NTDLL.DLL', 'OLE32.DLL', 'MSCOREE.DLL']);
+const KNOWN_SYSTEM_MODULES = new Set(['KERNEL32.DLL', 'USER32.DLL', 'GDI32.DLL', 'MSVCRT.DLL', 'NTDLL.DLL', 'OLE32.DLL', 'MSCOREE.DLL', 'WS2_32.DLL', 'ADVAPI32.DLL']);
 const ERROR_MOD_NOT_FOUND = 126;
 const ERROR_PROC_NOT_FOUND = 127;
 const ERROR_INVALID_HANDLE = 6;
@@ -72,6 +73,9 @@ export class Win32Runtime {
   readonly messages: Win32Msg[] = [];
   readonly surfaces = new Map<number, Win32Surface>();
   readonly dcs = new Map<number, { hwnd: number }>();
+  /** Estado de input do host (frame preenche; GetCursorPos/GetAsyncKeyState leem). */
+  cursorPos = { x: 0, y: 0 };
+  readonly keysDown = new Set<number>();
   readonly hInstances = new Map<number, number>(); // hInstance -> imageBase
   // Registro de módulos (mecânica de resolução DLL:handle): chave canônica
   // (basename MAIÚSCULO com .DLL) -> entrada; handles sintéticos estáveis por
@@ -246,7 +250,16 @@ export class Win32Runtime {
       allocStringW: (s: string) => this.allocStringW(s),
     }));
     { const cp = cederSeNecessario(); if (cp) await cp; }
-    wire('com', () => registerComHandlers(this.engine.hle, logOpts));
+    wire('com', () => registerComHandlers(this.engine.hle, {
+      ...logOpts,
+      allocBytes: (size, align) => this.allocBytes(size, align),
+    }));
+    wire('winsock', () => registerWinsockHandlers(this.engine.hle, {
+      log: logOpts.log,
+      setLastError: (code) => this.setLastError(code),
+      readStringA: (ptr) => this.readStringA(ptr),
+      allocBytes: (size, align) => this.allocBytes(size, align),
+    }));
     wire('files', () => registerFileHandlers(this.engine.hle, this as never));
     wire('gdi', () => registerGdiHandlers(this.engine.hle, { log: logOpts.log }));
     // Renderer D3D11 por software: UMA instância compartilhada DXGI<->D3D11,
@@ -884,6 +897,9 @@ export class Win32Runtime {
     // servidas por este HLE), então resolvem para o namespace KERNEL32.DLL.
     if (canonical === 'KERNELBASE.DLL' || canonical.startsWith('API-MS-WIN-CORE-') || canonical.startsWith('EXT-MS-WIN-CORE-')) {
       canonical = 'KERNEL32.DLL';
+    } else if (canonical.startsWith('API-MS-WIN-CRT-')) {
+      // Contratos CRT/UCRT modernos são servidos pelos handlers de MSVCRT deste HLE.
+      canonical = 'MSVCRT.DLL';
     }
     if (!canonical) {
       const e = this.ensureModuleHandle(this.mainModuleCanonical(), false);

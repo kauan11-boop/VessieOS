@@ -122,3 +122,34 @@ classificados e tratados:
 - **Sandbox do frame** `allow-scripts allow-same-origin`: necessário ao
   desenho same-origin atual; isolamento real é o guest PE interpretado.
 - Menu do jogo FNAF: **NÃO VERIFICADO** (bloqueio CRT/CFG conhecido).
+
+---
+
+## Rodada 3 — Prompt Master Emulação Avançada (2026-12-15)
+
+5 auditores (loader/memória, CPU, superfícies Win32, VFS/gráficos/desktop,
+manager/testes) somente leitura + inspeção direta. Implementado:
+
+| Sev | Achado | Correção |
+|---|---|---|
+| **P1** | x64 sem RDTSC (0F31) e sem POPCNT; CPUID anunciando SSSE3/SSE4/AES/F16C/BMI não implementados | RDTSC+RDTSCP com TSC monotônico do host; POPCNT (F3 0F B8); máscaras CPUID enxutas ao implementado (leaf1 ECX `0x5de2f1fd`, leaf7 AVX2\|ERMS) |
+| **P1** | `npm test` não exercitava CPU/loader/seleção de backend | `test-cpu.mjs` (7 casos hand-assembled, incl. RDTSC/POPCNT/fault-limpo) + casos de seleção/sem-extensão/mismatch/truncado no `test-detector` (16/16) — tudo no `npm test` do CI |
+| **P1** | Sem interface única de backend (§9) | `Biblioteca/backend.ts`: `ExecutionBackend` (initialize/load/execute/pausa entre fatias/resume/stop/dispose/getDiagnostics) sobre engine PE e RetroTick; `unsupported` lança erro honesto |
+| **P1** | WS2_32 inteiro ausente (nem módulo conhecido) | `handlers/winsock.ts`: WSAStartup real, htons/htonl/ntohs/ntohl, inet_addr/ntoa; resto = `WSAENOTSUP` explícito. Módulo registrado |
+| **P1** | KERNEL32 env/path/cwd ausentes; savegames sem Delete/Move/Copy | Lote em `handlers/files.ts`: env vars completas, cwd, GetFullPathName, GetFileAttributesW/A, CreateDirectory, DeleteFile, Copy/MoveFile(Ex), GetWindows/SystemDirectory, GetTempPath, OutputDebugString |
+| **P1** | Input nunca chegava ao guest | Frame encaminha teclado/mouse (WM_KEYDOWN/UP/CHAR, botões) à janela principal via fila guest; `cursorPos`/`keysDown` no runtime p/ GetCursorPos/GetAsyncKeyState. **NÃO VERIFICADO em browser** |
+| **P2** | USER32 `GetSystemMetrics→0`, sem GetWindowRect/IsWindow/texto | Implementados sobre o store de janelas; métricas coerentes com o monitor fake 1280×720 |
+| **P2** | OLE32 sem CoTaskMem*; ADVAPI sem RegEnumKeyExW/RegQueryInfoKeyW | CoTaskMemAlloc/Realloc/Free reais (sobre memória guest); CoCreateInstance → REGDB_E_CLASSNOTREG; enumeração/info de chaves reais |
+| **P2** | `SizeOfImage`/VirtualAlloc sem teto → RangeError cru do host | Teto de 2 GiB por imagem/alocação com `MemoryError` tipado (antes do `>>>0`) |
+| **P2** | Encodings inválidos avançavam em silêncio (FE/FF far, LEA mod=3, 0FBA /0-3, shifts SSE inválidos) | Fault `#UD` nomeado via `faultUnsupported()` |
+| **P2** | `listDelayImportEntries` lia VA como RVA | Conversão VA→RVA espelhando `delayFieldToRva` do iat-resolver |
+| **P2/P3** | Sem forwarding `api-ms-win-crt-*`; comentários de fiação desatualizados (`files.ts`/`gdi.ts`); `wemu` sem registro | Forwarding p/ MSVCRT; comentários corrigidos; `wemu` registrado como não identificado/não incluído em `LICENSES/NOTICE.md` |
+
+### Permanece (documentado)
+- **NX decorativo (P1):** fetch compartilha acesso `read` com dados; exigir
+  execute quebraria o caminho atual — exige acesso de fetch separado nas CPUs.
+- **x86 PE32:** sem x87/SSE aritmético, REP sem fatia de tempo, grupos de
+  8 bits (80/F6/FE/86) ausentes — portar do x64 é trabalho próprio.
+- **DXBC/blending/D3D11 real, VFS persistente (IndexedDB), janelas guest
+  secundárias compostas, clipboard guest:** não implementados (ver matriz).
+- Menu FNAF: **NÃO VERIFICADO** (bloqueio CRT/CFG inalterado nesta rodada).

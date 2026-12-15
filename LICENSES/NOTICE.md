@@ -25,6 +25,7 @@ eles foram apenas estudados como referência arquitetural.
 | Berrry-Wine (`vgrichina/berrry-wine`) | MIT | Não incluído (guest apenas x86-32; sem x64) |
 | Puter Wine Web / gex | AGPL-3.0-only | Não incluído (copyleft forte apesar de ser a única via x64 completa conhecida) |
 | WebWINE (`sammwyy/WebWINE`) | Sem licença declarada na raiz | Não incluído (risco jurídico de reuso) |
+| wemu | NÃO IDENTIFICADO com licença verificável (busca GitHub API sem resultados conclusivos em 2026-12-15) | Não incluído (sem licença confirmada, nenhum código reusado) |
 
 ## Artefatos de terceiros executados como convidados
 

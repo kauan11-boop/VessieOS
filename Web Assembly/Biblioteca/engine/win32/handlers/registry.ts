@@ -152,6 +152,8 @@ export const REGISTRY_HANDLERS_ESPERADOS: string[] = [
   'ADVAPI32.DLL!RegEnumValueW',
   'ADVAPI32.DLL!RegEnumKeyW',
   'ADVAPI32.DLL!RegDeleteValueW',
+  'ADVAPI32.DLL!RegEnumKeyExW',
+  'ADVAPI32.DLL!RegQueryInfoKeyW',
 ];
 
 // --- acesso à memória guest (ctx.mem quando existe; senão ctx) ---
@@ -630,6 +632,76 @@ export function registerRegistryHandlers(
     return ERROR_SUCCESS;
   }
 
+  function implEnumKeyExW(ctx: HleContext): number {
+    const hKey = lerArg(ctx, 0);
+    const dwIndex = lerArg(ctx, 1) >>> 0;
+    const lpName = lerArg(ctx, 2);
+    const lpcchName = lerArg(ctx, 3);
+    const lpClass = lerArg(ctx, 4);
+    const lpcchClass = lerArg(ctx, 5);
+    const lpftLastWrite = lerArg(ctx, 6);
+    const path = resolveParentPath(hKey);
+    if (path === null) return ERROR_INVALID_HANDLE;
+    const rec = getStore().keys[path];
+    if (!rec || dwIndex >= rec.subKeys.length) return ERROR_NO_MORE_ITEMS;
+    const name = rec.subKeys[dwIndex];
+    let ret = ERROR_SUCCESS;
+    if (lpcchName) {
+      const capacity = readU32Safe(ctx, lpcchName);
+      if (lpName) {
+        if (capacity > name.length) writeUTF16Safe(ctx, lpName, name);
+        else ret = ERROR_MORE_DATA;
+      }
+      writeU32Safe(ctx, lpcchName, name.length);
+    } else if (lpName) {
+      writeUTF16Safe(ctx, lpName, name);
+    }
+    if (lpClass) writeUTF16Safe(ctx, lpClass, '');
+    if (lpcchClass) writeU32Safe(ctx, lpcchClass, 0);
+    if (lpftLastWrite) writeBytesSafe(ctx, lpftLastWrite, new Uint8Array(8));
+    return ret;
+  }
+
+  function implQueryInfoKeyW(ctx: HleContext): number {
+    const hKey = lerArg(ctx, 0);
+    const lpClass = lerArg(ctx, 1);
+    const lpcchClass = lerArg(ctx, 2);
+    const lpReserved = lerArg(ctx, 3);
+    const lpcSubKeys = lerArg(ctx, 4);
+    const lpcbMaxSubKeyLen = lerArg(ctx, 5);
+    const lpcbMaxClassLen = lerArg(ctx, 6);
+    const lpcValues = lerArg(ctx, 7);
+    const lpcbMaxValueNameLen = lerArg(ctx, 8);
+    const lpcbMaxValueLen = lerArg(ctx, 9);
+    const lpcbSecurityDescriptor = lerArg(ctx, 10);
+    const lpftLastWrite = lerArg(ctx, 11);
+    if (lpReserved !== 0) return ERROR_INVALID_PARAMETER;
+    const path = resolveParentPath(hKey);
+    if (path === null) return ERROR_INVALID_HANDLE;
+    const rec = getStore().keys[path];
+    const subKeys = rec?.subKeys ?? [];
+    const values = rec?.values ?? [];
+    let maxSubKeyLen = 0;
+    for (const s of subKeys) maxSubKeyLen = Math.max(maxSubKeyLen, s.length);
+    let maxValueNameLen = 0;
+    let maxValueLen = 0;
+    for (const v of values) {
+      maxValueNameLen = Math.max(maxValueNameLen, v.name.length);
+      maxValueLen = Math.max(maxValueLen, b64ToBytes(v.dataB64).length);
+    }
+    if (lpClass) writeUTF16Safe(ctx, lpClass, '');
+    if (lpcchClass) writeU32Safe(ctx, lpcchClass, 0);
+    if (lpcSubKeys) writeU32Safe(ctx, lpcSubKeys, subKeys.length);
+    if (lpcbMaxSubKeyLen) writeU32Safe(ctx, lpcbMaxSubKeyLen, maxSubKeyLen);
+    if (lpcbMaxClassLen) writeU32Safe(ctx, lpcbMaxClassLen, 0);
+    if (lpcValues) writeU32Safe(ctx, lpcValues, values.length);
+    if (lpcbMaxValueNameLen) writeU32Safe(ctx, lpcbMaxValueNameLen, maxValueNameLen);
+    if (lpcbMaxValueLen) writeU32Safe(ctx, lpcbMaxValueLen, maxValueLen);
+    if (lpcbSecurityDescriptor) writeU32Safe(ctx, lpcbSecurityDescriptor, 0);
+    if (lpftLastWrite) writeBytesSafe(ctx, lpftLastWrite, new Uint8Array(8));
+    return ERROR_SUCCESS;
+  }
+
   function implDeleteValueW(ctx: HleContext): number {
     const hKey = lerArg(ctx, 0);
     const valueNamePtr = lerArg(ctx, 1);
@@ -680,6 +752,10 @@ export function registerRegistryHandlers(
   reg('RegEnumKeyW', 16, implEnumKeyW);
   // RegDeleteValueW(HKEY, LPCWSTR) — 2 args (8 bytes)
   reg('RegDeleteValueW', 8, implDeleteValueW);
+  // RegEnumKeyExW(HKEY, DWORD, LPWSTR, LPDWORD, LPDWORD, LPDWORD, PFILETIME) — 7 args (28 bytes)
+  reg('RegEnumKeyExW', 28, implEnumKeyExW);
+  // RegQueryInfoKeyW(...) — 12 args (48 bytes)
+  reg('RegQueryInfoKeyW', 48, implQueryInfoKeyW);
 
   return [...REGISTRY_HANDLERS_ESPERADOS];
 }

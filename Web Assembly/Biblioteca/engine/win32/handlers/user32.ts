@@ -193,6 +193,15 @@ export const USER32_HANDLERS_ESPERADOS: string[] = [
   'USER32.DLL!DefWindowProcA',
   'USER32.DLL!GetDC',
   'USER32.DLL!ReleaseDC',
+  'USER32.DLL!GetSystemMetrics',
+  'USER32.DLL!GetWindowRect',
+  'USER32.DLL!IsWindow',
+  'USER32.DLL!GetWindowTextW',
+  'USER32.DLL!GetWindowTextA',
+  'USER32.DLL!GetWindowTextLengthW',
+  'USER32.DLL!GetWindowTextLengthA',
+  'USER32.DLL!GetCursorPos',
+  'USER32.DLL!GetAsyncKeyState',
 ];
 
 /**
@@ -591,6 +600,96 @@ export function registerUser32Handlers(registry: RegistroUser32Handlers, runtime
     const win = runtime.windows.get(dc.hwnd);
     if (win && win.hdc === hdc) win.hdc = 0;
     return 1;
+  });
+
+  // --- Métricas/retângulo/texto (substituem stubs uNoop do inline do runtime) ---
+  const METRICAS: Record<number, number> = {
+    0: 1280, // SM_CXSCREEN (fake monitor existente)
+    1: 720, // SM_CYSCREEN
+    2: 16, // SM_CXVSCROLL
+    3: 16, // SM_CYHSCROLL
+    16: 1280, // SM_CXFULLSCREEN
+    17: 720, // SM_CYFULLSCREEN
+    20: -1, // SM_MOUSEPRESENT (há ponteiro no host)
+    21: 3, // SM_CMOUSEBUTTONS (host tem mouse com 3 botões)
+    32: 4, // SM_CXSIZEFRAME
+    33: 4, // SM_CYSIZEFRAME
+  };
+  reg('GetSystemMetrics', (ctx) => {
+    const idx = lerArg(ctx, 0) | 0;
+    const v = METRICAS[idx];
+    if (v === undefined) {
+      log('api', `[USER32] GetSystemMetrics(${idx}) -> 0 (não mapeado)`);
+      return 0;
+    }
+    return v;
+  });
+
+  reg('GetWindowRect', (ctx) => {
+    const hwnd = lerArg(ctx, 0);
+    const ptr = lerArg(ctx, 1);
+    const win = runtime.windows.get(hwnd);
+    if (!win || !ptr) {
+      if (!win) log('warn', `[USER32] GetWindowRect(${hex32(hwnd)}): HWND não encontrado`);
+      return 0;
+    }
+    escreverU32(ctx, ptr, win.x | 0);
+    escreverU32(ctx, (ptr + 4) >>> 0, win.y | 0);
+    escreverU32(ctx, (ptr + 8) >>> 0, (win.x + win.width) | 0);
+    escreverU32(ctx, (ptr + 12) >>> 0, (win.y + win.height) | 0);
+    return 1;
+  });
+
+  reg('IsWindow', (ctx) => (runtime.windows.has(lerArg(ctx, 0)) ? 1 : 0));
+
+  const escreverTextoGuest = (ctx: HleContext, ptr: number, texto: string, wide: boolean, nMax: number): number => {
+    const n = Math.min(texto.length, Math.max(0, nMax - 1));
+    const trecho = texto.slice(0, n);
+    if (wide) {
+      const bytes = new Uint8Array((trecho.length + 1) * 2);
+      for (let i = 0; i < trecho.length; i++) {
+        const c = trecho.charCodeAt(i);
+        bytes[i * 2] = c & 0xff;
+        bytes[i * 2 + 1] = (c >> 8) & 0xff;
+      }
+      ctx.writeBytes(ptr, bytes);
+    } else {
+      ctx.writeBytes(ptr, new TextEncoder().encode(trecho + '\0'));
+    }
+    return n;
+  };
+  const janelaTexto = (wide: boolean) => (ctx: HleContext): number => {
+    const hwnd = lerArg(ctx, 0);
+    const win = runtime.windows.get(hwnd);
+    if (!win) return 0;
+    const buf = lerArg(ctx, 1);
+    const nMax = lerArg(ctx, 2) | 0;
+    const titulo = win.title ?? '';
+    if (!buf || nMax <= 0) return titulo.length;
+    return escreverTextoGuest(ctx, buf, titulo, wide, nMax);
+  };
+  reg('GetWindowTextW', janelaTexto(true));
+  reg('GetWindowTextA', janelaTexto(false));
+  const janelaTextoLen = (ctx: HleContext): number => {
+    const win = runtime.windows.get(lerArg(ctx, 0));
+    return win ? (win.title ?? '').length : 0;
+  };
+  reg('GetWindowTextLengthW', janelaTextoLen);
+  reg('GetWindowTextLengthA', janelaTextoLen);
+
+  reg('GetCursorPos', (ctx) => {
+    const ptr = lerArg(ctx, 0);
+    if (!ptr) return 0;
+    const pos = (runtime as unknown as { cursorPos?: { x: number; y: number } }).cursorPos;
+    escreverU32(ctx, ptr, (pos?.x ?? 0) | 0);
+    escreverU32(ctx, (ptr + 4) >>> 0, (pos?.y ?? 0) | 0);
+    return 1;
+  });
+
+  reg('GetAsyncKeyState', (ctx) => {
+    const vk = lerArg(ctx, 0) | 0;
+    const keys = (runtime as unknown as { keysDown?: Set<number> }).keysDown;
+    return keys?.has(vk) ? 0x8001 : 0; // bit15 down agora, bit0 desde a última chamada (aprox.)
   });
 
   return [...USER32_HANDLERS_ESPERADOS];

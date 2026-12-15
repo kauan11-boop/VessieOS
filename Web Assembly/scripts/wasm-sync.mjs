@@ -1,5 +1,6 @@
 // Sincroniza os módulos WebAssembly da pasta "Web Assembly/" para public/wasm/
-// (servidos ao navegador; ambas as pastas ficam fora do GitHub via .gitignore).
+// (servidos ao navegador; public/wasm/ É versionado — é o que o GitHub Pages
+// serve; Web Assembly/modules/ é cache local regenerável, ignorado no git).
 // Os módulos de demonstração são montados byte a byte aqui (sem toolchain
 // emcc/clang/rustc no ambiente) — para módulos reais, basta compilar com sua
 // toolchain, soltar o .wasm em "Web Assembly/modules/" e registrar no manifest.

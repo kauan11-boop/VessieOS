@@ -31,6 +31,8 @@ export type LogLevelCom = 'info' | 'warn' | 'error' | 'api' | 'ok';
 export interface OpcoesComHandlers {
   log?: (level: LogLevelCom, message: string) => void;
   setLastError?: (code: number) => void;
+  /** Aloca bloco na memória guest (CoTaskMemAlloc); ausente = alocação falha honesta. */
+  allocBytes?: (size: number, align?: number) => number;
 }
 
 type HandlerCom = (ctx: HleContext) => void;
@@ -46,6 +48,10 @@ export const COM_HANDLERS_ESPERADOS: string[] = [
   'OLE32.DLL!CoUninitialize',
   'OLE32.DLL!CoGetApartmentType',
   'OLE32.DLL!CoGetContextToken',
+  'OLE32.DLL!CoTaskMemAlloc',
+  'OLE32.DLL!CoTaskMemRealloc',
+  'OLE32.DLL!CoTaskMemFree',
+  'OLE32.DLL!CoCreateInstance',
 ];
 
 function resolverRegistro(registry: RegistroComHandlers): (dll: string, fn: string, h: HandlerCom) => void {
@@ -145,6 +151,44 @@ export function registerComHandlers(registry: RegistroComHandlers, opts: OpcoesC
     if (ehX64(ctx)) escreverU32(ctx, pToken + 4, 0);
     log('api', `[COM] CoGetContextToken -> token=1 (p=0x${(pToken >>> 0).toString(16)})`);
     definirRetorno(ctx, 0, 4);
+  });
+
+  // CoTaskMemAlloc/Free/Realloc: contrato usado por SHGetKnownFolderPath e
+  // pelos enumeradores COM. Alocações vivem até o unload da sessão; o Free é
+  // no-op seguro (sem free na superfície do AddressSpace para esses blocos).
+  reg('OLE32.DLL', 'CoTaskMemAlloc', (ctx) => {
+    const size = lerArg(ctx, 0);
+    let ptr = 0;
+    try { ptr = opts.allocBytes ? opts.allocBytes(size >>> 0, 8) >>> 0 : 0; } catch { ptr = 0; }
+    log(ptr ? 'api' : 'warn', `[COM] CoTaskMemAlloc(${size}) -> 0x${ptr.toString(16)}`);
+    definirRetorno(ctx, ptr, 4);
+  });
+  reg('OLE32.DLL', 'CoTaskMemFree', (ctx) => {
+    definirRetorno(ctx, 0, 4);
+  });
+  reg('OLE32.DLL', 'CoTaskMemRealloc', (ctx) => {
+    const oldPtr = lerArg(ctx, 0);
+    const size = lerArg(ctx, 1) >>> 0;
+    let ptr = 0;
+    try { ptr = opts.allocBytes ? opts.allocBytes(size, 8) >>> 0 : 0; } catch { ptr = 0; }
+    if (ptr && oldPtr && size > 0) {
+      try {
+        const mem = (ctx as unknown as { mem?: { readU8?(a: number): number; writeU8?(a: number, v: number): void } }).mem;
+        if (mem?.readU8 && mem?.writeU8) {
+          for (let i = 0; i < size; i++) mem.writeU8(ptr + i, mem.readU8(oldPtr + i) & 0xff);
+        }
+      } catch { /* cópia best-effort: realloc com bloco ilegível não deve derrubar o guest */ }
+    }
+    log(ptr ? 'api' : 'warn', `[COM] CoTaskMemRealloc(0x${oldPtr.toString(16)}, ${size}) -> 0x${ptr.toString(16)}`);
+    definirRetorno(ctx, ptr, 8);
+  });
+  // Sem servidor COM/fábricas reais: falha definida (REGDB_E_CLASSNOTREG) em
+  // vez de sucesso fingido com objeto vazio.
+  reg('OLE32.DLL', 'CoCreateInstance', (ctx) => {
+    const ppv = lerArg(ctx, 4);
+    if (ppv) escreverU32(ctx, ppv, 0);
+    log('warn', '[COM] CoCreateInstance -> REGDB_E_CLASSNOTREG (sem fábricas COM neste runtime)');
+    definirRetorno(ctx, 0x80040154, 20);
   });
 
   return [...COM_HANDLERS_ESPERADOS];

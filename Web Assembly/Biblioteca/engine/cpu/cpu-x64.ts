@@ -163,6 +163,20 @@ export class X64CPU {
     this.faults.push({ rip, kind, message, bytes:this.lastBytes.slice(), count:1 });
   }
 
+  /** Fault nomeado para encoding inválido/não suportado (nunca avança em silêncio). */
+  private faultUnsupported(context: string): any {
+    this.logCmd('unsupported', context);
+    this.recordFault('unsupported_opcode', this.lastRip, context);
+    this.halted = true;
+    this.haltReason = context;
+    return { kind: 'error', message: context, eip: Number(this.lastRip & 0xFFFFFFFFn) >>> 0, rip: Number(this.lastRip & 0xFFFFFFFFn) >>> 0 } as any;
+  }
+
+  /** TSC monotônico do host (unidades de 100ns, como o RDTSC do cpu.ts x86). */
+  private readTsc(): bigint {
+    return BigInt(Math.floor(performance.now() * 10000));
+  }
+
   // ---- registradores por tamanho / REX ----
   private getReg(i:number): bigint { return this.regs[i] & 0xFFFFFFFFFFFFFFFFn; }
   private getRegSize(i: number, size: number, rexPresent: boolean): bigint {
@@ -1212,7 +1226,7 @@ export class X64CPU {
       }
       if (op === 0x8D) { // LEA
         const {mod,reg,rm}=this.modrm();
-        if (mod===3) { this.logCmd('lea','invalid'); this.steps++; return done; }
+        if (mod===3) return this.faultUnsupported('x64 LEA com mod=3 (#UD)');
         const t=this.decodeRm(mod,rm,rexB,rexX);
         this.resolveRm(t);
         const addr = this.isRegTarget(t) ? 0n : t.fullAddr;
@@ -1328,7 +1342,7 @@ export class X64CPU {
       if (op === 0xFE || op === 0xFF) {
         const size = op === 0xFE ? 1 : opSize;
         const {mod,reg,rm}=this.modrm(); const t=this.decodeRm(mod,rm,rexB,rexX);
-        if (op === 0xFE && reg > 1) { this.logCmd('fe',`/reg=${reg}`); this.steps++; return done; }
+        if (op === 0xFE && reg > 1) return this.faultUnsupported(`x64 FE /${reg} inválido (#UD)`);
         if (reg === 0 || reg === 1) { // inc/dec
           const v = this.readRm(t, size, rexPresent);
           const keepCf = this.cf;
@@ -1352,7 +1366,7 @@ export class X64CPU {
           this.steps++; return done;
         }
         if (op === 0xFF && reg === 6) { const v=this.readRm64T(t); this.push64(v); this.logCmd('push',mod===3?REG64[rmIndex(rm)]:'[mem]'); this.steps++; return done; }
-        this.logCmd(op===0xFF?'ff':'fe',`/reg=${reg}`); this.steps++; return done;
+        return this.faultUnsupported(`x64 ${op===0xFF?'FF':'FE'} /${reg} não suportado (far/inválido)`);
       }
 
       // ---------- F6/F7 ----------
@@ -1481,10 +1495,13 @@ export class X64CPU {
           if (leaf === 0) { eAX = 0x10; eBX = GENU; eDX = INEI; eCX = LETN; }
           else if (leaf === 1) {
             eAX = 0x000a0655; // familia 6, modelo 165, stepping 5
-            eCX = 0x7ffaf3ff; // SSE3..SSE4.2, POPCNT, AES, XSAVE, AVX, F16C (conjunto desktop comum)
+            // Só features realmente implementadas: SSE3/SSE2.., POPCNT, XSAVE, AVX (subconjunto).
+            // Bits removidos (auditoria CPU): PCLMUL(1), SSSE3(9), SSE4.1(19), SSE4.2(20), AES(25), F16C(29)
+            // — mapas 0F38/0F3A não existem; anunciar faria o guest despachar e morrer no fault.
+            eCX = 0x5de2f1fd;
             eDX = 0xbfebfbff; // FPU/VME/TSC/MSR/PAE/CX8/APIC/SEP/MTRR/PGE/MCA/CMOV/PAE?/MMX/FXSR/SSE/SSE2/HTT
           } else if (leaf === 7 && sub === 0) {
-            eAX = 0; eBX = 0x00000329; eCX = 0; eDX = 0; // FSGSBASE|BMI1|AVX2|BMI2|ERMS
+            eAX = 0; eBX = 0x00000220; eCX = 0; eDX = 0; // AVX2|ERMS (BMI1/BMI2/FSGSBASE não implementados)
           } else if (leaf === 0x80000000) { eAX = 0x80000008; }
           else if (leaf === 0x80000001) { eDX = 0x20100800; } // SYSCALL|NX|LM
           else if (leaf === 0x80000008) { eAX = 0x00003028; }
@@ -1515,6 +1532,7 @@ export class X64CPU {
         if (op2 === 0xBA) { // bt/bts/btr/btc r/m, imm8 (/4-/7)
           const {mod,reg,rm}=this.modrm(); const t=this.decodeRm(mod,rm,rexB,rexX);
           const imm=this.fetchU8(); const bit = imm & (opSize * 8 - 1);
+          if (reg < 4) return this.faultUnsupported(`x64 0F BA /${reg} inválido (#UD)`);
           const v=this.readRm(t, opSize, rexPresent);
           const bitVal=((v >> BigInt(bit)) & 1n) === 1n;
           this.syncFlag(F_CF, bitVal, (x) => { this.cf = x; });
@@ -1524,6 +1542,27 @@ export class X64CPU {
           this.logCmd(['bt','?','?','?','bt','bts','btr','btc'][reg] ?? 'bt', `${mod===3?REG64[rmIndex(rm)]:'[mem]'}, ${imm}`);
           this.steps++; return done;
         }
+        if (op2 === 0xB8 && repPrefix === 0xF3) { // popcnt reg, r/m (F3 0F B8)
+          const { mod, reg, rm } = this.modrm(); const t = this.decodeRm(mod, rm, rexB, rexX);
+          const v = this.readRm(t, opSize, rexPresent);
+          let bits = 0; let x = v;
+          while (x !== 0n) { bits += Number(x & 1n); x >>= 1n; }
+          this.setRegSize(doReg(reg), BigInt(bits), opSize, rexPresent);
+          this.syncFlag(F_CF, false, (b) => { this.cf = b; });
+          this.syncFlag(F_OF, false, (b) => { this.of = b; });
+          this.syncFlag(F_ZF, bits === 0, (b) => { this.zf = b; });
+          this.syncFlag(F_SF, false, (b) => { this.sf = b; });
+          this.syncFlag(F_PF, parity8(bits & 0xff), (b) => { this.pf = b; });
+          this.syncFlag(F_AF, false, (b) => { this.af = b; });
+          this.logCmd('popcnt', `${REG64[doReg(reg)]}, ${mod === 3 ? REG64[rmIndex(rm)] : '[mem]'}`);
+          this.steps++; return done;
+        }
+        if (op2 === 0x31) { // rdtsc: EDX:EAX = TSC
+          const tsc = this.readTsc();
+          this.setRegSize(0, tsc & 0xFFFFFFFFn, 4, rexPresent);
+          this.setRegSize(2, (tsc >> 32n) & 0xFFFFFFFFn, 4, rexPresent);
+          this.logCmd('rdtsc', ''); this.steps++; return done;
+        }
         if (op2 === 0x01) { // grupo 0F01: xgetbv(D0)/xsetbv(D1)/monitor(C8)/mwait(C9)/rdtscp(F9)
           const m = this.fetchU8();
           if (m === 0xD0) { // xgetbv: EDX:EAX = XCR0 (x87|SSE|AVX)
@@ -1532,8 +1571,9 @@ export class X64CPU {
           }
           if (m === 0xD1) { this.logCmd('xsetbv', ''); this.steps++; return done; }
           if (m === 0xC8 || m === 0xC9) { this.logCmd(m === 0xC8 ? 'monitor' : 'mwait', ''); this.steps++; return done; }
-          if (m === 0xF9) { // rdtscp: EAX/EDX = contador, ECX = TSC_AUX
-            this.setRegSize(0, BigInt(this.steps >>> 0), 4, rexPresent); this.setRegSize(2, 0n, 4, rexPresent); this.setRegSize(1, 0n, 4, rexPresent);
+          if (m === 0xF9) { // rdtscp: EDX:EAX = TSC (mesma fonte do rdtsc), ECX = TSC_AUX(0)
+            const tsc = this.readTsc();
+            this.setRegSize(0, tsc & 0xFFFFFFFFn, 4, rexPresent); this.setRegSize(2, (tsc >> 32n) & 0xFFFFFFFFn, 4, rexPresent); this.setRegSize(1, 0n, 4, rexPresent);
             this.logCmd('rdtscp', ''); this.steps++; return done;
           }
           this.logCmd('0f01', hex32(m) + ' (undecoded)'); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode 0F 01 ${hex32(m)} not implemented`); this.halted=true; this.haltReason=`unsupported x64 0F 01 ${hex32(m)}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip&0xFFFFFFFFn)>>>0} as any;
@@ -1693,6 +1733,8 @@ export class X64CPU {
           if (op2===0x71 || op2===0x72 || op2===0x73) { // shifts SSE por imm8: W(71)/D(72)/Q+byte(73)
             const {mod,reg,rm}=this.modrm(); const t=this.decodeRm(mod,rm,rexB,rexX);
             const imm=this.fetchU8();
+            const validShiftReg = op2 === 0x73 ? (reg === 2 || reg === 3 || reg === 6 || reg === 7) : (reg === 2 || reg === 4 || reg === 6);
+            if (!validShiftReg) return this.faultUnsupported(`x64 SSE shift 0F${op2.toString(16)} /${reg} inválido (#UD)`);
             const di=rmIndex(rm);
             const src = mod===3 ? this.xmm[di] : this.read128(t);
             let res = src;
@@ -1749,7 +1791,7 @@ export class X64CPU {
                 res = c >= 16 ? 0n : ((src << BigInt(c*8)) & mask128);
                 this.logCmd('pslldq', `xmm${di}, ${imm}`);
               } else {
-                this.logCmd('pshift73', `xmm${di}, ${imm} (reg=${reg} não mapeado)`);
+                return this.faultUnsupported(`x64 SSE shift 0F73 /${reg} inválido (#UD)`);
               }
             }
             // xmm destino é o próprio operando r/m (grupo por imediato)

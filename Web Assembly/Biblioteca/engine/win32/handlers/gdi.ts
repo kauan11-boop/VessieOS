@@ -2,10 +2,8 @@ import type { HleRegistry } from '../../loader/iat-resolver';
 import type { HleContext } from '../../cpu';
 
 /**
- * Handlers GDI (x64 ABI) do runtime principal — módulo isolado, sem fiação
- * no `runtime.ts`: quem integra chama `registerGdiHandlers(...)` DEPOIS de
- * `installX64AbiShim()`/`install()` (mesmo ponto do `registrarStubsUnity`
- * em runtime.ts:150), senão o shim embrulha estes handlers outra vez.
+ * Handlers GDI (x64 ABI) do runtime principal — módulo isolado, fiado pelo
+ * `runtime.ts` (`wire('gdi')` no install, depois do shim de ABI).
  *
  * Evidência:
  * - Rodada 1 (inventário PE): `UnityPlayer.dll` importa de GDI32 exatamente

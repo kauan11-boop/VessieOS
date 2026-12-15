@@ -40,6 +40,16 @@
 | COOP/COEP + SharedArrayBuffer em produção | **NOT IMPLEMENTED** no GitHub Pages | Headers só em dev/preview e hosts com `_headers` (Cloudflare/Netlify); GH Pages não os entrega — fallbacks single-thread |
 | Discord OAuth (fluxo implicit) | **PARTIAL** | Botão real no app Discord (client_id do usuário, redirect p/ `Erro.tsx`); exige app criado no Developer Portal com a redirect_uri exata — não testado com conta real nesta rodada |
 | FS Explorer↔Terminal | **PARTIAL** | Árvore compartilhada via `os/sharedFs.ts` (teste Node 9/9); `os/vfs.ts` do kernel segue sem consumidor |
+| CPU x64: RDTSC/POPCNT/CPUID | **PARTIAL** | RDTSC (0F31) e POPCNT (F3 0F B8) implementados e testados (`test-cpu.mjs` 7/7); CPUID enxuto só ao implementado (sem SSSE3/SSE4/AES/F16C/BMI/FSGSBASE); RDMSR/SYSENTER/EVEX seguem fault nomeado |
+| CPU x86 (PE32) | **PARTIAL** | Sem x87/SSE aritmético e sem fatia de tempo em REP (registrado na auditoria); nenhum PE32 real executado em teste |
+| Encodings inválidos x64 (FE/FF far, LEA mod=3, 0FBA /0-3, shifts SSE) | **PARTIAL** | Convertidos de avanço silencioso para fault `#UD` nomeado |
+| Memória: quotas/tipos | **PARTIAL** | Teto de 2 GiB/alocação e por imagem com `MemoryError` tipado; NX (execute) segue decorativo — fetch e dados compartilham o acesso `read` |
+| WS2_32 | **PARTIAL** | `WSAStartup` real + `htons/htonl/ntohs/ntohl/inet_addr/inet_ntoa`; sockets retornam `WSAENOTSUP` explícito (sem rede real no navegador) |
+| KERNEL32 env/path/cwd | **PARTIAL** | `Get/SetEnvironmentVariable`, `ExpandEnvironmentStrings`, `Get/SetCurrentDirectory`, `GetFullPathName`, `GetFileAttributesW/A`, `CreateDirectory`, `DeleteFile`, `Copy/MoveFile(Ex)`, `GetWindows/SystemDirectory`, `GetTempPath` implementados sobre o VFS do guest |
+| USER32 métricas/janela/texto | **PARTIAL** | `GetSystemMetrics` (mapa real 1280×720), `GetWindowRect`, `IsWindow`, `GetWindowText(Length)`, `GetCursorPos`, `GetAsyncKeyState` |
+| OLE32/ADVAPI32 extras | **PARTIAL** | `CoTaskMemAlloc/Realloc/Free` sobre a memória guest; `CoCreateInstance` → `REGDB_E_CLASSNOTREG` honesto; `RegEnumKeyExW`/`RegQueryInfoKeyW` reais |
+| Input teclado/mouse → guest | **PARTIAL** | Frame encaminha WM_KEYDOWN/UP/CHAR e botões do mouse à janela principal (`postMessage` da fila guest) + `cursorPos/keysDown`; execução em browser **NÃO VERIFICADA** nesta rodada |
+| Backend único (§9) | **PARTIAL** | `Biblioteca/backend.ts` (`ExecutionBackend`: initialize/load/execute/pause/resume/stop/dispose/getDiagnostics) sobre engine PE e RetroTick; pause vale entre fatias; `stop` do RetroTick é terminal no núcleo |
 
 ## Honestidade de escopo
 

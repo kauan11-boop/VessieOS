@@ -624,12 +624,19 @@ export function listDelayImportEntries(
   descriptor: DelayImportDescriptor,
 ): ImportEntry[] {
   // Reaproveita a leitura de thunks: INT quando presente, senão IAT.
+  // Campos do descritor: RVA quando attributes&1, senão VA (base preferencial)
+  // — mesma conversão de iat-resolver.delayFieldToRva (antes este helper lia
+  // VA como se fosse RVA e quebrava para descritores em forma VA).
+  const isPlus = opt.magic === 0x20b;
+  const toRva = (v: number): number => (descriptor.attributes & 1) !== 0
+    ? v >>> 0
+    : (v - (isPlus ? (opt.imageBase & 0xffffffff) >>> 0 : opt.imageBase >>> 0)) >>> 0;
   const asImport: ImportDescriptor = {
-    originalFirstThunk: descriptor.addressOfIntRva,
+    originalFirstThunk: toRva(descriptor.addressOfIntRva),
     timeDateStamp: descriptor.timeDateStamp,
     forwarderChain: 0,
-    nameRva: descriptor.dllNameRva,
-    firstThunk: descriptor.addressOfIatRva,
+    nameRva: toRva(descriptor.dllNameRva),
+    firstThunk: toRva(descriptor.addressOfIatRva),
     dllName: descriptor.dllName,
   };
   return readImportEntries(r, sections, opt, asImport);

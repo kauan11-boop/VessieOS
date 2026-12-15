@@ -27,3 +27,4 @@ export * from './wasm/accel';
 export * from './hw';
 export * from './detector';
 export * from './runtime-manager';
+export * from './backend';

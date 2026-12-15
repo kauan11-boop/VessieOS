@@ -185,9 +185,16 @@ export class VirtualMemory {
 
   constructor(imageBase: number, size: number) {
     if (size <= 0) throw new MemoryError(`Tamanho de memória inválido: ${size}`);
+    // Teto por imagem: sem ele, SizeOfImage malicioso estourava o host com
+    // RangeError cru de `new ArrayBuffer` em vez de erro tipado do loader.
+    if (size > 0x80000000) throw new MemoryError(`SizeOfImage 0x${(size >>> 0).toString(16)} excede o máximo por imagem (2 GiB)`, 'INVALID_PARAMETER');
     this.imageBase = imageBase >>> 0;
     this.size = size >>> 0;
-    this.buffer = new ArrayBuffer(this.size);
+    try {
+      this.buffer = new ArrayBuffer(this.size);
+    } catch {
+      throw new MemoryError(`SizeOfImage 0x${this.size.toString(16)} não pôde ser materializado no host`, 'NO_MEMORY');
+    }
     this.u8 = new Uint8Array(this.buffer);
     this.view = new DataView(this.buffer);
   }
@@ -458,6 +465,9 @@ export class AddressSpace {
 
   private allocateRegion(address: number, size: number, allocationType: number, protection: number, name: string): InternalRegion {
     if (!(size > 0)) throw new MemoryError(`VirtualAlloc: tamanho inválido: ${size}`, 'INVALID_PARAMETER');
+    // Antes do `size >>> 0` (que truncava pedidos >= 4 GiB em silêncio):
+    // teto por alocação alinhado ao limite prático de ArrayBuffer do host.
+    if (size > 0x80000000) throw new MemoryError(`VirtualAlloc: pedido de 0x${size.toString(16)} bytes excede o máximo por alocação (2 GiB)`, 'INVALID_PARAMETER');
     const wantReserve = (allocationType & MEM_RESERVE) !== 0;
     const wantCommit = (allocationType & MEM_COMMIT) !== 0;
     if (!wantReserve && !wantCommit) {
