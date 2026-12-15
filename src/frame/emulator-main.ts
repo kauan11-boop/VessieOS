@@ -58,11 +58,16 @@ function setStage(text: string | null): void {
 function post(type: string, payload?: unknown): void {
   parent.postMessage({ token, type, payload }, location.origin);
 }
+let lastConsoleDrawAt = 0;
 function log(level: string, msg: string): void {
-  consoleLines.push(`[${level}] ${msg}`);
+  const safeMsg = String(msg).slice(0, 8192);
+  consoleLines.push(`[${level}] ${safeMsg}`);
   if (consoleLines.length > 300) consoleLines.splice(0, consoleLines.length - 300);
-  post('emu:log', { level, msg });
-  if (mode === 'pe') drawConsole();
+  post('emu:log', { level, msg: safeMsg });
+  if (mode === 'pe') {
+    const now = performance.now();
+    if (now - lastConsoleDrawAt >= 100) { lastConsoleDrawAt = now; drawConsole(); }
+  }
 }
 function drawConsole(): void {
   if (!ctx) return;
@@ -502,7 +507,9 @@ async function loadPe(bytes: ArrayBuffer, name: string, secondary: { name: strin
   setStage(`Carregando… ${name}`);
   await yieldToHost();
   if (seq !== loadSeq) return;
-  engine = new EmulatorEngine({ maxStepsPerRun: SLICE_STEPS, recovery: true, maxRunMs: SLICE_MS * 2 });
+  // registrarComandosPadrao:false — a UI nunca chama banco/farm/comandos da engine
+  // (só custo de construção por carga); a sessão retro tem SessaoRetroTick própria.
+  engine = new EmulatorEngine({ maxStepsPerRun: SLICE_STEPS, recovery: true, maxRunMs: SLICE_MS * 2, registrarComandosPadrao: false });
   engine.onLog((level, msg) => log(String(level), msg));
   sessao = null;
   setStage(`Carregando… analisando PE ${name}`);
@@ -555,6 +562,7 @@ async function loadRetro(bytes: ArrayBuffer, name: string, secondary: { name: st
   await yieldToHost();
   if (seq !== loadSeq) return;
   engine = null; runtime = null;
+  try { sessao?.parar(); } catch { /* sessão anterior: não deixar o guest velho agendado */ }
   sessao = new SessaoRetroTick();
   // Arquivos extras da pasta: SessaoRetroTick.carregar() não tem parâmetro para
   // eles, mas o Emulator exposto por obterEmulator() tem `additionalFiles`
@@ -604,6 +612,7 @@ function runPeLoop(): void {
   if (!engine || running) return;
   running = true;
   let lastRegsAt = 0;
+  let lastPerfAt = 0;
   let chunkSteps = Math.min(2_000, SLICE_STEPS); // aprendido entre fatias pela vazão medida
   const loop = () => {
     if (!running || !engine) return;
@@ -632,6 +641,12 @@ function runPeLoop(): void {
     if (terminal || now - lastRegsAt >= REGS_INTERVAL_MS) {
       lastRegsAt = now;
       post('emu:regs', regsPayload());
+      if (now - lastPerfAt >= 500) {
+        lastPerfAt = now;
+        try {
+          post('emu:perf', { renderer: 'D3D11 software (passthrough)', stats: runtime?.rendererStatsFn?.() ?? null });
+        } catch { /* stats são diagnóstico best-effort */ }
+      }
     }
     if (terminal) {
       running = false;
@@ -693,7 +708,48 @@ function installGuestInput(): void {
     if (runtime) runtime.cursorPos = { x, y };
     return (((y & 0xffff) << 16) | (x & 0xffff)) >>> 0;
   };
+  // Scancodes Set 1 p/ o modo retro (DOS/Win16): {code, ext} — ext = prefixo E0.
+  const SCAN1: Record<string, { code: number; ext?: boolean }> = {
+    Escape: { code: 0x01 }, Digit1: { code: 0x02 }, Digit2: { code: 0x03 }, Digit3: { code: 0x04 }, Digit4: { code: 0x05 },
+    Digit5: { code: 0x06 }, Digit6: { code: 0x07 }, Digit7: { code: 0x08 }, Digit8: { code: 0x09 }, Digit9: { code: 0x0a },
+    Digit0: { code: 0x0b }, Minus: { code: 0x0c }, Equal: { code: 0x0d }, Backspace: { code: 0x0e }, Tab: { code: 0x0f },
+    KeyQ: { code: 0x10 }, KeyW: { code: 0x11 }, KeyE: { code: 0x12 }, KeyR: { code: 0x13 }, KeyT: { code: 0x14 },
+    KeyY: { code: 0x15 }, KeyU: { code: 0x16 }, KeyI: { code: 0x17 }, KeyO: { code: 0x18 }, KeyP: { code: 0x19 },
+    BracketLeft: { code: 0x1a }, BracketRight: { code: 0x1b }, Enter: { code: 0x1c }, ControlLeft: { code: 0x1d },
+    KeyA: { code: 0x1e }, KeyS: { code: 0x1f }, KeyD: { code: 0x20 }, KeyF: { code: 0x21 }, KeyG: { code: 0x22 },
+    KeyH: { code: 0x23 }, KeyJ: { code: 0x24 }, KeyK: { code: 0x25 }, KeyL: { code: 0x26 }, Semicolon: { code: 0x27 },
+    Quote: { code: 0x28 }, Backquote: { code: 0x29 }, ShiftLeft: { code: 0x2a }, Backslash: { code: 0x2b },
+    KeyZ: { code: 0x2c }, KeyX: { code: 0x2d }, KeyC: { code: 0x2e }, KeyV: { code: 0x2f }, KeyB: { code: 0x30 },
+    KeyN: { code: 0x31 }, KeyM: { code: 0x32 }, Comma: { code: 0x33 }, Period: { code: 0x34 }, Slash: { code: 0x35 },
+    ShiftRight: { code: 0x36 }, NumpadMultiply: { code: 0x37 }, AltLeft: { code: 0x38 }, Space: { code: 0x39 },
+    CapsLock: { code: 0x3a }, F1: { code: 0x3b }, F2: { code: 0x3c }, F3: { code: 0x3d }, F4: { code: 0x3e },
+    F5: { code: 0x3f }, F6: { code: 0x40 }, F7: { code: 0x41 }, F8: { code: 0x42 }, F9: { code: 0x43 }, F10: { code: 0x44 },
+    F11: { code: 0x57 }, F12: { code: 0x58 },
+    ArrowUp: { code: 0x48, ext: true }, ArrowDown: { code: 0x50, ext: true }, ArrowLeft: { code: 0x4b, ext: true },
+    ArrowRight: { code: 0x4d, ext: true }, Home: { code: 0x47, ext: true }, End: { code: 0x4f, ext: true },
+    PageUp: { code: 0x49, ext: true }, PageDown: { code: 0x51, ext: true }, Insert: { code: 0x52, ext: true },
+    Delete: { code: 0x53, ext: true }, ControlRight: { code: 0x1d, ext: true }, AltRight: { code: 0x38, ext: true },
+  };
+  const retroKey = (e: KeyboardEvent, down: boolean): boolean => {
+    if (mode !== 'retro' || !sessao) return false;
+    const ent = SCAN1[e.code];
+    if (!ent) return false;
+    if (ent.ext) sessao.injectKey(0xe0);
+    sessao.injectKey(down ? ent.code : ent.code | 0x80, down && e.key.length === 1 ? e.key.charCodeAt(0) : undefined);
+    e.preventDefault();
+    return true;
+  };
+  const retroMouse = (e: MouseEvent, type: 'move' | 'down' | 'up'): boolean => {
+    if (mode !== 'retro' || !sessao) return false;
+    const r = canvas.getBoundingClientRect();
+    const px = r.width > 0 ? Math.round((e.clientX - r.left) * (canvas.width / r.width)) : 0;
+    const py = r.height > 0 ? Math.round((e.clientY - r.top) * (canvas.height / r.height)) : 0;
+    sessao.injectMouse(px, py, e.buttons, type);
+    return true;
+  };
+
   canvas.addEventListener('keydown', (e) => {
+    if (retroKey(e, true)) return;
     if (!runtime || mode !== 'pe') return;
     const hwnd = destino();
     if (!hwnd) return;
@@ -706,6 +762,7 @@ function installGuestInput(): void {
     }
   });
   canvas.addEventListener('keyup', (e) => {
+    if (retroKey(e, false)) return;
     if (!runtime || mode !== 'pe') return;
     const hwnd = destino();
     const vk = vkOf(e);
@@ -715,6 +772,7 @@ function installGuestInput(): void {
   });
   canvas.addEventListener('mousedown', (e) => {
     canvas.focus();
+    if (mode === 'retro' && sessao) { sessao.resumeAudio(); retroMouse(e, 'down'); return; }
     if (!runtime || mode !== 'pe') return;
     const hwnd = destino();
     if (!hwnd) return;
@@ -722,12 +780,14 @@ function installGuestInput(): void {
     runtime.postMessage(hwnd, WM_LBUTTONDOWN, w, packPos(e));
   });
   canvas.addEventListener('mouseup', (e) => {
+    if (retroMouse(e, 'up')) return;
     if (!runtime || mode !== 'pe') return;
     const hwnd = destino();
     if (!hwnd) return;
     runtime.postMessage(hwnd, WM_LBUTTONUP, 0, packPos(e));
   });
   canvas.addEventListener('mousemove', (e) => {
+    if (retroMouse(e, 'move')) return;
     packPos(e);
     if (!runtime || mode !== 'pe' || e.buttons === 0) return;
     const hwnd = destino();

@@ -82,7 +82,7 @@ function lerArg(ctx: HleContext, i: number): number {
     if (i < 4) return Number(cpu.regs[regsIdx[i]]);
     try {
       const rsp = Number(cpu.regs[4]);
-      const addr = rsp + 8 + 8 * (i - 4);
+      const addr = rsp + 40 + 8 * (i - 4); // ret addr (8) + shadow space (32)
       if (cpu.readU64) return Number(cpu.readU64(addr));
     } catch { /* cai para 0 */ }
     return 0;
@@ -121,14 +121,16 @@ export function registerComHandlers(registry: RegistroComHandlers, opts: OpcoesC
   let initCount = 0;
 
   reg('OLE32.DLL', 'CoInitializeEx', (ctx) => {
+    const repetido = initCount > 0;
     initCount++;
-    log('api', `[COM] CoInitializeEx -> S_OK (chamada #${initCount})`);
-    definirRetorno(ctx, 0, 8);
+    log('api', `[COM] CoInitializeEx -> ${repetido ? 'S_FALSE' : 'S_OK'} (chamada #${initCount})`);
+    definirRetorno(ctx, repetido ? 1 : 0, 8);
   });
   reg('OLE32.DLL', 'CoInitialize', (ctx) => {
+    const repetido = initCount > 0;
     initCount++;
-    log('api', `[COM] CoInitialize -> S_OK (chamada #${initCount})`);
-    definirRetorno(ctx, 0, 4);
+    log('api', `[COM] CoInitialize -> ${repetido ? 'S_FALSE' : 'S_OK'} (chamada #${initCount})`);
+    definirRetorno(ctx, repetido ? 1 : 0, 4);
   });
   reg('OLE32.DLL', 'CoUninitialize', (ctx) => {
     initCount = Math.max(0, initCount - 1);
@@ -138,6 +140,11 @@ export function registerComHandlers(registry: RegistroComHandlers, opts: OpcoesC
   reg('OLE32.DLL', 'CoGetApartmentType', (ctx) => {
     const pApt = lerArg(ctx, 0);
     const pQual = lerArg(ctx, 1);
+    if (!pApt && !pQual) {
+      log('warn', '[COM] CoGetApartmentType com ambos NULL -> E_POINTER');
+      definirRetorno(ctx, 0x80004003, 8);
+      return;
+    }
     // APTTYPE_STA = 0; qualificador 0.
     escreverU32(ctx, pApt, 0);
     escreverU32(ctx, pQual, 0);
@@ -146,6 +153,11 @@ export function registerComHandlers(registry: RegistroComHandlers, opts: OpcoesC
   });
   reg('OLE32.DLL', 'CoGetContextToken', (ctx) => {
     const pToken = lerArg(ctx, 0);
+    if (!pToken) {
+      log('warn', '[COM] CoGetContextToken com token NULL -> E_POINTER');
+      definirRetorno(ctx, 0x80004003, 4);
+      return;
+    }
     // Token fictício não-nulo (8 bytes: ULONG_PTR).
     escreverU32(ctx, pToken, 1);
     if (ehX64(ctx)) escreverU32(ctx, pToken + 4, 0);

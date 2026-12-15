@@ -113,7 +113,7 @@ function lerArg(ctx: HleContext, i: number): number {
     if (i < 4) return Number(cpu.regs[regsIdx[i]] & 0xffffffffn) >>> 0;
     try {
       const rsp = Number(cpu.regs[4] & 0xffffffffn) >>> 0;
-      const addr = (rsp + 8 + 8 * (i - 4)) >>> 0; // shadow space de 32 bytes já incluso no +8 do ret addr
+      const addr = (rsp + 40 + 8 * (i - 4)) >>> 0; // ret addr (8) + shadow space (32) = +40
       if (cpu.readU64) return Number(cpu.readU64(addr) & 0xffffffffn) >>> 0;
     } catch { /* cai para 0 abaixo */ }
     return 0;

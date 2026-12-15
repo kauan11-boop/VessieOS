@@ -94,7 +94,7 @@ function lerArg(ctx: HleContext, i: number): number {
     if (i < 4) return Number(cpu.regs[regsIdx[i]]);
     try {
       const rsp = Number(cpu.regs[4]);
-      const addr = rsp + 8 + 8 * (i - 4);
+      const addr = rsp + 40 + 8 * (i - 4); // ret addr (8) + shadow space (32)
       if (cpu.readU64) return Number(cpu.readU64(addr));
     } catch { /* cai para 0 */ }
     return 0;
@@ -187,11 +187,11 @@ export function registerWinsockHandlers(registry: RegistroWinsockHandlers, opts:
   reg('WS2_32.DLL', 'sendto', (ctx) => { unsupported('sendto', ctx, 24, 0xffffffff); });
   reg('WS2_32.DLL', 'recvfrom', (ctx) => { unsupported('recvfrom', ctx, 24, 0xffffffff); });
   reg('WS2_32.DLL', 'select', (ctx) => { unsupported('select', ctx, 20, 0xffffffff); });
-  reg('WS2_32.DLL', 'getaddrinfo', (ctx) => { unsupported('getaddrinfo', ctx, 20, WSAENOTSUP); });
+  reg('WS2_32.DLL', 'getaddrinfo', (ctx) => { unsupported('getaddrinfo', ctx, 16, WSAENOTSUP); });
   reg('WS2_32.DLL', 'freeaddrinfo', (ctx) => { definirRetorno(ctx, 0, 4); });
 
-  reg('WS2_32.DLL', 'htons', (ctx) => { definirRetorno(ctx, swap16(lerArg(ctx, 0) & 0xffff), 2); });
-  reg('WS2_32.DLL', 'ntohs', (ctx) => { definirRetorno(ctx, swap16(lerArg(ctx, 0) & 0xffff), 2); });
+  reg('WS2_32.DLL', 'htons', (ctx) => { definirRetorno(ctx, swap16(lerArg(ctx, 0) & 0xffff), 4); });
+  reg('WS2_32.DLL', 'ntohs', (ctx) => { definirRetorno(ctx, swap16(lerArg(ctx, 0) & 0xffff), 4); });
   reg('WS2_32.DLL', 'htonl', (ctx) => { definirRetorno(ctx, swap32(lerArg(ctx, 0)), 4); });
   reg('WS2_32.DLL', 'ntohl', (ctx) => { definirRetorno(ctx, swap32(lerArg(ctx, 0)), 4); });
 

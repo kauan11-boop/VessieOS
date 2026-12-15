@@ -72,8 +72,9 @@ export const manifestById: Record<string, AppManifest> = {
 };
 
 export function isStartVisible(id: string): boolean {
+  // Fail-closed como o Desktop: sem manifesto, não vaza no Iniciar.
   const m = manifestById[id];
-  return m ? m.enabled !== false && m.surfaces.start : true;
+  return !!m && m.enabled !== false && m.surfaces.start;
 }
 
 export function isDesktopSurface(id: string): boolean {

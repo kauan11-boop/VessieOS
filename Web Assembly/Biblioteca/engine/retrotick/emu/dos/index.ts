@@ -7,7 +7,7 @@ import { handleInt15, handleInt1A, handleInt20, handleInt2F, handleInt79, handle
 import { handleInt33 } from './mouse';
 import { handleXms, XMS_INT } from './xms';
 import { handleInt67 } from './ems';
-import { handleDpmiEntry, handleInt31, handleDpmiSwitch, handleDpmiCallback, DPMI_INT, DPMI_SWITCH_INT, DPMI_REFLECTOR_INT } from './dpmi';
+import { handleDpmiEntry, handleInt31, handleDpmiSwitch, handleDpmiCallback, DPMI_INT, DPMI_SWITCH_INT, DPMI_REFLECTOR_INT, DPMI_REFLECTOR_SEL } from './dpmi';
 import { handleVcpiPM, VCPI_PM_INT } from './ems';
 import { handleInt4B } from './vds';
 
@@ -206,17 +206,21 @@ export function handleDosInt(cpu: CPU, intNum: number, emu: Emulator): boolean {
     case 0x67: return handleInt67(cpu, emu); // EMS (Expanded Memory)
     case 0x79: return handleInt79(cpu, emu);
     case 0x7F: return handleInt7F(cpu, emu);
-    case XMS_INT: return handleXms(cpu, emu);
+    case XMS_INT: {
+      // INT FEh é COMPARTILHADO: XMS (driver) e refletor DPMI usam o mesmo vetor.
+      // Os stubs do refletor executam com CS=DPMI_REFLECTOR_SEL e AL=nº do INT
+      // original — esse é o discriminante (antes o caso XMS vinha primeiro e o
+      // refletor era inalcançável).
+      if ((cpu.cs & 0xffff) === DPMI_REFLECTOR_SEL) {
+        const origInt = cpu.getReg8(EAX); // AL = interrupt number
+        return handleDosInt(cpu, origInt, emu);
+      }
+      return handleXms(cpu, emu);
+    }
     case DPMI_INT: return handleDpmiEntry(cpu, emu); // DPMI mode switch
     case DPMI_SWITCH_INT: return handleDpmiSwitch(cpu, emu); // Raw mode switch
     case 0xFB: return handleDpmiCallback(cpu, emu); // RM callback trap
     case VCPI_PM_INT: return handleVcpiPM(cpu, emu); // VCPI PM services
-    case DPMI_REFLECTOR_INT: {
-      // PM reflector: the stub set AL = original INT number before trapping here.
-      // Forward to the JS/BIOS handler for that interrupt.
-      const origInt = cpu.getReg8(EAX); // AL = interrupt number
-      return handleDosInt(cpu, origInt, emu);
-    }
     default:
       if (cpu.realMode) {
         // No custom handler — just IRET

@@ -99,7 +99,7 @@ export function criarSessaoDllEntry(
 
   // Página sentinela com um único `ret` (nunca deve ser executada: o loop
   // para assim que o RIP do DllMain cai nela).
-  const sentinel = as.virtualAlloc(0, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READ, 'dll_entry_sentinel') >>> 0;
+  const sentinel = as.virtualAlloc(0, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READ, 'dll_entry_sentinel');
   if (!sentinel) return { ok: false, erro: 'virtualAlloc da sentinela falhou' };
   try { as.writeU8?.(sentinel, 0xc3); } catch { /* sentinela é só marcador de RIP */ }
 
@@ -112,17 +112,19 @@ export function criarSessaoDllEntry(
   const savedFaultsLen = Array.isArray(cpu.faults) ? cpu.faults.length : -1;
   const ring: string[] = [];
 
-  const rsp0 = Number(savedRegs[4] & 0xffffffffn) >>> 0;
-  const rsp = (rsp0 - 40) >>> 0; // shadow space 32 + endereço de retorno 8
+  const rsp0 = Number(savedRegs[4]);
+  // Entrada MS x64 exige RSP%16==8: alinha como callGuestFunctionSync (rsp0-40 puro
+  // deixava %16==0 quando o guest chamava com rsp0%16==8).
+  const rsp = ((((rsp0 - 40) - 8) & ~0xf) + 8) >>> 0; // shadow space 32 + endereço de retorno 8
   const reason = opts.reason ?? 1; // DLL_PROCESS_ATTACH
 
-  cpu.regs[1] = BigInt(base >>> 0);    // RCX = hInstance (base real da imagem)
+  cpu.regs[1] = BigInt(Math.trunc(base));    // RCX = hInstance (base real da imagem)
   cpu.regs[2] = BigInt(reason >>> 0);  // RDX = fdwReason
   cpu.regs[3] = 0n;                    // R8  = lpReserved
   cpu.regs[4] = BigInt(rsp);
   as.writeU32?.(rsp, sentinel >>> 0);
   as.writeU32?.((rsp + 4) >>> 0, 0);
-  cpu.rip = BigInt(entryVa >>> 0);
+  cpu.rip = BigInt(Math.trunc(entryVa));
 
   // Watchpoint diagnóstico opcional (env VESSIE_DLL_WATCH=0xVA): loga mudanças
   // do dword no VA durante os primeiros 300k steps do entry.
@@ -157,7 +159,7 @@ export function avancarSessaoDllEntry(
   const { cpu, engine, log, sentinel, ring, watchVa } = s;
   while (s.steps < s.maxSteps) {
     if (s.returned || s.stopMessage !== undefined) { s.finished = true; break; }
-    if ((Number(cpu.rip & 0xffffffffn) >>> 0) === sentinel) { s.returned = true; s.finished = true; break; }
+    if (Number(cpu.rip) === sentinel) { s.returned = true; s.finished = true; break; }
     if (performance.now() >= deadlineAbsMs) break;
     if (watchVa && s.steps < 300000) {
       try {

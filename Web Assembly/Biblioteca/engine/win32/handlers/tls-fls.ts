@@ -99,7 +99,7 @@ function lerArgBig(ctx: HleContext, i: number): bigint {
     if (i < 4) return paraBigInt(cpu.regs[regsIdx[i]]);
     try {
       const rsp = Number(paraBigInt(cpu.regs[4]) & 0xffffffffn) >>> 0;
-      const addr = (rsp + 8 + 8 * (i - 4)) >>> 0; // shadow space já incluso no +8 do ret addr
+      const addr = (rsp + 40 + 8 * (i - 4)) >>> 0; // ret addr (8) + shadow space (32) = +40
       if (cpu.readU64) return cpu.readU64(addr) & 0xffffffffffffffffn;
     } catch { /* cai para 0 abaixo */ }
     return 0n;
@@ -112,7 +112,7 @@ function lerIndice(ctx: HleContext, i: number): number {
   return Number(lerArgBig(ctx, i) & 0xffffffffn) >>> 0;
 }
 
-function definirRetorno(ctx: HleContext, valor: number | bigint): void {
+function definirRetorno(ctx: HleContext, valor: number | bigint, argBytesX86 = 0): void {
   const cpu = ctx.cpu as unknown as { regs?: bigint[]; rip?: bigint; readU64?: (a: number) => bigint };
   if (ehX64(ctx) && cpu.regs) {
     cpu.regs[0] = (typeof valor === 'bigint' ? valor : BigInt(valor >>> 0)) & 0xffffffffffffffffn; // RAX
@@ -127,7 +127,7 @@ function definirRetorno(ctx: HleContext, valor: number | bigint): void {
     return;
   }
   ctx.setReturn(Number((typeof valor === 'bigint' ? valor : BigInt(valor >>> 0)) & 0xffffffffn));
-  ctx.retCdecl();
+  ctx.retStdcall(argBytesX86);
 }
 
 function fmtValor(v: number | bigint): string {
@@ -196,19 +196,24 @@ export function registerTlsFlsHandlers(registry: RegistroTlsFls, opts: OpcoesTls
   };
 
   type Fabrica = (ctx: HleContext) => number | bigint;
+  const ARG_BYTES_TLS: Record<string, number> = {
+    FlsAlloc: 4, FlsGetValue: 4, FlsSetValue: 8, FlsFree: 4,
+    TlsAlloc: 0, TlsGetValue: 4, TlsSetValue: 8, TlsFree: 4,
+  };
   const registrarHandler = (fn: string, valorFalha: number | bigint, fabrica: Fabrica): void => {
     registrar('KERNEL32.DLL', fn, (ctx) => {
       const imp = (ctx as unknown as { imp?: { displayName?: string } }).imp;
       const chave = (imp?.displayName ?? `KERNEL32.DLL!${fn}`).toUpperCase();
+      const argBytes = ARG_BYTES_TLS[fn] ?? 0;
       const n = contar(chave);
       try {
         const valor = fabrica(ctx);
         log('api', `[TLS/FLS] ${chave} -> ${fmtValor(valor)} (chamada #${n})`);
-        definirRetorno(ctx, valor);
+        definirRetorno(ctx, valor, argBytes);
       } catch (erro) {
         falhar(ERROR_INVALID_PARAMETER);
         log('error', `[TLS/FLS] ${chave} falhou (${erro instanceof Error ? erro.message : String(erro)}); retorno ${fmtValor(valorFalha)}`);
-        try { definirRetorno(ctx, valorFalha); } catch { /* nada mais a fazer */ }
+        try { definirRetorno(ctx, valorFalha, argBytes); } catch { /* nada mais a fazer */ }
       }
     });
   };

@@ -37,6 +37,8 @@ export interface ExpNodeLike {
 }
 
 export const EXPLORER_FS_KEY = 'vessieos_expf_fs_v1';
+/** Evento DOM (janela) disparado ao salvar a árvore — fonte única do nome. */
+export const FS_CHANGED_EVENT = 'vessieos:fs-changed';
 
 const nowIso = () => new Date().toISOString();
 const genId = () => `n-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
@@ -149,7 +151,7 @@ export function loadTerminalFs(userName: string): VNode | null {
 export function saveTerminalFs(vroot: VNode): boolean {
   try {
     localStorage.setItem(EXPLORER_FS_KEY, JSON.stringify(vnodeToExplorerTree(vroot)));
-    window.dispatchEvent(new Event('vessieos:fs-changed'));
+    window.dispatchEvent(new Event(FS_CHANGED_EVENT));
     return true;
   } catch {
     return false;

@@ -245,6 +245,7 @@ function normalizeModuleName(raw: string): string {
   if (!n.includes('.')) n += '.DLL';
   // API-set/kernelbase são servidos pelo KERNEL32 deste HLE (como no runtime).
   if (n === 'KERNELBASE.DLL' || n.startsWith('API-MS-WIN-CORE-') || n.startsWith('EXT-MS-WIN-CORE-')) return 'KERNEL32.DLL';
+  if (n.startsWith('API-MS-WIN-CRT-')) return 'MSVCRT.DLL';
   return n;
 }
 
@@ -606,7 +607,9 @@ export function registerModuleHandlers(registry: RegistroModuleHandlers, runtime
     if (comFiltro) lerArg(ctx, 4); // dwFilterFlag aceito e ignorado (processo único)
     const baseCtx = contextoBase(rt);
     const mods = coletarModulos(rt, baseCtx);
-    const necessario = mods.length * SLOT;
+    // HMODULE tem tamanho de ponteiro: 8 bytes em x64 (antes: 4 sempre, corrompia arrays x64).
+    const slot = Array.isArray((ctx.cpu as { regs?: unknown } | undefined)?.regs) ? 8 : 4;
+    const necessario = mods.length * slot;
     if (!lpcbNeeded) {
       definirUltimoErro(rt, ERROR_INVALID_PARAMETER);
       logar(rt, 'warn', `[PSAPI] ${fn} -> FALSE (lpcbNeeded NULL)`);
@@ -623,9 +626,13 @@ export function registerModuleHandlers(registry: RegistroModuleHandlers, runtime
       logar(rt, 'warn', `[PSAPI] ${fn} -> FALSE (lphModule NULL com cb=${cb})`);
       return 0;
     }
-    const capacidade = Math.floor(cb / SLOT);
+    const capacidade = Math.floor(cb / slot);
     const n = Math.min(capacidade, mods.length);
-    for (let i = 0; i < n; i++) mem.writeU32((lphModule + i * SLOT) >>> 0, mods[i].handle >>> 0);
+    for (let i = 0; i < n; i++) {
+      const at = (lphModule + i * slot) >>> 0;
+      mem.writeU32(at, mods[i].handle >>> 0);
+      if (slot === 8) mem.writeU32((at + 4) >>> 0, 0);
+    }
     definirUltimoErro(rt, 0);
     logar(rt, 'api', `[PSAPI] ${fn} -> TRUE (${n}/${mods.length} módulos, needed=${necessario})`);
     return 1;

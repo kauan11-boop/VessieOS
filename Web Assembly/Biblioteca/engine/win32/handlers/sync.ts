@@ -111,7 +111,7 @@ function lerArg(ctx: HleContext, i: number): number {
     if (i < 4) return Number(cpu.regs[regsIdx[i]] & 0xffffffffn) >>> 0;
     try {
       const rsp = Number(cpu.regs[4] & 0xffffffffn) >>> 0;
-      const addr = (rsp + 8 + 8 * (i - 4)) >>> 0; // shadow space de 32 bytes já incluso no +8 do ret addr
+      const addr = (rsp + 40 + 8 * (i - 4)) >>> 0; // ret addr (8) + shadow space (32) = +40
       if (cpu.readU64) return Number(cpu.readU64(addr) & 0xffffffffn) >>> 0;
     } catch { /* cai para 0 abaixo */ }
     return 0;
@@ -359,8 +359,22 @@ export function registerSyncHandlers(registry: RegistroSyncHandlers, opts: Opcoe
     }
   };
 
+  // Bytes de pilha x86 dos handlers legados registrados sem argBytes (stdcall):
+  // sem isto, retCdecl vazava 4B por chamada em PE32.
+  const SYNC_ARG_BYTES: Record<string, number> = {
+    InitializeCriticalSection: 4, InitializeCriticalSectionAndSpinCount: 8, InitializeCriticalSectionEx: 12,
+    DeleteCriticalSection: 4, EnterCriticalSection: 4, LeaveCriticalSection: 4, TryEnterCriticalSection: 4,
+    AcquireSRWLockExclusive: 4, AcquireSRWLockShared: 4, ReleaseSRWLockExclusive: 4, ReleaseSRWLockShared: 4,
+    TryAcquireSRWLockExclusive: 4, TryAcquireSRWLockShared: 4,
+    CreateEventA: 16, CreateEventW: 16, CreateMutexA: 12, CreateMutexW: 12,
+    CreateSemaphoreA: 16, CreateSemaphoreW: 16, OpenEventA: 12, OpenEventW: 12,
+    OpenMutexA: 12, OpenMutexW: 12, OpenSemaphoreA: 12, OpenSemaphoreW: 12,
+    SetEvent: 4, ResetEvent: 4, PulseEvent: 4, ReleaseMutex: 4, ReleaseSemaphore: 12,
+    SleepConditionVariableSRW: 20, WakeAllConditionVariableSRW: 4, WakeConditionVariableSRW: 4,
+    SleepConditionVariableCS: 20,
+  };
   const reg = (fn: string, fabrica: Fabrica, hot = false, argBytesX86?: number, valorFalha = 0): void => {
-    registrar('KERNEL32.DLL', fn, executar(fabrica, hot, argBytesX86, valorFalha));
+    registrar('KERNEL32.DLL', fn, executar(fabrica, hot, argBytesX86 ?? SYNC_ARG_BYTES[fn] ?? 0, valorFalha));
   };
 
   const invalido = (ctx: HleContext, chave: string, code: number): number => {

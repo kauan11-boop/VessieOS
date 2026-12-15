@@ -1421,11 +1421,15 @@ export function handleInt21(cpu: CPU, emu: Emulator): boolean {
 
 
     default:
-      if (ah < 0x6D) console.warn(`[INT 21h] Unhandled AH=0x${ah.toString(16)} at EIP=0x${(cpu.eip >>> 0).toString(16)}`);
-      // DOSBox behavior: for unknown functions, set AL=0 and don't set CF.
-      // Functions >= 0x6D are simply skipped. This prevents DOS extenders
-      // (like DOS4GW with AH=FFh) from seeing errors for their internal calls.
-      cpu.setReg8(EAX, 0x00);
+      if (ah < 0x6D) {
+        // Função DOS definida mas não implementada: erro explícito (CF=1, AX=1 inválida),
+        // nunca sucesso fingido. >= 0x6D segue o comportamento DOSBox (extensores internos).
+        console.warn(`[INT 21h] Unhandled AH=0x${ah.toString(16)} at EIP=0x${(cpu.eip >>> 0).toString(16)}`);
+        cpu.setFlag(CF, true);
+        cpu.setReg16(EAX, 1);
+      } else {
+        cpu.setReg8(EAX, 0x00);
+      }
       break;
   }
   return true;

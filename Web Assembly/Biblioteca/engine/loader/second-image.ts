@@ -341,6 +341,7 @@ function normalizeResolver(resolver: SecondImageImportResolver): NormalizedResol
 
 // Mesma regra do iat-resolver para delay-load (não exportada de lá).
 function delayFieldToRva(field: number, attributes: number, pe: ParsedPE): number {
+  if (field === 0) return 0; // campo zero = ausente (fallback INT==0 -> IAT)
   if ((attributes & 1) !== 0) return field >>> 0;
   const base = pe.isPe32Plus ? (Number(pe.optional.imageBase) & 0xffffffff) >>> 0 : (pe.optional.imageBase >>> 0);
   return (field - base) >>> 0;

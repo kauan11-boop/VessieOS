@@ -570,10 +570,19 @@ export function registerDxgiHandlers(registry: RegistroDxgiHandlers, opts: Opcoe
   function criarBackBuffer(ctx: HleContext | undefined, swap: DxgiFakeObject): DxgiFakeObject {
     const bb = baseObj(enderecoObjeto(ctx), 'backbuffer', 'D3D11Texture2D', swap.addr);
     bb.deviceAddr = swap.deviceAddr || 0;
-    const h: Record<number, MetodoDxgi | undefined> = { ...handlersIUnknown(bb) };
-    h[6] = (mctx) => { const pp = lerArg(mctx, 1); if (pp) escreverPonteiro(mctx, pp, bb.deviceAddr); return S_OK; }; // GetDevice (sobrepõe GetParent)
-    h[8] = (mctx) => { preencherTextureDesc(mctx, lerArg(mctx, 1), swap.swapWidth || 640, swap.swapHeight || 480, swap.swapFormat ?? 28); return S_OK; }; // GetDesc
-    instalarVtable(ctx, bb, 'D3D11Texture2D', 10, h, { 0: 3, 1: 1, 2: 1, 6: 2, 8: 2 });
+    const baseBb = handlersIUnknown(bb);
+    const h: Record<number, MetodoDxgi | undefined> = { ...baseBb };
+    // Backbuffer é ID3D11Texture2D: DeviceChild GetDevice=3, GetPrivateData=4, SetPrivateData=5,
+    // Resource GetType=7/SetEviction=8/GetEviction=9, Texture2D GetDesc=10.
+    h[3] = (mctx) => { const pp = lerArg(mctx, 1); if (pp) escreverPonteiro(mctx, pp, bb.deviceAddr); return S_OK; }; // GetDevice
+    h[4] = baseBb[5]; // GetPrivateData
+    h[5] = baseBb[3]; // SetPrivateData
+    h[6] = baseBb[4]; // SetPrivateDataInterface
+    h[7] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverU32(mctx, p, 2); return S_OK; }; // GetType -> TEXTURE2D
+    h[8] = () => S_OK; // SetEvictionPriority (stub)
+    h[9] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverU32(mctx, p, 2); return S_OK; }; // GetEvictionPriority -> NORMAL
+    h[10] = (mctx) => { preencherTextureDesc(mctx, lerArg(mctx, 1), swap.swapWidth || 640, swap.swapHeight || 480, swap.swapFormat ?? 28); return S_OK; }; // GetDesc
+    instalarVtable(ctx, bb, 'D3D11Texture2D', 11, h, { 0: 3, 1: 1, 2: 1, 3: 2, 4: 3, 5: 4, 6: 3, 7: 2, 8: 2, 9: 2, 10: 2 });
     return registrarObj(bb);
   }
 
@@ -629,37 +638,50 @@ export function registerDxgiHandlers(registry: RegistroDxgiHandlers, opts: Opcoe
       log('api', `[DXGI] SwapChain::GetBuffer(${index}) -> backbuffer fake ${hex32(bb)} (stub)`);
       return S_OK;
     };
+    // Ordem REAL (dxgi.h/dxgi1_2.h): Object 3-6, GetDevice 7, Present 8, GetBuffer 9,
+    // SetFullscreenState 10, GetFullscreenState 11, GetDesc 12, ResizeBuffers 13,
+    // ResizeTarget 14, GetContainingOutput 15, GetFrameStatistics 16, GetLastPresentCount 17;
+    // SwapChain1: GetDesc1 18, GetFullscreenDesc 19, GetHwnd 20, GetCoreWindow 21, Present1 22...
     const h: Record<number, MetodoDxgi | undefined> = { ...handlersIUnknown(sc) };
-    h[7] = (mctx) => { preencherSwapDesc(mctx, lerArg(mctx, 1), false, sc); return S_OK; }; // GetDesc
-    h[8] = (mctx) => { // ResizeBuffers(this, count, w, h, format, flags)
-      sc.swapBufferCount = lerArg(mctx, 1) || sc.swapBufferCount;
-      sc.swapWidth = lerArg(mctx, 2) || sc.swapWidth;
-      sc.swapHeight = lerArg(mctx, 3) || sc.swapHeight;
-      sc.swapFormat = lerArg(mctx, 4);
-      sc.backBufferAddrs.clear();
-      if (soft) soft.resizeSwapChain(sc.addr, sc.swapWidth || 640, sc.swapHeight || 480, sc.swapFormat ?? 28, sc.swapBufferCount || 2);
-      log('api', '[DXGI] SwapChain::ResizeBuffers -> S_OK (stub, sem realocação)');
-      return S_OK;
-    };
-    h[10] = (mctx) => { const pp = lerArg(mctx, 1); if (pp) escreverPonteiro(mctx, pp, criarOutput(mctx, sc.addr).addr); return S_OK; }; // GetContainingOutput
-    h[11] = (mctx) => { const p = lerArg(mctx, 1); if (p) zerarMemoria(mctx, p, 36); return S_OK; }; // GetFrameStatistics
-    h[12] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverU32(mctx, p, sc.presentCount); return S_OK; }; // GetLastPresentCount
+    h[7] = (mctx) => { const pp = lerArg(mctx, 1); if (pp) escreverPonteiro(mctx, pp, sc.deviceAddr); return S_OK; }; // GetDevice
     const presentFn: MetodoDxgi = (mctx) => (sc.present ? sc.present(lerArg(mctx, 1), lerArg(mctx, 2)) : S_OK);
-    h[13] = presentFn; // Present
-    h[14] = (mctx) => (sc.getBuffer ? sc.getBuffer(lerArg(mctx, 1), (a, v) => escreverPonteiro(mctx, a, v), lerArg(mctx, 3), mctx) : S_OK); // GetBuffer
-    h[15] = (mctx) => { sc.swapFullscreen = lerArg(mctx, 1) ? 1 : 0; return S_OK; }; // SetFullscreenState
-    h[16] = (mctx) => { // GetFullscreenState(this, pFullscreen, pTarget)
+    h[8] = presentFn; // Present
+    h[9] = (mctx) => (sc.getBuffer ? sc.getBuffer(lerArg(mctx, 1), (a, v) => escreverPonteiro(mctx, a, v), lerArg(mctx, 3), mctx) : S_OK); // GetBuffer
+    h[10] = (mctx) => { sc.swapFullscreen = lerArg(mctx, 1) ? 1 : 0; return S_OK; }; // SetFullscreenState
+    h[11] = (mctx) => { // GetFullscreenState(this, pFullscreen, pTarget)
       const pf = lerArg(mctx, 1);
       if (pf) escreverU32(mctx, pf, sc.swapFullscreen || 0);
       const pt = lerArg(mctx, 2);
       if (pt) escreverPonteiro(mctx, pt, criarOutput(mctx, sc.addr).addr);
       return S_OK;
     };
-    h[17] = (mctx) => { preencherSwapDesc(mctx, lerArg(mctx, 1), true, sc); return S_OK; }; // GetDesc1
-    h[18] = (mctx) => { const p = lerArg(mctx, 1); if (p) { escreverU32(mctx, p, 60); escreverU32(mctx, (p + 4) >>> 0, 1); escreverU32(mctx, (p + 16) >>> 0, 1); } return S_OK; }; // GetFullscreenDesc (mínimo)
-    h[22] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverU32(mctx, p, 3); return S_OK; }; // GetMaximumFrameLatency
-    h[24] = presentFn; // Present1 (this, sync, flags, params)
-    instalarVtable(ctx, sc, 'DXGISwapChain', 25, h, { 0: 3, 1: 1, 2: 1, 7: 2, 8: 6, 10: 2, 11: 2, 12: 2, 13: 3, 14: 4, 15: 3, 16: 3, 17: 2, 18: 2, 22: 2, 24: 4 });
+    h[12] = (mctx) => { preencherSwapDesc(mctx, lerArg(mctx, 1), false, sc); return S_OK; }; // GetDesc
+    h[13] = (mctx) => { // ResizeBuffers(this, count, w, h, format, flags)
+      sc.swapBufferCount = lerArg(mctx, 1) || sc.swapBufferCount;
+      sc.swapWidth = lerArg(mctx, 2) || sc.swapWidth;
+      sc.swapHeight = lerArg(mctx, 3) || sc.swapHeight;
+      sc.swapFormat = lerArg(mctx, 4);
+      sc.backBufferAddrs.clear();
+      if (soft) soft.resizeSwapChain(sc.addr, sc.swapWidth || 640, sc.swapHeight || 480, sc.swapFormat ?? 28, sc.swapBufferCount || 2);
+      log('api', '[DXGI] SwapChain::ResizeBuffers -> S_OK (backbuffers liberados p/ recriação pelo guest)');
+      return S_OK;
+    };
+    h[14] = () => S_OK; // ResizeTarget (stub declarado)
+    h[15] = (mctx) => { const pp = lerArg(mctx, 1); if (pp) escreverPonteiro(mctx, pp, criarOutput(mctx, sc.addr).addr); return S_OK; }; // GetContainingOutput
+    h[16] = (mctx) => { const p = lerArg(mctx, 1); if (p) zerarMemoria(mctx, p, 36); return S_OK; }; // GetFrameStatistics
+    h[17] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverU32(mctx, p, sc.presentCount); return S_OK; }; // GetLastPresentCount
+    h[18] = (mctx) => { preencherSwapDesc(mctx, lerArg(mctx, 1), true, sc); return S_OK; }; // GetDesc1
+    h[19] = (mctx) => { const p = lerArg(mctx, 1); if (p) { escreverU32(mctx, p, 60); escreverU32(mctx, (p + 4) >>> 0, 1); escreverU32(mctx, (p + 16) >>> 0, 1); } return S_OK; }; // GetFullscreenDesc (mínimo)
+    h[20] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverPonteiro(mctx, p, 0); return S_OK; }; // GetHwnd (sem hwnd associado)
+    h[21] = (mctx) => { const pp = lerArg(mctx, 2); if (pp) escreverPonteiro(mctx, pp, 0); return 0x80004002; }; // GetCoreWindow -> E_NOINTERFACE honesto
+    h[22] = presentFn; // Present1 (this, sync, flags, params)
+    h[23] = () => 0; // IsTemporaryMonoSupported -> WINBOOL FALSE
+    h[24] = (mctx) => { const pp = lerArg(mctx, 1); if (pp) escreverPonteiro(mctx, pp, 0); return S_OK; }; // GetRestrictToOutput
+    h[25] = () => S_OK; // SetBackgroundColor (stub)
+    h[26] = (mctx) => { const p = lerArg(mctx, 1); if (p) zerarMemoria(mctx, p, 16); return S_OK; }; // GetBackgroundColor
+    h[27] = () => S_OK; // SetRotation (stub)
+    h[28] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverU32(mctx, p, 0); return S_OK; }; // GetRotation -> UNSPECIFIED(0)
+    instalarVtable(ctx, sc, 'DXGISwapChain', 29, h, { 0: 3, 1: 1, 2: 1, 7: 2, 8: 3, 9: 4, 10: 3, 11: 3, 12: 2, 13: 6, 14: 2, 15: 2, 16: 2, 17: 2, 18: 2, 19: 2, 20: 2, 21: 3, 22: 4, 23: 1, 24: 2, 25: 2, 26: 2, 27: 2, 28: 2 });
     registrarObj(sc);
     factory.swapChainAddr = sc.addr;
     log('api', `[DXGI] CreateSwapChain -> swapchain fake ${hex32(sc.addr)} (device=${hex32(deviceAddr)}, vtable ${sc.vtableAddr ? hex32(sc.vtableAddr) : 'sintética (sem guest)'}; Present/GetBuffer: no-op stub)`);
@@ -715,29 +737,30 @@ export function registerDxgiHandlers(registry: RegistroDxgiHandlers, opts: Opcoe
       }
       return S_OK;
     };
+    // Ordem REAL (dxgi.h/dxgi1_2.h): EnumAdapters 7, MakeWindowAssociation 8, GetWindowAssociation 9,
+    // CreateSwapChain 10, CreateSoftwareAdapter 11; Factory1: EnumAdapters1 12, IsCurrent 13;
+    // Factory2: IsWindowedStereoEnabled 14, CreateSwapChainForHwnd 15, CreateSwapChainForCoreWindow 16,
+    // GetSharedResourceAdapterLuid 17.
     const h: Record<number, MetodoDxgi | undefined> = { ...handlersIUnknown(factory) };
     const enumFn: MetodoDxgi = (mctx) => enumAdapters(lerArg(mctx, 1), (a, v) => escreverPonteiro(mctx, a, v), lerArg(mctx, 2), mctx);
     h[7] = enumFn; // EnumAdapters
     h[8] = () => S_OK; // MakeWindowAssociation
     h[9] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverPonteiro(mctx, p, 0); return S_OK; }; // GetWindowAssociation
-    h[10] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverPonteiro(mctx, p, 0); return S_OK; }; // GetSharedSurfaceMemory
-    h[11] = () => 1; // IsCurrent -> TRUE
-    h[12] = (mctx) => { // CreateSoftwareAdapter(this, adapter, ppAdapter)
+    h[10] = (mctx) => criarSwapSlot(mctx, lerArg(mctx, 1), lerArg(mctx, 2), false, lerArg(mctx, 3)); // CreateSwapChain
+    h[11] = (mctx) => { // CreateSoftwareAdapter(this, adapter, ppAdapter)
       const pp = lerArg(mctx, 2);
       if (!pp) return E_INVALIDARG;
       const ad = criarAdapter(mctx, factory.addr);
       escreverPonteiro(mctx, pp, ad.addr);
       return S_OK;
     };
-    h[13] = (mctx) => criarSwapSlot(mctx, lerArg(mctx, 1), lerArg(mctx, 2), false, lerArg(mctx, 3)); // CreateSwapChain
-    h[14] = enumFn; // EnumAdapters1 (Factory1+)
-    h[16] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverU32(mctx, p, 0); return S_OK; }; // IsWindowedStereoEnabled
-    h[17] = (mctx) => criarSwapSlot(mctx, lerArg(mctx, 1), lerArg(mctx, 3), true, lerArg(mctx, 5)); // CreateSwapChainForHwnd(this, device, hwnd, desc, restrict, pp)
-    h[18] = (mctx) => criarSwapSlot(mctx, lerArg(mctx, 1), lerArg(mctx, 3), true, lerArg(mctx, 4)); // CreateSwapChainForCoreWindow(this, device, window, desc, pp)
-    h[19] = (mctx) => criarSwapSlot(mctx, lerArg(mctx, 1), lerArg(mctx, 2), true, lerArg(mctx, 3)); // CreateSwapChainForComposition(this, device, desc, pp)
-    h[20] = (mctx) => { const p = lerArg(mctx, 1); if (p) { escreverU32(mctx, p, 0); escreverU32(mctx, (p + 4) >>> 0, 0); } return S_OK; }; // GetSharedResourceAdapterLuid
-    h[24] = (mctx) => { const buf = lerArg(mctx, 3); if (buf) escreverU32(mctx, buf, 1); log('api', `[DXGI] ${variant}::CheckFeatureSupport feature=${lerArg(mctx, 1)} -> S_OK suporte=1 (stub)`); return S_OK; };
-    instalarVtable(ctx, factory, variant, 25, h, { 0: 3, 1: 1, 2: 1, 7: 3, 8: 2, 9: 2, 10: 2, 11: 1, 12: 3, 13: 4, 14: 3, 16: 2, 17: 6, 18: 5, 19: 4, 20: 2, 24: 4 });
+    h[12] = enumFn; // EnumAdapters1 (Factory1+)
+    h[13] = () => 1; // IsCurrent (Factory1) -> TRUE
+    h[14] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverU32(mctx, p, 0); return S_OK; }; // IsWindowedStereoEnabled (Factory2)
+    h[15] = (mctx) => criarSwapSlot(mctx, lerArg(mctx, 1), lerArg(mctx, 3), true, lerArg(mctx, 5)); // CreateSwapChainForHwnd(this, device, hwnd, desc, restrict, pp)
+    h[16] = (mctx) => criarSwapSlot(mctx, lerArg(mctx, 1), lerArg(mctx, 3), true, lerArg(mctx, 4)); // CreateSwapChainForCoreWindow(this, device, window, desc, pp)
+    h[17] = (mctx) => { const p = lerArg(mctx, 1); if (p) { escreverU32(mctx, p, 0); escreverU32(mctx, (p + 4) >>> 0, 0); } return S_OK; }; // GetSharedResourceAdapterLuid
+    instalarVtable(ctx, factory, variant, 25, h, { 0: 3, 1: 1, 2: 1, 7: 3, 8: 2, 9: 2, 10: 4, 11: 3, 12: 3, 13: 1, 14: 2, 15: 6, 16: 5, 17: 2 });
     registrarObj(factory);
     return factory;
   }
@@ -748,31 +771,31 @@ export function registerDxgiHandlers(registry: RegistroDxgiHandlers, opts: Opcoe
    * (com vtable real no guest quando `allocThunk`/`allocBytes` foram
    * injetados), grava o endereço em `*ppFactory` e retorna S_OK em RAX.
    */
-  const criarFactoryHandler = (variant: string, ppIndex: number): DxgiHandler => (ctx) => {
+  const criarFactoryHandler = (variant: string, ppIndex: number, stackBytesX86: number): DxgiHandler => (ctx) => {
     try {
       const ppFactory = lerArg(ctx, ppIndex);
       if (!(ppFactory >>> 0)) {
         log('warn', `[DXGI] ${variant}: ponteiro de saída nulo -> E_INVALIDARG (nenhuma factory criada)`);
-        definirRetorno(ctx, E_INVALIDARG);
+        definirRetorno(ctx, E_INVALIDARG, stackBytesX86);
         return;
       }
       const factory = criarFactory(ctx, variant);
       if (!escreverPonteiro(ctx, ppFactory, factory.addr)) {
         log('error', `[DXGI] ${variant}: falhou ao gravar factory em ${hex32(ppFactory)} -> E_INVALIDARG`);
-        definirRetorno(ctx, E_INVALIDARG);
+        definirRetorno(ctx, E_INVALIDARG, stackBytesX86);
         return;
       }
       log('api', `[DXGI] ${variant} -> factory fake ${hex32(factory.addr)} em *${hex32(ppFactory)} (S_OK; vtable ${factory.vtableAddr ? hex32(factory.vtableAddr) + ' despachável no guest' : 'sintética (sem allocThunk/allocBytes)'})`);
-      definirRetorno(ctx, S_OK);
+      definirRetorno(ctx, S_OK, stackBytesX86);
     } catch (erro) {
       log('error', `[DXGI] ${variant} falhou (${erro instanceof Error ? erro.message : String(erro)}); retorno E_INVALIDARG`);
-      try { definirRetorno(ctx, E_INVALIDARG); } catch { /* nada mais a fazer */ }
+      try { definirRetorno(ctx, E_INVALIDARG, stackBytesX86); } catch { /* nada mais a fazer */ }
     }
   };
 
-  registrar('DXGI.DLL', 'CreateDXGIFactory', criarFactoryHandler('DXGIFactory', 1));
-  registrar('DXGI.DLL', 'CreateDXGIFactory1', criarFactoryHandler('DXGIFactory1', 1));
-  registrar('DXGI.DLL', 'CreateDXGIFactory2', criarFactoryHandler('DXGIFactory2', 2));
+  registrar('DXGI.DLL', 'CreateDXGIFactory', criarFactoryHandler('DXGIFactory', 1, 8));
+  registrar('DXGI.DLL', 'CreateDXGIFactory1', criarFactoryHandler('DXGIFactory1', 1, 8));
+  registrar('DXGI.DLL', 'CreateDXGIFactory2', criarFactoryHandler('DXGIFactory2', 2, 12));
 
   return [...DXGI_HANDLERS_ESPERADOS];
 }

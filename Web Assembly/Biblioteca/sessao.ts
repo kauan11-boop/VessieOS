@@ -1,8 +1,10 @@
 /**
  * Host da sessão do emulador no processo pai.
  *
- * A engine roda dentro do iframe isolado (index.html?emu=1, sandbox sem
- * same-origin); o pai fala com ela só por postMessage com token por sessão.
+ * A engine roda dentro do iframe (index.html?emu=1, allow-scripts +
+ * allow-same-origin — necessário p/ carregar os módulos da própria engine;
+ * a fronteira real é token+origin+source nos dois lados, não o sandbox);
+ * o pai fala com ela só por postMessage com token por sessão.
  * As janelas Console/Memória/Jogo assinam os eventos publicados aqui —
  * é a API de comandos entre o SO e o executável convidado.
  */
@@ -57,6 +59,11 @@ class EmulatorHost {
   private throttleLast = new Map<string, number>();
   private throttlePending = new Map<string, EmuEvent>();
   private throttleTimers = new Map<string, number>();
+  private logBatch: EmuLogLine[] = [];
+  private logBatchTimer: number | undefined;
+  /** Último emu:perf do frame (stats do renderer soft-D3D11). */
+  perfStats: Record<string, unknown> | null = null;
+  rendererName = '';
 
   constructor() {
     window.addEventListener('message', (e) => this.onMessage(e));
@@ -74,9 +81,16 @@ class EmulatorHost {
 
   beginSession(): string {
     if (this.token || this.frame) this.unloadSession('Nova sessão iniciada');
-    this.token = typeof crypto !== 'undefined' && 'randomUUID' in crypto
-      ? crypto.randomUUID()
-      : `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+    this.token = ((): string => {
+      const c = (globalThis as { crypto?: { randomUUID?: () => string; getRandomValues?: (a: Uint8Array) => void } }).crypto;
+      if (c?.randomUUID) return c.randomUUID();
+      if (c?.getRandomValues) {
+        const b = new Uint8Array(16);
+        c.getRandomValues(b);
+        return 's' + Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+      }
+      return `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+    })();
     this.ready = false;
     this.logs = [];
     this.sections = [];
@@ -127,6 +141,10 @@ class EmulatorHost {
     this.secondaryCount = 0;
     this.secondaryMounted = 0;
     this.queue = [];
+    this.logBatch = [];
+    if (this.logBatchTimer !== undefined) { clearTimeout(this.logBatchTimer); this.logBatchTimer = undefined; }
+    this.perfStats = null;
+    this.rendererName = '';
     this.memWaiters.forEach((r) => r([]));
     this.memWaiters.clear();
     this.clearLoadWatchdogs();
@@ -255,9 +273,18 @@ class EmulatorHost {
         this.flushQueue();
         break;
       case 'emu:log': {
-        const line = { level: String(p.level ?? 'info'), msg: String(p.msg ?? '') };
+        const line = { level: String(p.level ?? 'info'), msg: String(p.msg ?? '').slice(0, 8192) };
         this.logs.push(line);
         if (this.logs.length > 300) this.logs.splice(0, this.logs.length - 300);
+        // Batch de 100ms: guest HLE-intensivo não deve gerar 1 evento/React-render por linha.
+        this.logBatch.push(line);
+        if (this.logBatchTimer === undefined) {
+          this.logBatchTimer = window.setTimeout(() => {
+            this.logBatchTimer = undefined;
+            const lines = this.logBatch.splice(0);
+            if (lines.length) this.emit('emu:logs', { lines });
+          }, 100);
+        }
         break;
       }
       case 'emu:loaded':
@@ -293,6 +320,11 @@ class EmulatorHost {
         if (estado?.running) this.state = 'running';
         break;
       }
+      case 'emu:perf': {
+        this.perfStats = (p.stats as Record<string, unknown> | null) ?? null;
+        this.rendererName = typeof p.renderer === 'string' ? p.renderer : this.rendererName;
+        break;
+      }
       case 'emu:mem': {
         const reqId = Number(p.reqId ?? 0);
         const waiter = this.memWaiters.get(reqId);
@@ -303,7 +335,9 @@ class EmulatorHost {
         break;
       }
     }
-    if (d.type === 'emu:regs' || d.type === 'emu:retro-state') {
+    if (d.type === 'emu:log') {
+      // consumido pelo batch acima (emitido como emu:logs a cada ~100ms)
+    } else if (d.type === 'emu:regs' || d.type === 'emu:retro-state') {
       this.emitThrottled({ type: d.type, payload: p });
     } else {
       this.flushThrottled();
@@ -328,7 +362,15 @@ class EmulatorHost {
   }
 
   stop(): void {
+    if (this.loading || this.state === 'loading') {
+      // Parar durante a carga: emu:stop seria descartado pré-ready e a carga
+      // enfileirada executaria depois — teardown destrutivo encerra de verdade.
+      this.emit('emu:log', { level: 'warn', msg: 'Carga interrompida pelo usuário.' });
+      this.unloadSession('Parado durante a carga');
+      return;
+    }
     this.loading = false;
+    this.queue = [];
     this.clearLoadWatchdogs();
     this.flushThrottled();
     this.state = 'stopped';
@@ -339,11 +381,11 @@ class EmulatorHost {
     if (!this.token || !this.ready) return Promise.resolve([]);
     const reqId = ++this.reqSeq;
     return new Promise((resolve) => {
-      this.memWaiters.set(reqId, resolve);
-      this.send('emu:mem-read', { reqId, addr, len });
-      setTimeout(() => {
+      const timer = window.setTimeout(() => {
         if (this.memWaiters.delete(reqId)) resolve([]);
       }, 4000);
+      this.memWaiters.set(reqId, (bytes) => { clearTimeout(timer); resolve(bytes); });
+      this.send('emu:mem-read', { reqId, addr, len });
     });
   }
 }

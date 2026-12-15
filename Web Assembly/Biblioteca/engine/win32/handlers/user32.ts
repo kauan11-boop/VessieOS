@@ -46,6 +46,8 @@ export interface User32RuntimeLike {
   postMessage?(hwnd: number, message: number, wParam?: number, lParam?: number): void;
   /** Chama função do guest sincronamente (x64 ABI) — DispatchMessage/WM_CREATE. */
   callGuestFunctionSync?(target: number, args: number[], maxSteps?: number): number;
+  /** Estado de teclado do host (frame preenche) p/ GetAsyncKeyState/TranslateMessage. */
+  readonly keysDown?: Set<number>;
 }
 
 /** Formatos aceitos: HleRegistry puro, engine (registerHle) ou objeto com `.hle`. */
@@ -92,7 +94,7 @@ function lerArg(ctx: HleContext, i: number): number {
   return ctx.getArg(i) >>> 0;
 }
 
-function definirRetorno(ctx: HleContext, valor: number): void {
+function definirRetorno(ctx: HleContext, valor: number, argBytesX86 = 0): void {
   const cpu = ctx.cpu as unknown as { regs?: bigint[]; rip?: bigint; readU64?: (a: number) => bigint };
   if (ehX64(ctx) && cpu.regs) {
     cpu.regs[0] = BigInt(valor >>> 0) & 0xffffffffffffffffn; // RAX
@@ -107,7 +109,8 @@ function definirRetorno(ctx: HleContext, valor: number): void {
     return;
   }
   ctx.setReturn(valor >>> 0);
-  ctx.retCdecl();
+  // WINAPI é stdcall: quem chama espera o callee limpar argBytes (antes: retCdecl sempre — vazava pilha x86).
+  ctx.retStdcall(argBytesX86);
 }
 
 type Memoria = {
@@ -202,6 +205,12 @@ export const USER32_HANDLERS_ESPERADOS: string[] = [
   'USER32.DLL!GetWindowTextLengthA',
   'USER32.DLL!GetCursorPos',
   'USER32.DLL!GetAsyncKeyState',
+  'USER32.DLL!SetWindowTextW',
+  'USER32.DLL!SetWindowTextA',
+  'USER32.DLL!InvalidateRect',
+  'USER32.DLL!SendMessageW',
+  'USER32.DLL!SendMessageA',
+  'USER32.DLL!TranslateMessage',
 ];
 
 /**
@@ -323,16 +332,30 @@ export function registerUser32Handlers(registry: RegistroUser32Handlers, runtime
     ? { hwnd: lerU32(ctx, lpMsg >>> 0), message: lerU32(ctx, (lpMsg + 8) >>> 0), wParam: lerU32(ctx, (lpMsg + 16) >>> 0), lParam: lerU32(ctx, (lpMsg + 24) >>> 0), time: lerU32(ctx, (lpMsg + 32) >>> 0), pt: { x: lerU32(ctx, (lpMsg + 36) >>> 0) | 0, y: lerU32(ctx, (lpMsg + 40) >>> 0) | 0 } }
     : { hwnd: lerU32(ctx, lpMsg >>> 0), message: lerU32(ctx, (lpMsg + 4) >>> 0), wParam: lerU32(ctx, (lpMsg + 8) >>> 0), lParam: lerU32(ctx, (lpMsg + 12) >>> 0), time: lerU32(ctx, (lpMsg + 16) >>> 0), pt: { x: lerU32(ctx, (lpMsg + 20) >>> 0) | 0, y: lerU32(ctx, (lpMsg + 24) >>> 0) | 0 } };
 
+  // Bytes de pilha x86 por função (stdcall): nº de args × 4.
+  const ARG_BYTES_X86: Record<string, number> = {
+    RegisterClassExW: 4, RegisterClassExA: 4, RegisterClassW: 4, RegisterClassA: 4,
+    CreateWindowExW: 48, CreateWindowExA: 48,
+    DestroyWindow: 4, ShowWindow: 8, UpdateWindow: 4, SetWindowPos: 28,
+    GetMessageW: 16, GetMessageA: 16, PeekMessageW: 20, PeekMessageA: 20,
+    DispatchMessageW: 4, DispatchMessageA: 4, PostQuitMessage: 4,
+    DefWindowProcW: 16, DefWindowProcA: 16, GetDC: 4, ReleaseDC: 8,
+    GetSystemMetrics: 4, GetWindowRect: 8, IsWindow: 4,
+    GetWindowTextW: 12, GetWindowTextA: 12, GetWindowTextLengthW: 4, GetWindowTextLengthA: 4,
+    GetCursorPos: 4, GetAsyncKeyState: 4,
+    SetWindowTextW: 8, SetWindowTextA: 8, InvalidateRect: 12, SendMessageW: 16, SendMessageA: 16,
+  };
   const reg = (fn: string, fabrica: (ctx: HleContext) => number): void => {
     registrar('USER32.DLL', fn, (ctx) => {
       const chave = `USER32.DLL!${fn}`.toUpperCase();
+      const argBytes = ARG_BYTES_X86[fn] ?? 0;
       try {
         const valor = fabrica(ctx);
         log('api', `[USER32] ${chave} -> ${valor >>> 0}`);
-        definirRetorno(ctx, valor);
+        definirRetorno(ctx, valor, argBytes);
       } catch (erro) {
         log('error', `[USER32] ${chave} falhou (${erro instanceof Error ? erro.message : String(erro)}); retorno 0`);
-        try { definirRetorno(ctx, 0); } catch { /* nada mais a fazer */ }
+        try { definirRetorno(ctx, 0, argBytes); } catch { /* nada mais a fazer */ }
       }
     });
   };
@@ -519,8 +542,14 @@ export function registerUser32Handlers(registry: RegistroUser32Handlers, runtime
     const win = runtime.windows.get(hwnd);
     if (!win) { log('warn', `[USER32] SetWindowPos(${hex32(hwnd)}): HWND não encontrado`); return 0; }
     if ((flags & SWP_NOMOVE) === 0) { win.x = x; win.y = y; }
+    const oldW = win.width;
+    const oldH = win.height;
     if ((flags & SWP_NOSIZE) === 0) { win.width = cx; win.height = cy; }
     atualizarSuperficie(hwnd, win);
+    if (win.width !== oldW || win.height !== oldH) {
+      // WM_SIZE (wParam=SIZE_RESTORED, lParam=pack(cx,cy)) — antes nunca emitido.
+      enfileirar(hwnd, 0x0005, 0, (((win.height & 0xffff) << 16) | (win.width & 0xffff)) >>> 0);
+    }
     return 1;
   });
 
@@ -690,6 +719,57 @@ export function registerUser32Handlers(registry: RegistroUser32Handlers, runtime
     const vk = lerArg(ctx, 0) | 0;
     const keys = (runtime as unknown as { keysDown?: Set<number> }).keysDown;
     return keys?.has(vk) ? 0x8001 : 0; // bit15 down agora, bit0 desde a última chamada (aprox.)
+  });
+
+  const setWindowText = (wide: boolean) => (ctx: HleContext): number => {
+    const hwnd = lerArg(ctx, 0);
+    const win = runtime.windows.get(hwnd);
+    if (!win) { log('warn', `[USER32] SetWindowText(${hex32(hwnd)}): HWND não encontrado`); return 0; }
+    win.title = lerTexto(ctx, lerArg(ctx, 1), wide);
+    atualizarSuperficie(hwnd, win);
+    return 1;
+  };
+  reg('SetWindowTextW', setWindowText(true));
+  reg('SetWindowTextA', setWindowText(false));
+
+  reg('InvalidateRect', (ctx) => {
+    const hwnd = lerArg(ctx, 0);
+    if (!runtime.windows.has(hwnd)) return 0;
+    enfileirar(hwnd, WM_PAINT, 0, 0);
+    return 1;
+  });
+
+  const sendMessage = (ctx: HleContext): number => {
+    // SendMessage é SÍNCRONO (como DispatchMessage, mas direto ao WndProc).
+    const hwnd = lerArg(ctx, 0);
+    const win = runtime.windows.get(hwnd);
+    const proc = win?.wndProc ?? 0;
+    if (!proc || typeof runtime.callGuestFunctionSync !== 'function') {
+      log('warn', `[USER32] SendMessage(${hex32(hwnd)}): sem WndProc chamável`);
+      return 0;
+    }
+    return runtime.callGuestFunctionSync(proc, [hwnd, lerArg(ctx, 1), lerArg(ctx, 2), lerArg(ctx, 3)]) | 0;
+  };
+  reg('SendMessageW', sendMessage);
+  reg('SendMessageA', sendMessage);
+
+  reg('TranslateMessage', (ctx) => {
+    const lpMsg = lerArg(ctx, 0);
+    if (!lpMsg) return 0;
+    const msg = lerMsg(ctx, lpMsg);
+    const m = msg.message >>> 0;
+    if (m !== 0x0100 && m !== 0x0104) return 0; // só WM_KEYDOWN/WM_SYSKEYDOWN geram WM_CHAR
+    const vk = msg.wParam >>> 0;
+    let ch = 0;
+    if (vk >= 0x30 && vk <= 0x39) ch = vk; // 0-9
+    else if (vk === 0x20) ch = 0x20;
+    else if (vk >= 0x41 && vk <= 0x5a) {
+      const shift = runtime.keysDown?.has(0x10) || runtime.keysDown?.has(0xa0) || runtime.keysDown?.has(0xa1);
+      ch = shift ? vk : vk + 32;
+    }
+    if (!ch) return 0;
+    enfileirar(msg.hwnd >>> 0, 0x0102, ch >>> 0, msg.lParam >>> 0);
+    return 1;
   });
 
   return [...USER32_HANDLERS_ESPERADOS];

@@ -22,7 +22,7 @@ interface DeskNode {
   children?: DeskNode[];
 }
 
-const FS_KEY = 'vessieos_expf_fs_v1';
+import { EXPLORER_FS_KEY as FS_KEY, FS_CHANGED_EVENT } from '../os/sharedFs';
 const NAVIGATE_KEY = 'vessieos_expf_navigate';
 
 /** Lê a pasta "Área de Trabalho" do VFS do Explorador (sincronizado). */
@@ -72,10 +72,10 @@ export function Desktop({ settings, openApp, onSelectDesktop }: Props) {
 
   useEffect(() => {
     const refresh = () => setItems(readDeskItems());
-    window.addEventListener('vessieos:fs-changed', refresh);
+    window.addEventListener(FS_CHANGED_EVENT, refresh);
     window.addEventListener('storage', refresh);
     return () => {
-      window.removeEventListener('vessieos:fs-changed', refresh);
+      window.removeEventListener(FS_CHANGED_EVENT, refresh);
       window.removeEventListener('storage', refresh);
     };
   }, []);

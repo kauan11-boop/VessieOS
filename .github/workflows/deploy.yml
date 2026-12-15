@@ -39,9 +39,9 @@ jobs:
 
       - name: Verificar artefato (assets de runtime presentes)
         run: |
-          test -f dist/index.html
-          test -f dist/wasm/manifest.json
-          ls dist/wasm/*.wasm
+          test -s dist/index.html
+          test -s dist/wasm/manifest.json
+          for f in dist/wasm/*.wasm; do test -s "$f"; done
           ls dist/assets/
 
       - name: Configurar Pages

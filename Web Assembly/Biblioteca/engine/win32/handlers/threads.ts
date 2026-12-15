@@ -198,7 +198,7 @@ function lerArg(ctx: HleContext, i: number): number {
     if (i < 4) return Number(cpu.regs[regsIdx[i]] & 0xffffffffn) >>> 0;
     try {
       const rsp = Number(cpu.regs[4] & 0xffffffffn) >>> 0;
-      const addr = (rsp + 8 + 8 * (i - 4)) >>> 0; // shadow space de 32 bytes já incluso no +8 do ret addr
+      const addr = (rsp + 40 + 8 * (i - 4)) >>> 0; // ret addr (8) + shadow space (32) = +40
       if (cpu.readU64) return Number(cpu.readU64(addr) & 0xffffffffn) >>> 0;
     } catch { /* cai para 0 abaixo */ }
     return 0;
@@ -458,6 +458,31 @@ export function registerThreadHandlers(
   reg('GetCurrentProcessId', 0, 0, () => {
     setLastError(0);
     return THREADS_PROCESS_ID >>> 0;
+  });
+
+  reg('GetExitCodeThread', 8, 0, (ctx) => {
+    const t = resolverThread(lerArg(ctx, 0));
+    const pOut = lerArg(ctx, 1);
+    if (!t || !pOut) { setLastError(87); return 0; }
+    const code = t.terminated ? ((t.exitCode ?? 0) >>> 0) : 259; // STILL_ACTIVE
+    try { ctx.writeU32(pOut >>> 0, code); } catch { setLastError(87); return 0; }
+    setLastError(0);
+    return 1;
+  });
+
+  reg('GetExitCodeProcess', 8, 0, (ctx) => {
+    const h = lerArg(ctx, 0) >>> 0;
+    const pOut = lerArg(ctx, 1);
+    if ((h !== 0xffffffff && h !== (THREADS_CURRENT_THREAD_PSEUDO >>> 0)) || !pOut) {
+      // Pseudo-handle do processo atual é 0xFFFFFFFF neste runtime (GetCurrentProcess).
+      if (h !== 0xffffffff) { setLastError(6); return 0; }
+      setLastError(87); return 0;
+    }
+    const procExit = (runtime as unknown as { processExitCode?: number | null }).processExitCode;
+    const code = typeof procExit === 'number' ? procExit >>> 0 : 259;
+    try { ctx.writeU32(pOut >>> 0, code); } catch { setLastError(87); return 0; }
+    setLastError(0);
+    return 1;
   });
 
   reg('GetCurrentThread', 0, 0, () => {

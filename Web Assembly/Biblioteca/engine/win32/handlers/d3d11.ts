@@ -636,10 +636,14 @@ export function registerD3d11Handlers(registry: RegistroD3d11Handlers, opts: Opc
     };
   }
 
-  /** ID3D11DeviceChild: IUnknown + GetDevice (slot 6, sobrepõe GetParent). */
+  /** ID3D11DeviceChild: GetDevice=3, GetPrivateData=4, SetPrivateData=5, SetPrivateDataInterface=6 (ordem real do d3d11.h). */
   function handlersDeviceChild(obj: D3d11FakeObject): Record<number, MetodoD3d11> {
-    const h = handlersIUnknown(obj);
-    h[6] = (ctx) => { const pp = lerArg(ctx, 1); if (pp) escreverPtrSeguro(ctx, pp, obj.deviceAddr); return S_OK; };
+    const base = handlersIUnknown(obj);
+    const h: Record<number, MetodoD3d11> = { ...base };
+    h[3] = (ctx) => { const pp = lerArg(ctx, 1); if (pp) escreverPtrSeguro(ctx, pp, obj.deviceAddr); return S_OK; }; // GetDevice
+    h[4] = base[5]; // GetPrivateData
+    h[5] = base[3]; // SetPrivateData
+    h[6] = base[4]; // SetPrivateDataInterface
     return h;
   }
 
@@ -735,8 +739,10 @@ export function registerD3d11Handlers(registry: RegistroD3d11Handlers, opts: Opc
     }
     const h = handlersDeviceChild(tex);
     h[7] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverU32Seguro(mctx, p, 2); return S_OK; }; // GetType -> D3D11_RESOURCE_DIMENSION_TEXTURE2D
-    h[8] = (mctx) => { preencherTextureDesc(mctx, lerArg(mctx, 1), tex); return S_OK; }; // GetDesc
-    instalarVtable(ctx, tex, 'D3D11Texture2D', 10, h, { 0: 3, 1: 1, 2: 1, 6: 2, 7: 2, 8: 2 });
+    h[8] = () => S_OK; // SetEvictionPriority (stub)
+    h[9] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverU32Seguro(mctx, p, 2); return S_OK; }; // GetEvictionPriority -> NORMAL
+    h[10] = (mctx) => { preencherTextureDesc(mctx, lerArg(mctx, 1), tex); return S_OK; }; // GetDesc
+    instalarVtable(ctx, tex, 'D3D11Texture2D', 11, h, { 0: 3, 1: 1, 2: 1, 3: 2, 4: 3, 5: 4, 6: 3, 7: 2, 8: 2, 9: 2, 10: 2 });
     return registrarFake(tex);
   }
 
@@ -749,7 +755,7 @@ export function registerD3d11Handlers(registry: RegistroD3d11Handlers, opts: Opc
     if (resourceAddr) {
       h[7] = (mctx) => { const pp = lerArg(mctx, 1); if (pp) escreverPtrSeguro(mctx, pp, child.parentAddr); return S_OK; };
     }
-    instalarVtable(ctx, child, variante, 8, h, resourceAddr ? { 0: 3, 1: 1, 2: 1, 6: 2, 7: 2 } : { 0: 3, 1: 1, 2: 1, 6: 2 });
+    instalarVtable(ctx, child, variante, 8, h, resourceAddr ? { 0: 3, 1: 1, 2: 1, 3: 2, 4: 3, 5: 4, 6: 3, 7: 2 } : { 0: 3, 1: 1, 2: 1, 3: 2, 4: 3, 5: 4, 6: 3 });
     return registrarFake(child);
   }
 
@@ -1080,21 +1086,21 @@ export function registerD3d11Handlers(registry: RegistroD3d11Handlers, opts: Opc
   }
 
   /** Envolve um corpo `(ctx) => HRESULT` com contagem, log e retorno x64/x86. */
-  const envolver = (nome: string, corpo: (ctx: HleContext) => number): HandlerD3d11 => (ctx) => {
+  const envolver = (nome: string, corpo: (ctx: HleContext) => number, stackBytesX86 = 0): HandlerD3d11 => (ctx) => {
     const chave = `D3D11.DLL!${nome}`;
     const n = contar(chave);
     try {
       const valor = corpo(ctx);
       log('api', `[D3D11] ${nome} -> ${valor >>> 0} (stub mínimo, chamada #${n})`);
-      definirRetorno(ctx, valor);
+      definirRetorno(ctx, valor, stackBytesX86);
     } catch (erro) {
       log('error', `[D3D11] ${nome} falhou (${erro instanceof Error ? erro.message : String(erro)}); retorno 0`);
-      try { definirRetorno(ctx, 0); } catch { /* nada mais a fazer */ }
+      try { definirRetorno(ctx, 0, stackBytesX86); } catch { /* nada mais a fazer */ }
     }
   };
 
-  const reg = (fn: string, corpo: (ctx: HleContext) => number): void => {
-    registrar('d3d11.dll', fn, envolver(fn, corpo));
+  const reg = (fn: string, corpo: (ctx: HleContext) => number, stackBytesX86 = 0): void => {
+    registrar('d3d11.dll', fn, envolver(fn, corpo, stackBytesX86));
   };
 
   /** Primeiro feature level não-zero do array do guest (entradas de 4 bytes); default 11_0. */
@@ -1121,7 +1127,7 @@ export function registerD3d11Handlers(registry: RegistroD3d11Handlers, opts: Opc
     escreverU64Seguro(ctx, lerArg(ctx, 9), device.contextAddr);
     log('api', `[D3D11] D3D11CreateDevice featureLevel=0x${featureLevel.toString(16)} device=0x${device.addr.toString(16)} context=0x${device.contextAddr.toString(16)} (COM ${guestMode ? 'com vtable despachável no guest' : 'sintético legado'}, ${soft ? 'renderer soft ativo' : 'sem GPU'})`);
     return S_OK;
-  });
+  }, 40); // x86 stdcall: 10 args
 
   // HRESULT D3D11CreateDeviceAndSwapChain(Adapter, DriverType, Software,
   //   Flags, pFeatureLevels, NumLevels, SDKVersion, pSwapChainDesc,
@@ -1136,7 +1142,22 @@ export function registerD3d11Handlers(registry: RegistroD3d11Handlers, opts: Opc
     escreverU64Seguro(ctx, lerArg(ctx, 11), device.contextAddr);
     log('api', `[D3D11] D3D11CreateDeviceAndSwapChain featureLevel=0x${featureLevel.toString(16)} swapchain=0x${swapchain.addr.toString(16)} device=0x${device.addr.toString(16)} context=0x${device.contextAddr.toString(16)} (${guestMode ? 'COM com vtable despachável no guest' : 'stubs sintéticos legados'}, ${soft ? 'renderer soft ativo' : 'sem GPU'})`);
     return S_OK;
-  });
+  }, 48); // x86 stdcall: 12 args
+
+  // --- D3DCompiler (HLSL -> DXBC): NÃO implementado — falha explícita E_FAIL com
+  // out-blob zerado, em vez de import não resolvido virar S_OK silencioso. ---
+  const compilerFail = (nome: string, ppCodeIndex: number, stackBytes: number) => (ctx: HleContext): void => {
+    const ppCode = lerArg(ctx, ppCodeIndex);
+    if (ppCode) escreverPtrSeguro(ctx, ppCode, 0);
+    log('warn', `[D3DCOMPILER] ${nome} -> E_FAIL (compilador HLSL->DXBC não implementado neste runtime)`);
+    definirRetorno(ctx, 0x80004005, stackBytes);
+  };
+  registrar('D3DCOMPILER_47.DLL', 'D3DCompile', compilerFail('D3DCompile', 9, 48));
+  registrar('D3DCOMPILER_47.DLL', 'D3DCompileFromFile', compilerFail('D3DCompileFromFile', 7, 36));
+  registrar('D3DCOMPILER_47.DLL', 'D3DDisassemble', compilerFail('D3DDisassemble', 4, 20));
+  registrar('D3DCOMPILER_47.DLL', 'D3DReflect', compilerFail('D3DReflect', 2, 12));
+  registrar('D3DCOMPILER_47.DLL', 'D3DCreateBlob', compilerFail('D3DCreateBlob', 1, 8));
+  registrar('D3DCOMPILER_47.DLL', 'D3DReadFileToBlob', compilerFail('D3DReadFileToBlob', 1, 8));
 
   // --- Métodos por nome (fallback HLE; via vtable o guest despacha nos thunks) ---
   // ID3D11Device::CreateTexture2D(this, pDesc, pSubresourceData, ppTexture2D)

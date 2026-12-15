@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, User } from 'lucide-react';
 import type { OSSettings } from '../types';
+import { EXPLORER_FS_KEY } from '../os/sharedFs';
 
 interface BootStage { label: string; run: () => string }
 
@@ -29,7 +30,7 @@ export function BootScreen({ onComplete }: { onComplete: () => void }) {
       run: () => {
         let n = 0;
         try {
-          const raw = localStorage.getItem('vessieos_expf_fs_v1');
+          const raw = localStorage.getItem(EXPLORER_FS_KEY);
           if (raw) { const t = JSON.parse(raw) as { children?: unknown[] }; n = t.children?.length ?? 0; }
         } catch { /* ignore */ }
         return n ? `${n} pastas na raiz` : 'filesystem pronto';

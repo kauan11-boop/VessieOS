@@ -487,6 +487,10 @@ export function registerFileHandlers(registry: RegistroFiles, runtime: FileHandl
     if (!m) return;
     const nomes = vfsNames();
     const key = keyHint || runtimeNormalize(displayName);
+    // Quota de entradas escritas pelo guest (montados não contam: entram por mountFiles).
+    if (key && !m.has(key) && m.size >= 8192) {
+      throw new Error(`VFS do guest: limite de 8192 entradas excedido ao gravar "${displayName}"`);
+    }
     if (key) {
       m.set(key, data);
       nomes?.set(key, displayName);

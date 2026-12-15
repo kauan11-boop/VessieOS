@@ -142,13 +142,15 @@ export function createMemoryRegion(
   opts: { readable?: boolean; writable?: boolean; executable?: boolean; protection?: number } = {},
 ): MemoryRegion {
   if (size <= 0) throw new MemoryError(`Tamanho de região inválido: ${size}`);
-  const buffer = new ArrayBuffer(size >>> 0);
+  if (!Number.isSafeInteger(base) || base < 0) throw new MemoryError(`Base de região inválida: ${base}`, 'INVALID_PARAMETER');
+  if (size > 0x80000000) throw new MemoryError(`Região ${name}: tamanho ${size} excede o máximo por região (2 GiB)`, 'INVALID_PARAMETER');
+  const buffer = new ArrayBuffer(size);
   const readable = opts.readable ?? true;
   const writable = opts.writable ?? true;
   const executable = opts.executable ?? false;
   return {
     name,
-    base: base >>> 0,
+    base,
     size: size >>> 0,
     buffer,
     u8: new Uint8Array(buffer),
@@ -356,13 +358,29 @@ export class AddressSpace {
     }
   }
 
+  /** Bytes materializados no host (soma dos buffers vivos) — base da quota total. */
+  private totalHostBytes(): number {
+    let t = 0;
+    for (const r of this.regions) t += r.buffer?.byteLength ?? 0;
+    return t;
+  }
+
+  private static readonly HOST_BYTES_CAP = 0x80000000;
+
   private ensureBuffer(region: InternalRegion): void {
     if (!region.buffer) {
       // Buffer esparso: reservas de 512MB (pools da Unity) não alocam o tamanho
       // inteiro de uma vez (OOM no browser/Node) — cresce sob demanda em
       // ensureCapacity, até o maior offset realmente acessado/commitado.
       const initial = Math.min(region.size, 32 * 1024 * 1024);
-      region.buffer = new ArrayBuffer(initial);
+      if (this.totalHostBytes() + initial > AddressSpace.HOST_BYTES_CAP) {
+        throw new MemoryError(`Quota de RAM do guest excedida ao materializar ${region.name} (teto 2 GiB no host)`, 'NO_MEMORY');
+      }
+      try {
+        region.buffer = new ArrayBuffer(initial);
+      } catch {
+        throw new MemoryError(`Host sem memória para materializar ${region.name} (${initial} bytes)`, 'NO_MEMORY');
+      }
       region.u8 = new Uint8Array(region.buffer);
       region.view = new DataView(region.buffer);
     }
@@ -375,7 +393,15 @@ export class AddressSpace {
     if (endOffset <= cur) return;
     const want = Math.min(region.size, Math.max(endOffset, cur * 2));
     if (want <= cur) return;
-    const nb = new ArrayBuffer(want);
+    if (this.totalHostBytes() + (want - cur) > AddressSpace.HOST_BYTES_CAP) {
+      throw new MemoryError(`Quota de RAM do guest excedida ao crescer ${region.name} (teto 2 GiB no host)`, 'NO_MEMORY');
+    }
+    let nb: ArrayBuffer;
+    try {
+      nb = new ArrayBuffer(want);
+    } catch {
+      throw new MemoryError(`Host sem memória para crescer ${region.name} para ${want} bytes`, 'NO_MEMORY');
+    }
     new Uint8Array(nb).set(region.u8!);
     region.buffer = nb;
     region.u8 = new Uint8Array(nb);
@@ -637,7 +663,9 @@ export class AddressSpace {
     const base = this.pageBase(addr);
     const info = this.pages.get(this.pageNumber(base));
     if (!info) {
-      let next = 0x100000000;
+      // Faixa livre até a próxima região ou o teto de VA do findFreeBase (0x10000000000):
+      // antes o min() com 4 GiB gerava regionSize negativo para base > 4 GiB.
+      let next = 0x10000000000;
       for (const r of this.regions) {
         if (r.base > base && r.base < next) next = r.base;
       }
@@ -645,7 +673,7 @@ export class AddressSpace {
         baseAddress: base,
         allocationBase: 0,
         allocationProtect: PAGE_NOACCESS,
-        regionSize: Math.min(next - base, 0x100000000 - base),
+        regionSize: next - base,
         state: 'free',
         protection: PAGE_NOACCESS,
         type: 0,
@@ -667,8 +695,8 @@ export class AddressSpace {
       } else break;
     }
     return {
-      baseAddress: regionBase >>> 0,
-      allocationBase: region.allocationBase >>> 0,
+      baseAddress: regionBase,
+      allocationBase: region.allocationBase,
       allocationProtect: region.protection,
       regionSize: regionEnd - regionBase,
       state: info.state,
@@ -869,15 +897,15 @@ export class AddressSpace {
     return this.regions.map((r) => {
       let committed = 0;
       const start = this.pageNumber(r.base);
-      const end = this.pageNumber((r.base + r.size - 1) >>> 0);
+      const end = this.pageNumber(r.base + r.size - 1);
       for (let p = start; p <= end; p++) {
         if (this.pages.get(p)?.state === 'committed') committed += PAGE_SIZE;
       }
       return {
         id: r.id,
         name: r.name,
-        allocationBase: r.allocationBase >>> 0,
-        base: r.base >>> 0,
+        allocationBase: r.allocationBase,
+        base: r.base,
         size: r.size,
         committedSize: committed,
         protection: r.protection,
@@ -930,16 +958,22 @@ export function applyBaseRelocations(vm: VirtualMemory, pe: ParsedPE, actualImag
   if (delta64 === 0n) return;
   for (const block of pe.relocations) {
     for (const entry of block.entries) {
+      if (entry.rva >= pe.optional.sizeOfImage) {
+        throw new PeParseError(`Relocation RVA=0x${entry.rva.toString(16)} fora da imagem (SizeOfImage=0x${pe.optional.sizeOfImage.toString(16)})`, 'RELOCATION_ERROR');
+      }
       const va = (actualImageBase + entry.rva) >>> 0;
       switch (entry.type) {
         case 0: // ABSOLUTE (padding)
           break;
-        case 3: { // HIGHLOW
+        case 3: { // HIGHLOW (só PE32: em PE32+ deixaria o dword alto na base preferencial)
+          if (pe.isPe32Plus) throw new PeParseError(`Relocation HIGHLOW em imagem PE32+ (RVA=0x${entry.rva.toString(16)}) — tipo incompatível com a arquitetura`, 'RELOCATION_ERROR');
           const cur = vm.readU32(va);
           vm.writeU32(va, (cur + delta32) >>> 0);
           break;
         }
-        case 10: { // DIR64
+        case 10: { // DIR64 (só PE32+)
+          if (!pe.isPe32Plus) throw new PeParseError(`Relocation DIR64 em imagem PE32 (RVA=0x${entry.rva.toString(16)}) — tipo incompatível com a arquitetura`, 'RELOCATION_ERROR');
+          vm.ensureVa(va, 8); // slot inteiro dentro da imagem (antes: RangeError cru do DataView)
           const off = vm.vaToOffset(va);
           const lo = BigInt(vm.view.getUint32(off, true));
           const hi = BigInt(vm.view.getUint32(off + 4, true));

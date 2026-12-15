@@ -99,7 +99,7 @@ function lerArg(ctx: HleContext, i: number): number {
   return ctx.getArg(i) >>> 0;
 }
 
-function definirRetorno(ctx: HleContext, valor: number): void {
+function definirRetorno(ctx: HleContext, valor: number, argBytesX86 = 0): void {
   const cpu = ctx.cpu as unknown as { regs?: bigint[]; rip?: bigint; readU64?: (a: number) => bigint };
   if (ehX64(ctx) && cpu.regs) {
     cpu.regs[0] = BigInt(valor >>> 0) & 0xffffffffffffffffn; // RAX
@@ -114,7 +114,7 @@ function definirRetorno(ctx: HleContext, valor: number): void {
     return;
   }
   ctx.setReturn(valor >>> 0);
-  ctx.retCdecl();
+  ctx.retStdcall(argBytesX86);
 }
 
 function escreverBytesSeguro(ctx: HleContext, addr: number, bytes: Uint8Array): boolean {
@@ -177,17 +177,25 @@ export function registerGdiHandlers(registry: RegistroGdiHandlers, opts: OpcoesG
   };
 
   type Fabrica = (ctx: HleContext, chave: string) => number;
+  // Bytes de pilha x86 por função (stdcall): nº de args × 4 (antes: retCdecl sempre — vazava pilha).
+  const ARG_BYTES_X86: Record<string, number> = {
+    GetDeviceCaps: 8, SetPixelFormat: 12, ChoosePixelFormat: 8, DescribePixelFormat: 16,
+    SwapBuffers: 4, GetDC: 4, ReleaseDC: 8, CreateCompatibleDC: 4, DeleteDC: 4,
+    BitBlt: 36, TextOutW: 20, TextOutA: 20, SelectObject: 8, DeleteObject: 4,
+    CreateSolidBrush: 4, GetStockObject: 4, SetBkMode: 8, SetTextColor: 8,
+  };
   const handlerGenerico = (fabrica: Fabrica, chavePadrao: string): HandlerGdiHandlers => (ctx) => {
     const imp = (ctx as unknown as { imp?: { displayName?: string } }).imp;
     const chave = (imp?.displayName ?? chavePadrao).toUpperCase();
+    const argBytes = ARG_BYTES_X86[chave.split('!')[1] ?? ''] ?? 0;
     const n = contar(chave);
     try {
       const valor = fabrica(ctx, chave);
       log('api', `[GDI] ${chave} -> ${valor >>> 0} (no-op seguro, chamada #${n})`);
-      definirRetorno(ctx, valor);
+      definirRetorno(ctx, valor, argBytes);
     } catch (erro) {
       log('error', `[GDI] ${chave} falhou (${erro instanceof Error ? erro.message : String(erro)}); retorno 0`);
-      try { definirRetorno(ctx, 0); } catch { /* nada mais a fazer */ }
+      try { definirRetorno(ctx, 0, argBytes); } catch { /* nada mais a fazer */ }
     }
   };
 

@@ -152,7 +152,9 @@ export function rvaToFileOffset(rva: number, sections: SectionHeader[], sizeOfHe
     return rva;
   }
   for (const sec of sections) {
-    const vSize = Math.max(sec.virtualSize, sec.sizeOfRawData);
+    // Extent COM dados no arquivo: VirtualSize (0 = raw inteiro); padding além de
+    // VirtualSize NÃO é lido do arquivo (o mapeador zera além de VirtualSize).
+    const vSize = sec.virtualSize === 0 ? sec.sizeOfRawData : Math.min(sec.virtualSize, sec.sizeOfRawData);
     if (rva >= sec.virtualAddress && rva < sec.virtualAddress + vSize) {
       const delta = rva - sec.virtualAddress;
       if (delta >= sec.sizeOfRawData) {
@@ -628,9 +630,12 @@ export function listDelayImportEntries(
   // — mesma conversão de iat-resolver.delayFieldToRva (antes este helper lia
   // VA como se fosse RVA e quebrava para descritores em forma VA).
   const isPlus = opt.magic === 0x20b;
-  const toRva = (v: number): number => (descriptor.attributes & 1) !== 0
-    ? v >>> 0
-    : (v - (isPlus ? (opt.imageBase & 0xffffffff) >>> 0 : opt.imageBase >>> 0)) >>> 0;
+  const toRva = (v: number): number => {
+    if (v === 0) return 0; // campo zero = ausente (fallback INT==0 -> IAT); (0-base) viraria RVA bogus
+    return (descriptor.attributes & 1) !== 0
+      ? v >>> 0
+      : (v - (isPlus ? (opt.imageBase & 0xffffffff) >>> 0 : opt.imageBase >>> 0)) >>> 0;
+  };
   const asImport: ImportDescriptor = {
     originalFirstThunk: toRva(descriptor.addressOfIntRva),
     timeDateStamp: descriptor.timeDateStamp,
@@ -698,6 +703,13 @@ function parseExportDirectory(
   const addrOfFunctions = r.u32(off + 28);
   const addrOfNames = r.u32(off + 32);
   const addrOfNameOrdinals = r.u32(off + 36);
+  // Tetos anti-DoS: contagens u32 sem limite fariam o loop varrer o arquivo inteiro.
+  if (numberOfFunctions > 1_000_000 || numberOfNames > 1_000_000) {
+    throw new PeParseError(
+      `Export directory com contagens absurdas (functions=${numberOfFunctions}, names=${numberOfNames})`,
+      'INVALID_PE',
+    );
+  }
   let dllName = '';
   if (nameRva !== 0) {
     dllName = r.readNullTerminatedAscii(rvaToFileOffset(nameRva, sections, opt.sizeOfHeaders), 256);
@@ -723,6 +735,7 @@ function parseExportDirectory(
       r.ensure(nOff + i * 4, 4);
       r.ensure(oOff + i * 2, 2);
       const idx = r.u16(oOff + i * 2);
+      if (idx >= numberOfFunctions) continue; // ordinal nomeado fora da tabela: entrada inválida, ignora
       const nameStr = r.readNullTerminatedAscii(rvaToFileOffset(r.u32(nOff + i * 4), sections, opt.sizeOfHeaders), 512);
       namedExports.push({ name: nameStr, ordinal: base + idx });
     }
@@ -819,7 +832,8 @@ function validateSectionsAndImage(
     throw new PeParseError('NumberOfSections é zero em imagem executável');
   }
   if (coff.numberOfSections > 96) {
-    warnings.push(`NumberOfSections=${coff.numberOfSections} acima do máximo recomendado pela especificação (96).`);
+    // Teto duro da spec: além do DoS O(n²) no overlap-check, >96 seções é malformado.
+    throw new PeParseError(`NumberOfSections=${coff.numberOfSections} excede o máximo da especificação PE (96)`, 'INVALID_PE');
   }
   const headersEnd = peOffset + 4 + 20 + coff.sizeOfOptionalHeader + sections.length * 40;
   if (opt.sizeOfHeaders < headersEnd) {
@@ -836,6 +850,13 @@ function validateSectionsAndImage(
   const ranges: Array<{ name: string; start: number; end: number }> = [];
   for (const sec of sections) {
     const eff = sectionEffectiveSize(sec);
+    if ((eff > 0 || sec.sizeOfRawData > 0) && sec.virtualAddress < opt.sizeOfHeaders) {
+      // VA dentro dos headers (incl. VA=0): o mapeador sobrescreveria DOS/PE headers.
+      throw new PeParseError(
+        `Seção ${sec.name}: VirtualAddress=0x${sec.virtualAddress.toString(16)} sobrepõe os headers (SizeOfHeaders=0x${opt.sizeOfHeaders.toString(16)})`,
+        'INVALID_PE',
+      );
+    }
     if (sec.sizeOfRawData > 0) {
       if (sec.pointerToRawData === 0) {
         throw new PeParseError(`Seção ${sec.name}: SizeOfRawData>0 com PointerToRawData=0`, 'INVALID_PE');

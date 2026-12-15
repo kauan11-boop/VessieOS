@@ -359,7 +359,7 @@ function lerArg(ctx: HleContext, i: number): number {
   try { return u32(ctx.getArg(i)); } catch { return 0; }
 }
 
-function definirRetorno(ctx: HleContext, valor: number): void {
+function definirRetorno(ctx: HleContext, valor: number, argBytesX86 = 0): void {
   const cpu = cpuDe(ctx);
   try { ctx.setReturn(u32(valor)); } catch { /* ctx sintético sem setReturn */ }
   if (ehX64(ctx) && cpu && Array.isArray(cpu.regs)) {
@@ -378,7 +378,7 @@ function definirRetorno(ctx: HleContext, valor: number): void {
     } catch { /* retorno manual falhou: retCdecl abaixo evita travar no trampolim */ }
     try { ctx.deferReturn(); return; } catch { /* segue */ }
   }
-  try { ctx.retCdecl(); } catch { try { ctx.retStdcall(0); } catch { /* nada mais a fazer */ } }
+  try { ctx.retStdcall(argBytesX86); } catch { try { ctx.retCdecl(); } catch { /* nada mais a fazer */ } }
 }
 
 function regBigDe(cpu: any, idx: number): bigint {
@@ -406,6 +406,8 @@ function campoParaRva(campo: number, info: ImageInfo | null): number {
 interface HandlerUnwindInterno {
   nome: string;
   executar: (ctx: HleContext) => number;
+  /** Bytes de pilha x86 (stdcall) p/ ret correto. */
+  argBytesX86: number;
 }
 
 /** Chaves canônicas registradas por este módulo (para verificação/testes). */
@@ -446,16 +448,17 @@ export function registerUnwindHandlers(
     contar(chave);
     try {
       const valor = h.executar(ctx);
-      definirRetorno(ctx, valor);
+      definirRetorno(ctx, valor, h.argBytesX86);
     } catch (erro) {
       log('error', `[UNWIND] ${chave} falhou (${erro instanceof Error ? erro.message : String(erro)}); retorno 0`);
-      try { definirRetorno(ctx, 0); } catch { /* nada mais a fazer */ }
+      try { definirRetorno(ctx, 0, h.argBytesX86); } catch { /* nada mais a fazer */ }
     }
   };
 
   const handlers: HandlerUnwindInterno[] = [
     {
       nome: 'RtlLookupFunctionEntry',
+      argBytesX86: 12,
       executar: (ctx) => {
         const controlPc = lerArg(ctx, 0);
         const imageBaseOut = lerArg(ctx, 1);
@@ -506,6 +509,7 @@ export function registerUnwindHandlers(
     },
     {
       nome: 'RtlVirtualUnwind',
+      argBytesX86: 20,
       executar: (ctx) => {
         const controlPc = lerArg(ctx, 0);
         const controlFrame = lerArg(ctx, 1);
@@ -654,6 +658,7 @@ export function registerUnwindHandlers(
     },
     {
       nome: 'RtlUnwindEx',
+      argBytesX86: 24,
       executar: (ctx) => {
         const exc = lerArg(ctx, 0);
         const establisher = lerArg(ctx, 1);
@@ -664,6 +669,7 @@ export function registerUnwindHandlers(
     },
     {
       nome: 'RtlCaptureContext',
+      argBytesX86: 4,
       executar: (ctx) => {
         const contextPtr = lerArg(ctx, 0);
         const mem = resolverAddressSpace(runtime, registry, ctx);

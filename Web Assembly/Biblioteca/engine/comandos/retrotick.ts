@@ -1,5 +1,6 @@
 import { Emulator } from '../retrotick/emu/emulator';
-import { parsePE } from '../retrotick/pe/parse';
+import { parsePE, parseCOM } from '../retrotick/pe/parse';
+import { injectDosMouseEvent } from '../retrotick/emu/dos/mouse';
 import { analisarArgumentos } from './padrao';
 import type { ResultadoComando } from './tipos';
 import { RegistroDeComandos } from './registro';
@@ -85,6 +86,8 @@ function numeroAceito(token: string, rotulo: string): number {
 export class SessaoRetroTick {
   private instancia: Emulator | null = null;
   private nomeArquivoAtual: string | null = null;
+  private audioCtx: AudioContext | null = null;
+  private canvasUsado: unknown = null;
 
   /** Instância do núcleo (criada preguiçosamente; registrar APIs ocorre no load). */
   obterEmulator(): Emulator {
@@ -98,27 +101,128 @@ export class SessaoRetroTick {
 
   /** Carrega um executável e registra todas as APIs Win32/Win16/DOS do núcleo. */
   async carregar(bytes: ArrayBuffer, canvas: unknown, nomeArquivo = 'program.exe'): Promise<EstadoRetroTick> {
+    // Reuso da sessão: o núcleo não limpa estado entre loads (duplicate API na
+    // 2ª carga) — encerra a instância anterior e cria uma nova. Na 1ª carga,
+    // preserva a instância preparada pelo frame (additionalFiles).
+    if (this.carregado) {
+      try { this.instancia?.stop(); } catch { /* best-effort */ }
+      this.instancia = new Emulator();
+      this.nomeArquivoAtual = null;
+    }
     const emu = this.obterEmulator();
-    const peInfo = parsePE(bytes);
+    this.canvasUsado = canvas;
+    // DOS COM (sem MZ): parseCOM — antes inalcançável (parsePE lançava "missing MZ").
+    const view = new Uint8Array(bytes);
+    const temMz = view.length >= 2 && view[0] === 0x4d && view[1] === 0x5a;
+    const peInfo = temMz ? parsePE(bytes) : parseCOM(bytes);
+    // PE32+ NUNCA roda neste núcleo 32-bit: falhar explicitamente em vez de
+    // truncar ImageBase e executar lixo como x86.
+    if (peInfo.optionalHeader.isPE32Plus) {
+      throw new Error('PE32+ (x86-64) não é executável no núcleo RetroTick — use o backend pe (engine x64)');
+    }
+    const machine = peInfo.coffHeader.machine;
+    if (machine !== 0 && machine !== 0x014c && machine !== 0x8664) {
+      throw new Error(`Máquina 0x${machine.toString(16)} não suportada pelo núcleo RetroTick (esperado I386)`);
+    }
+    this.wireVideoCallbacks(emu, canvas);
     await emu.load(bytes, peInfo, canvas as HTMLCanvasElement);
     this.nomeArquivoAtual = nomeArquivo;
+    this.initAudio(emu);
     return this.estado();
   }
 
-  /** Avança até `maxTicks`, parando ao chegar no message loop ou travar. Sem carga: 0 ticks. */
+  /** Áudio DOS: DosAudio.init nunca era chamado (zero chamadores) — o som nascia morto. */
+  private initAudio(emu: Emulator): void {
+    try {
+      const AC = (globalThis as unknown as { AudioContext?: typeof AudioContext }).AudioContext;
+      if (!AC) return;
+      if (!this.audioCtx) this.audioCtx = new AC();
+      emu.dosAudio.init(this.audioCtx);
+      void this.audioCtx.resume().catch(() => undefined);
+    } catch { /* áudio é best-effort: sem WebAudio o guest segue mudo */ }
+  }
+
+  /** Retoma o AudioContext (ex.: no primeiro gesto do usuário no canvas). */
+  resumeAudio(): void {
+    try { void this.audioCtx?.resume().catch(() => undefined); } catch { /* ignore */ }
+    if (this.instancia && !this.audioCtx) this.initAudio(this.instancia);
+  }
+
+  /** VGA/texto DOS -> canvas: liga onVideoFrame/onConsoleOutput (ninguém ligava). */
+  private wireVideoCallbacks(emu: Emulator, canvas: unknown): void {
+    const c2d = (canvas as { getContext?: (t: string) => CanvasRenderingContext2D | null } | null)?.getContext?.('2d');
+    if (!c2d) return;
+    emu.onVideoFrame = () => {
+      try {
+        const fb = emu.vga.framebuffer;
+        if (!fb) return;
+        const cv = canvas as HTMLCanvasElement;
+        if (cv.width !== fb.width || cv.height !== fb.height) { cv.width = fb.width; cv.height = fb.height; }
+        c2d.putImageData(fb, 0, 0);
+      } catch { /* canvas de teste/mock */ }
+    };
+    emu.onConsoleOutput = () => {
+      try {
+        const cv = canvas as HTMLCanvasElement;
+        const cols = Math.max(1, emu.screenCols || 80);
+        const rows = Math.max(1, emu.screenRows || 25);
+        const cellW = Math.max(1, Math.floor(cv.width / cols));
+        const cellH = Math.max(1, Math.floor(cv.height / rows));
+        c2d.fillStyle = '#000';
+        c2d.fillRect(0, 0, cv.width, cv.height);
+        c2d.font = `${Math.max(8, cellH - 2)}px monospace`;
+        c2d.textBaseline = 'top';
+        c2d.fillStyle = '#c0c0c0';
+        for (let y = 0; y < rows; y++) {
+          let line = '';
+          for (let x = 0; x < cols; x++) {
+            const cell = emu.consoleBuffer[y * cols + x];
+            line += cell ? String.fromCharCode(cell.char & 0xff || 32) : ' ';
+          }
+          c2d.fillText(line, 0, y * cellH);
+        }
+      } catch { /* canvas de teste/mock */ }
+    };
+  }
+
+  /** Tecla do host -> fila de hardware do núcleo (scancode Set 1; break = |0x80). */
+  injectKey(scancode: number, charCode?: number): void {
+    if (!this.carregado) return;
+    try { this.instancia?.injectHwKey(scancode & 0xff, charCode); } catch { /* núcleo parado */ }
+  }
+
+  /** Mouse do host -> estado DOS do núcleo (px/py em espaço de exibição do canvas). */
+  injectMouse(px: number, py: number, buttons: number, type: 'move' | 'down' | 'up' = 'move'): void {
+    if (!this.carregado || !this.instancia) return;
+    const cv = this.canvasUsado as { width?: number; height?: number } | null;
+    const w = cv?.width || 640;
+    const h = cv?.height || 480;
+    try { injectDosMouseEvent(this.instancia, px, py, w, h, buttons, type); } catch { /* núcleo parado */ }
+  }
+
+  /**
+   * Avança até `maxTicks` OU ~8ms de parede (o que vier primeiro), parando ao
+   * chegar no message loop ou travar. Sem teto de parede, tick(120) bloqueava
+   * a thread por ~2s numa fatia DOS longa. Sem carga: 0 ticks.
+   */
   tick(maxTicks = 100): { ticks: number; estado: EstadoRetroTick } {
     if (!this.carregado) return { ticks: 0, estado: this.estado() };
     const emu = this.obterEmulator();
     let ticks = 0;
+    const deadline = performance.now() + 8;
     while (ticks < maxTicks && !emu.waitingForMessage && !emu.halted) {
       emu.tick();
       ticks++;
+      if (performance.now() >= deadline) break;
     }
     return { ticks, estado: this.estado() };
   }
 
   parar(): EstadoRetroTick {
-    if (this.carregado) this.obterEmulator().stop();
+    if (this.carregado) {
+      try { this.obterEmulator().stop(); } catch { /* ignore */ }
+      this.nomeArquivoAtual = null; // carregado=false após stop (antes: estado mentiroso)
+    }
     return this.estado();
   }
 

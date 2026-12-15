@@ -1140,7 +1140,9 @@ function setupDosEnvironment(emu: Emulator, mz: import('./mz-loader').LoadedMZ):
   // DOS/4GW can find duplicate IVT entries (their way of detecting which
   // vectors are unhooked). Without this, every vector is unique and DOS4GW's
   // IVT scan loops forever.
-  const SHARED_IRET_OFF = 0x0500;
+  // 0x0510 (não 0x0500): o trampolim do mouse ocupa F000:0500 logo abaixo e
+  // sobrescrevia este stub único IRET — todo vetor default executava 9 POPs espúrios.
+  const SHARED_IRET_OFF = 0x0510;
   emu.memory.writeU8(BIOS_BASE + SHARED_IRET_OFF, 0xCF); // IRET
   const sharedVec = (IRET_SEG << 16) | SHARED_IRET_OFF;
 

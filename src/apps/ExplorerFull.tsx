@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { AppApi } from '../types';
 import { WALLPAPERS, appById } from '../data/apps';
+import { EXPLORER_FS_KEY as FS_KEY, FS_CHANGED_EVENT } from '../os/sharedFs';
 import '../styles/explorer-full.css';
 
 /* ================================ EXPLORADOR COMPLETO ================================ */
@@ -106,7 +107,7 @@ interface TrashEntry {
   deletedAt: string;
 }
 
-const FS_KEY = 'vessieos_expf_fs_v1';
+// FS_KEY importado de os/sharedFs (fonte única da chave compartilhada).
 const TRASH_KEY = 'vessieos_expf_trash_v1';
 const uid = () => `n-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
 const nowIso = () => new Date().toISOString();
@@ -352,7 +353,7 @@ export function ExplorerFull({ api }: { api: AppApi }) {
   const rootRef = useRef<HTMLDivElement>(null);
 
   // persistência
-  useEffect(() => { try { localStorage.setItem(FS_KEY, JSON.stringify(tree)); window.dispatchEvent(new Event('vessieos:fs-changed')); } catch { /* quota */ } }, [tree]);
+  useEffect(() => { try { localStorage.setItem(FS_KEY, JSON.stringify(tree)); window.dispatchEvent(new Event(FS_CHANGED_EVENT)); } catch { /* quota */ } }, [tree]);
 
   // Deep-link vindo do desktop (.lnk/pastas/arquivos): consome 'vessieos_expf_navigate' uma vez.
   useEffect(() => {

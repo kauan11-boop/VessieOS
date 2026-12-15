@@ -31,6 +31,13 @@ function signExtendBig(v: bigint, size: number): bigint {
   if ((r >> (bits - 1n)) & 1n) r = u64n(r - (1n << bits));
   return r;
 }
+/** Valor COM SINAL de verdade (bigint negativo), p/ IMUL/IDIV/CVTSI — signExtendBig devolve encoding u64. */
+function signBigVal(v: bigint, size: number): bigint {
+  const bits = BigInt(size * 8);
+  let r = v & maskBig(size);
+  if (((r >> (bits - 1n)) & 1n) === 1n) r -= (1n << bits);
+  return r;
+}
 function parity8(v: number): boolean { let p = v & 0xff; p ^= p >> 4; p ^= p >> 2; p ^= p >> 1; return (p & 1) === 0; }
 
 // Conversões float32/float64 <-> bits (little-endian) para o subconjunto SSE/SSE2.
@@ -96,7 +103,7 @@ export class X64CPU {
     this.mem = mem; this.hle = hle; this.thunkMap = thunkMap;
   }
   // compat aliases for 32-bit shaped code
-  get eip(): number { return Number(this.rip & 0xFFFFFFFFn) >>> 0; }
+  get eip(): number { return Number(this.rip) >>> 0; }
   set eip(v: number) { this.rip = BigInt(u32(v)); }
   get esp(): number { return Number(this.regs[4] & 0xFFFFFFFFn) >>> 0; }
   set esp(v: number) { this.regs[4] = BigInt(u32(v)); }
@@ -121,10 +128,10 @@ export class X64CPU {
   writeU32(a:number,v:number):void { this.mem.writeU32(a,v>>>0); }
   writeU64(a:number,v:bigint):void { const vv=u64n(v); this.mem.writeU32(a, Number(vv & 0xFFFFFFFFn)>>>0); this.mem.writeU32(a+4, Number((vv>>32n)&0xFFFFFFFFn)>>>0); }
 
-  private fetchU8(): number { const v=this.readU8(Number(this.rip&0xFFFFFFFFn)); this.rip = u64n(this.rip+1n); this.lastBytes.push(v&0xff); return v&0xff; }
+  private fetchU8(): number { const v=this.readU8(Number(this.rip)); this.rip = u64n(this.rip+1n); this.lastBytes.push(v&0xff); return v&0xff; }
   private fetchI8(): number { const v=this.fetchU8(); return v >= 0x80 ? v - 0x100 : v; }
   private fetchU16(): number { const lo=this.fetchU8(); const hi=this.fetchU8(); return lo | (hi<<8); }
-  private fetchU32(): number { const a=Number(this.rip&0xFFFFFFFFn); const v=this.readU32(a); for(let i=0;i<4;i++) this.lastBytes.push(this.readU8(a+i)); this.rip=u64n(this.rip+4n); return v>>>0; }
+  private fetchU32(): number { const a=Number(this.rip); const v=this.readU32(a); this.lastBytes.push(v&0xff,(v>>8)&0xff,(v>>16)&0xff,(v>>24)&0xff); this.rip=u64n(this.rip+4n); return v>>>0; }
   private fetchI32(): number { return this.fetchU32()|0; }
   private fetchU64(): bigint { const lo=BigInt(this.fetchU32()); const hi=BigInt(this.fetchU32()); return lo|(hi<<32n); }
 
@@ -145,15 +152,19 @@ export class X64CPU {
     } as any;
   }
 
+  /** Trace/memlog por instrução: DESLIGADO por padrão (custo dominante do interpretador); harness/diagnóstico liga explicitamente. */
+  traceEnabled = false;
   private logCmd(mnemonic:string, operands:string, note?:string) {
-    const cmd = { rip:Number(this.lastRip&0xFFFFFFFFn), bytes:this.lastBytes.slice(), mnemonic, operands, note };
     this.lastMnemonic = `${mnemonic} ${operands}`.trim();
+    if (!this.traceEnabled) return;
+    const cmd = { rip:Number(this.lastRip), bytes:this.lastBytes.slice(), mnemonic, operands, note };
     // Trim em lote (não shift() por instrução): shift em array de 500 a cada
     // instrução dominava o custo do interpretador em execuções longas.
     this.trace.push(cmd);
     if (this.trace.length > this.maxTrace * 2) this.trace = this.trace.slice(-this.maxTrace);
   }
   private logMem(op:string, addr:bigint, size:number, value?:bigint) {
+    if (!this.traceEnabled) return;
     this.memoryCommandLog.push({ rip:this.lastRip, op, addr, size, value });
     if (this.memoryCommandLog.length > this.maxMemLog * 2) this.memoryCommandLog = this.memoryCommandLog.slice(-this.maxMemLog);
   }
@@ -169,7 +180,7 @@ export class X64CPU {
     this.recordFault('unsupported_opcode', this.lastRip, context);
     this.halted = true;
     this.haltReason = context;
-    return { kind: 'error', message: context, eip: Number(this.lastRip & 0xFFFFFFFFn) >>> 0, rip: Number(this.lastRip & 0xFFFFFFFFn) >>> 0 } as any;
+    return { kind: 'error', message: context, eip: Number(this.lastRip & 0xFFFFFFFFn) >>> 0, rip: Number(this.lastRip) } as any;
   }
 
   /** TSC monotônico do host (unidades de 100ns, como o RDTSC do cpu.ts x86). */
@@ -281,8 +292,8 @@ export class X64CPU {
       result = cur; cf = c;
     };
     switch (regField) {
-      case 0: { const k = count % bits; result = k === 0 ? v : ((v << BigInt(k)) | (v >> BigInt(bits - k))) & m; if (k) cf = (result & 1n) === 1n; break; } // rol
-      case 1: { const k = count % bits; result = k === 0 ? v : ((v >> BigInt(k)) | (v << BigInt(bits - k))) & m; if (k) cf = ((v >> BigInt(k - 1)) & 1n) === 1n; break; } // ror
+      case 0: { const k = count % bits; result = k === 0 ? v : ((v << BigInt(k)) | (v >> BigInt(bits - k))) & m; if (count) cf = (result & 1n) === 1n; break; } // rol: CF=LSB do resultado (count!=0, mesmo se k==0)
+      case 1: { const k = count % bits; result = k === 0 ? v : ((v >> BigInt(k)) | (v << BigInt(bits - k))) & m; if (count) cf = ((result >> BigInt(bits - 1)) & 1n) === 1n; break; } // ror: CF=MSB do resultado
       case 2: doSteps((cur, c) => { const nc = ((cur >> BigInt(bits - 1)) & 1n) === 1n; return [((cur << 1n) | (c ? 1n : 0n)) & m, nc]; }); break; // rcl
       case 3: doSteps((cur, c) => { const nc = (cur & 1n) === 1n; return [((cur >> 1n) | (c ? signBit : 0n)) & m, nc]; }); break; // rcr
       case 4: case 6: { // shl/sal
@@ -451,8 +462,9 @@ export class X64CPU {
       this.logCmd('vex', `0F${map !== 1 ? map.toString(16) : ''} ${opcode.toString(16)} (undecoded)`);
       this.recordFault('unsupported_opcode', this.lastRip, `x64 VEX opcode ${extra} not implemented`);
       this.halted = true; this.haltReason = `unsupported x64 VEX opcode ${extra}`;
-      return { kind: 'error', message: this.haltReason, eip: Number(this.lastRip & 0xFFFFFFFFn) >>> 0, rip: Number(this.lastRip & 0xFFFFFFFFn) >>> 0 } as any;
+      return { kind: 'error', message: this.haltReason, eip: Number(this.lastRip & 0xFFFFFFFFn) >>> 0, rip: Number(this.lastRip) } as any;
     };
+    if (map === 3 && opcode === 0x18 && !L) return this.faultUnsupported('x64 VPERM2F128 com L=0 (#UD)');
     if (map === 3 && opcode === 0x18) { // VPERM2F128 dest, src1(vvvv), src2, imm8 (L=1: 256 bits)
       const { mod, reg, rm } = this.modrm();
       const t = this.decodeRm(mod, rm, rexB, rexX);
@@ -526,7 +538,12 @@ export class X64CPU {
         } else {
           const v = this.xmm[di] & lowMask;
           if (mod === 3) this.xmm[rm + (rexB ? 8 : 0)] = (this.xmm[rm + (rexB ? 8 : 0)] & ~lowMask) | v;
-          else writeVLmem(v);
+          else {
+            // Store escalar: só 4/8 bytes no destino (writeVLmem escreveria o vetor inteiro)
+            const addr = (t as { addr: number }).addr;
+            if (pp === 2) this.mem.writeU32(addr, Number(v & 0xFFFFFFFFn) >>> 0);
+            else this.writeU64(addr, v);
+          }
           this.logCmd(pp === 2 ? 'vmovss' : 'vmovsd', `${dstName}, xmm${vvvv}, xmm${di}`);
         }
       } else {
@@ -715,7 +732,7 @@ export class X64CPU {
     if (opcode === 0x2A || opcode === 0x2C || opcode === 0x2D) {
       if (opcode === 0x2A) {
         const raw = this.readRm(t, rexW ? 8 : 4, rexW === 1);
-        const sv = signExtendBig(raw, rexW ? 8 : 4);
+        const sv = signBigVal(raw, rexW ? 8 : 4);
         const num = Number(sv);
         if (pp === 3) this.xmm[di] = ((src1 & ~0xFFFFFFFFFFFFFFFFn) | bitsFromF64(num)) & maskVL;
         else this.xmm[di] = ((src1 & ~0xFFFFFFFFn) | BigInt(bitsFromF32(num) >>> 0)) & maskVL;
@@ -723,8 +740,17 @@ export class X64CPU {
       } else {
         const isSd = pp === 3 || (pp === 1 && opcode === 0x2C);
         const f = isSd ? f64FromBits(this.readScalarXmm(t, 8)) : f32FromBits(Number(this.readScalarXmm(t, 4) & 0xFFFFFFFFn));
-        const iv = opcode === 0x2C ? Math.trunc(f) : roundHalfEven(f);
-        this.setRegSize(di, BigInt.asUintN(rexW ? 64 : 32, BigInt(iv)), rexW ? 8 : 4, rexW === 1);
+        // NaN/overflow -> indefinite (0x8000...), como no legado; sem BigInt(NaN) que lançava.
+        const indef = rexW ? 0x8000000000000000n : 0x80000000n;
+        let out: bigint;
+        if (Number.isNaN(f)) out = indef;
+        else {
+          const iv = opcode === 0x2C ? Math.trunc(f) : roundHalfEven(f);
+          const maxI = rexW ? 9223372036854775807 : 2147483647;
+          const minI = rexW ? -9223372036854775808 : -2147483648;
+          out = (iv > maxI || iv < minI) ? indef : BigInt.asUintN(rexW ? 64 : 32, BigInt(iv));
+        }
+        this.setRegSize(di, out, rexW ? 8 : 4, rexW === 1);
         this.logCmd(isSd ? (opcode === 0x2C ? 'vcvttsd2si' : 'vcvtsd2si') : (opcode === 0x2C ? 'vcvttss2si' : 'vcvtss2si'), `${REG64[di]}, ${dstName}`);
       }
       this.steps++; return done;
@@ -755,21 +781,22 @@ export class X64CPU {
     try {
       let rex = 0; let prefix66=false; let repPrefix = 0;
       while (true) {
-        const b = this.readU8(Number(this.rip&0xFFFFFFFFn));
+        const b = this.readU8(Number(this.rip));
         if (b >= 0x40 && b <= 0x4F) { rex = b; this.fetchU8(); continue; }
-        if (b === 0x66) { prefix66=true; this.fetchU8(); continue; }
-        if (b === 0xF0) { this.fetchU8(); continue; } // LOCK (sem efeito single-thread)
-        if (b === 0x64 || b === 0x65) { this.segBase = TEB_BASE_VA; this.fetchU8(); continue; } // FS/GS -> TEB (como cpu.ts)
-        if (b === 0xF2 || b === 0xF3) { repPrefix = b; this.fetchU8(); continue; }
-        if (b === 0x67) { this.fetchU8(); continue; } // address-size: ignorado (endereçamento 64-bit; ops 32-bit já zeram a extensão)
-        if (b === 0x26 || b===0x2E||b===0x36||b===0x3E) { this.fetchU8(); continue; }
+        // REX só vale imediatamente antes do opcode: qualquer outro prefixo depois dele o invalida (SDM).
+        if (b === 0x66) { rex = 0; prefix66=true; this.fetchU8(); continue; }
+        if (b === 0xF0) { rex = 0; this.fetchU8(); continue; } // LOCK (sem efeito single-thread)
+        if (b === 0x64 || b === 0x65) { rex = 0; this.segBase = TEB_BASE_VA; this.fetchU8(); continue; } // FS/GS -> TEB (como cpu.ts)
+        if (b === 0xF2 || b === 0xF3) { rex = 0; repPrefix = b; this.fetchU8(); continue; }
+        if (b === 0x67) { rex = 0; this.fetchU8(); continue; } // address-size: ignorado (endereçamento 64-bit; ops 32-bit já zeram a extensão)
+        if (b === 0x26 || b===0x2E||b===0x36||b===0x3E) { rex = 0; this.fetchU8(); continue; }
         break;
       }
       const rexW = (rex>>3)&1; const rexR=(rex>>2)&1; const rexX=(rex>>1)&1; const rexB=rex&1;
       const rexPresent = rex !== 0;
       // Prefixo VEX (C4/C5): em x64, LES/LDS são inválidos — C4/C5 são VEX.
       {
-        const peek = this.readU8(Number(this.rip & 0xFFFFFFFFn));
+        const peek = this.readU8(Number(this.rip));
         if (peek === 0xC4 || peek === 0xC5) return this.stepVex(peek);
       }
       const op = this.fetchU8();
@@ -778,8 +805,25 @@ export class X64CPU {
       const rmIndex = (v:number)=> (v + (rexB?8:0));
       const done = {kind:'running'} as const;
 
-      if (op === 0x90) { this.logCmd('nop',''); this.steps++; return done; }
-      if (op >= 0x91 && op <= 0x97) { const r = rmIndex(op - 0x90); const a = this.getReg(0); this.setRegSize(0, this.getReg(r), opSize, rexPresent); this.setRegSize(r, a, opSize, rexPresent); this.logCmd('xchg', `${REG64[0]}, ${REG64[r]}`); this.steps++; return done; }
+      if (op === 0x9C) { this.push64(this.eflags | 2n); this.logCmd('pushfq',''); this.steps++; return done; }
+      if (op === 0x9D) {
+        const v = this.pop64();
+        this.eflags = v | 2n;
+        this.cf = (v & 1n) === 1n; this.pf = ((v >> 2n) & 1n) === 1n; this.af = ((v >> 4n) & 1n) === 1n;
+        this.zf = ((v >> 6n) & 1n) === 1n; this.sf = ((v >> 7n) & 1n) === 1n; this.of = ((v >> 11n) & 1n) === 1n; // DF vive só em eflags (lido via F_DF nas string ops)
+        this.logCmd('popfq',''); this.steps++; return done;
+      }
+      if (op === 0xC9) { this.regs[4] = this.regs[5]; this.regs[5] = this.pop64(); this.logCmd('leave',''); this.steps++; return done; }
+      if (op >= 0xA0 && op <= 0xA3) { // MOV moffs (addr64; prefixo 67 ignorado como no resto da engine)
+        const addr = Number(this.fetchU64());
+        if (op === 0xA0) this.setRegSize(0, BigInt(this.readU8(addr)), 1, rexPresent);
+        else if (op === 0xA1) this.setRegSize(0, opSize === 8 ? this.readU64(addr) : opSize === 2 ? BigInt(this.readU16(addr)) : BigInt(this.readU32(addr) >>> 0), opSize, rexPresent);
+        else if (op === 0xA2) this.writeU8(addr, Number(this.getRegSize(0, 1, rexPresent)));
+        else { const v = this.getRegSize(0, opSize, rexPresent); if (opSize === 8) this.writeU64(addr, v); else if (opSize === 2) this.writeU16(addr, Number(v)); else this.writeU32(addr, Number(v) >>> 0); }
+        this.logCmd('mov.moffs', `0x${addr.toString(16)}`); this.steps++; return done;
+      }
+      if (op === 0x90 && !rexB) { this.logCmd('nop',''); this.steps++; return done; }
+      if (op === 0x90 || (op >= 0x91 && op <= 0x97)) { const r = op === 0x90 ? 8 : rmIndex(op - 0x90); const a = this.getReg(0); this.setRegSize(0, this.getReg(r), opSize, rexPresent); this.setRegSize(r, a, opSize, rexPresent); this.logCmd('xchg', `${REG64[0]}, ${REG64[r]}`); this.steps++; return done; }
       if (op === 0x98 || op === 0x99) { // CBW/CWDE/CDQE (98) e CWD/CDQ/CQO (99): extensão de sinal
         const srcSize = op === 0x98 ? (opSize === 8 ? 4 : opSize === 4 ? 2 : 1) : opSize;
         const src = this.getRegSize(0, srcSize, rexPresent);
@@ -842,7 +886,7 @@ export class X64CPU {
           else if (m === 0xFD) { setSt(0, st(0) * Math.pow(2, Math.trunc(st(1)))); this.logCmd('fscale', ''); }
           else if (m === 0xFE) { setSt(0, Math.sin(st(0))); this.logCmd('fsin', ''); }
           else if (m === 0xFF) { setSt(0, Math.cos(st(0))); this.logCmd('fcos', ''); }
-          else { this.logCmd('db', `0xD9 (modrm=${hex32(m)} undecoded)`); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode D9 /${reg} modrm=${hex32(m)} not implemented`); this.halted=true; this.haltReason=`unsupported x64 D9 ${hex32(m)}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip&0xFFFFFFFFn)>>>0} as any; }
+          else { this.logCmd('db', `0xD9 (modrm=${hex32(m)} undecoded)`); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode D9 /${reg} modrm=${hex32(m)} not implemented`); this.halted=true; this.haltReason=`unsupported x64 D9 ${hex32(m)}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip)} as any; }
           this.steps++; return done;
         }
         const t = this.decodeRm(mod, rm, rexB, rexX);
@@ -873,7 +917,7 @@ export class X64CPU {
           this.writeRm(t, BigInt(this.x87cw >>> 0), 2, rexPresent);
           this.logCmd('fnstcw', '[mem16]');
         } else {
-          this.logCmd('db', `0xD9 /${reg} (undecoded)`); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode D9 /${reg} not implemented`); this.halted=true; this.haltReason=`unsupported x64 D9 /${reg}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip&0xFFFFFFFFn)>>>0} as any;
+          this.logCmd('db', `0xD9 /${reg} (undecoded)`); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode D9 /${reg} not implemented`); this.halted=true; this.haltReason=`unsupported x64 D9 /${reg}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip)} as any;
         }
         this.steps++; return done;
       }
@@ -950,7 +994,7 @@ export class X64CPU {
           this.mem.writeU8(a + 9, v < 0 ? 0x80 : 0);
         };
         const arithMem = (a: number, b: number): number => reg === 0 ? a + b : reg === 1 ? a * b : reg === 4 ? a - b : reg === 5 ? b - a : reg === 6 ? a / b : b / a;
-        const unsupportedHere = (): any => { this.logCmd('db', `0x${op.toString(16)} (undecoded)`); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode ${op.toString(16).toUpperCase()} modrm=${hex32(m)} not implemented`); this.halted=true; this.haltReason=`unsupported x64 ${op.toString(16).toUpperCase()} ${hex32(m)}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip&0xFFFFFFFFn)>>>0} as any; };
+        const unsupportedHere = (): any => { this.logCmd('db', `0x${op.toString(16)} (undecoded)`); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode ${op.toString(16).toUpperCase()} modrm=${hex32(m)} not implemented`); this.halted=true; this.haltReason=`unsupported x64 ${op.toString(16).toUpperCase()} ${hex32(m)}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip)} as any; };
         if (mod === 3) {
           const i = rm;
           if (op === 0xDA) { // FCMOVB/E/BE/U ST(i) + FUCOMP ST(1) (E9)
@@ -1181,7 +1225,7 @@ export class X64CPU {
           if (iter >= maxIter) {
             this.recordFault('string_op_limit', this.lastRip, `string op ${name} excedeu ${maxIter} iteracoes`);
             this.halted = true; this.haltReason = 'string_op_limit';
-            return {kind:'fault', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip&0xFFFFFFFFn)>>>0, faultKind:'string_op_limit'} as any;
+            return {kind:'fault', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip), faultKind:'string_op_limit'} as any;
           }
         } while (true);
         this.logCmd((repPrefix ? 'rep ' : '') + name, `size=${size} n=${iter}`); this.steps++; return done;
@@ -1302,11 +1346,11 @@ export class X64CPU {
         const {mod,reg,rm}=this.modrm(); const t=this.decodeRm(mod,rm,rexB,rexX);
         const imm: bigint = op === 0x6B
           ? BigInt(this.fetchI8())
-          : prefix66 ? signExtendBig(BigInt(this.fetchU16()), 2) : signExtendBig(BigInt(this.fetchU32()), 4);
-        const srcVal = signExtendBig(this.readRm(t, opSize, rexPresent), opSize);
+          : prefix66 ? signBigVal(BigInt(this.fetchU16()), 2) : signBigVal(BigInt(this.fetchU32()), 4);
+        const srcVal = signBigVal(this.readRm(t, opSize, rexPresent), opSize);
         const wide = srcVal * imm;
         const res = wide & maskBig(opSize);
-        const overflow = signExtendBig(res, opSize) !== wide;
+        const overflow = signBigVal(res, opSize) !== wide;
         this.setRegSize(doReg(reg), res, opSize, rexPresent);
         this.syncFlag(F_CF, overflow, (x) => { this.cf = x; });
         this.syncFlag(F_OF, overflow, (x) => { this.of = x; });
@@ -1338,6 +1382,14 @@ export class X64CPU {
         this.steps++; return done;
       }
 
+      // ---------- POP r/m (8F /0) ----------
+      if (op === 0x8F) {
+        const {mod,reg,rm}=this.modrm(); const t=this.decodeRm(mod,rm,rexB,rexX);
+        if (reg !== 0) return this.faultUnsupported(`x64 8F /${reg} inválido (#UD)`);
+        const v=this.pop64(); this.writeRm(t, v, opSize, rexPresent);
+        this.logCmd('pop', mod===3?REG64[rmIndex(rm)]:'[mem]'); this.steps++; return done;
+      }
+
       // ---------- FE/FF ----------
       if (op === 0xFE || op === 0xFF) {
         const size = op === 0xFE ? 1 : opSize;
@@ -1354,15 +1406,15 @@ export class X64CPU {
         if (op === 0xFF && reg === 2) { // call r/m64
           const target=this.readRm64T(t); this.push64(this.rip); this.rip=target;
           this.logCmd('call',`[${hex64(target)}]`);
-          const imp=this.thunkMap.get(Number(target&0xFFFFFFFFn)>>>0);
-          if(imp) return {kind:'hle_call', import:imp, returnAddress:Number(this.readU64(Number(this.regs[4]&0xFFFFFFFFn))&0xFFFFFFFFn)>>>0};
+          const imp=this.thunkMap.get(Number(target));
+          if(imp) return {kind:'hle_call', import:imp, returnAddress:Number(this.readU64(Number(this.regs[4])))};
           this.steps++; return done;
         }
         if (op === 0xFF && reg === 4) { // jmp r/m64
           const target=this.readRm64T(t); this.rip=target;
           this.logCmd('jmp',`[${hex64(target)}]`);
-          const imp=this.thunkMap.get(Number(target&0xFFFFFFFFn)>>>0);
-          if(imp) return {kind:'hle_call', import:imp, returnAddress:Number(this.readU64(Number(this.regs[4]&0xFFFFFFFFn))&0xFFFFFFFFn)>>>0};
+          const imp=this.thunkMap.get(Number(target));
+          if(imp) return {kind:'hle_call', import:imp, returnAddress:Number(this.readU64(Number(this.regs[4])))};
           this.steps++; return done;
         }
         if (op === 0xFF && reg === 6) { const v=this.readRm64T(t); this.push64(v); this.logCmd('push',mod===3?REG64[rmIndex(rm)]:'[mem]'); this.steps++; return done; }
@@ -1388,11 +1440,11 @@ export class X64CPU {
           const accSize = size === 1 ? 2 : size;
           const accMask = maskBig(accSize);
           const aRaw = this.getRegSize(0, size === 1 ? 1 : size, rexPresent);
-          const a = signed ? signExtendBig(aRaw, size) : aRaw;
-          const b = signed ? signExtendBig(v, size) : v;
-          const wide = signed ? u64n(a * b) & maskBig(16) : a * b;
+          const a = signed ? signBigVal(aRaw, size) : aRaw;
+          const b = signed ? signBigVal(v, size) : v;
+          const wide = a * b;
           const wideMasked = wide & maskBig(accSize >= 8 ? 16 : accSize * 2);
-          const overflow = signed ? signExtendBig(wideMasked & accMask, accSize) !== (size === 1 ? signExtendBig(wideMasked & 0xFFFFn, 2) : signExtendBig(wideMasked, accSize)) : false;
+          const overflow = signed ? signBigVal(wide & accMask, accSize) !== wide : false;
           let cfOf: boolean;
           if (size === 1) {
             this.setRegSize(0, wideMasked, 2, rexPresent);
@@ -1420,14 +1472,23 @@ export class X64CPU {
           if ((v & m) === 0n) {
             this.recordFault('divide_error', this.lastRip, '#DE divisão por zero (div/idiv)');
             this.halted = true; this.haltReason = 'divide_error';
-            return {kind:'fault', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip&0xFFFFFFFFn)>>>0, faultKind:'divide_error'} as any;
+            return {kind:'fault', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip), faultKind:'divide_error'} as any;
           }
           let dividend: bigint; let divisor: bigint;
-          if (size === 1) { dividend = this.getRegSize(0, 2, rexPresent); divisor = signed ? signExtendBig(v, 1) : v; }
-          else if (size === 8) { dividend = (this.regs[2] << 64n) | this.regs[0]; divisor = signed ? signExtendBig(v, 8) : v; if (signed) dividend = (this.regs[2] & (1n<<63n)) ? dividend - (1n << 128n) : dividend; }
-          else { dividend = (this.getRegSize(2, size, rexPresent) << BigInt(size * 8)) | this.getRegSize(0, size, rexPresent); divisor = signed ? signExtendBig(v, size) : v; if (signed && size < 8) dividend = signExtendBig(dividend & maskBig(size * 2), size * 2); }
+          if (size === 1) { dividend = signBigVal(this.getRegSize(0, 2, rexPresent), 2); divisor = signed ? signBigVal(v, 1) : v; }
+          else if (size === 8) { dividend = (this.regs[2] << 64n) | this.regs[0]; divisor = signed ? signBigVal(v, 8) : v; if (signed) dividend = (this.regs[2] & (1n<<63n)) ? dividend - (1n << 128n) : dividend; }
+          else { dividend = (this.getRegSize(2, size, rexPresent) << BigInt(size * 8)) | this.getRegSize(0, size, rexPresent); divisor = signed ? signBigVal(v, size) : v; if (signed && size < 8) dividend = signBigVal(dividend & maskBig(size * 2), size * 2); }
           let q: bigint; let r: bigint;
-          if (signed) { q = dividend / divisor; r = dividend % divisor; } else { q = dividend / divisor; r = dividend % divisor; }
+          q = dividend / divisor; r = dividend % divisor;
+          {
+            const qMin = signed ? -(1n << BigInt(size * 8 - 1)) : 0n;
+            const qMax = signed ? (1n << BigInt(size * 8 - 1)) - 1n : (1n << BigInt(size * 8)) - 1n;
+            if (q < qMin || q > qMax) {
+              this.recordFault('divide_error', this.lastRip, '#DE overflow de quociente (div/idiv)');
+              this.halted = true; this.haltReason = 'divide_error';
+              return {kind:'fault', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip), faultKind:'divide_error'} as any;
+            }
+          }
           if (size === 1) { this.setRegSize(0, q, 1, rexPresent); this.regs[4] = (this.regs[4] & ~(0xFFn << 8n)) | ((r & 0xFFn) << 8n); /* resto -> AH (implícito, nao SPL) */ }
           else { this.setRegSize(0, q, size, rexPresent); this.setRegSize(2, r, size, rexPresent); }
           this.logCmd(signed ? 'idiv' : 'div', mod===3?REG64[rmIndex(rm)]:'[mem]'); this.steps++; return done;
@@ -1464,10 +1525,10 @@ export class X64CPU {
         }
         if (op2 === 0xAF) { // imul reg, r/m
           const {mod,reg,rm}=this.modrm(); const t=this.decodeRm(mod,rm,rexB,rexX);
-          const v=signExtendBig(this.readRm(t, opSize, rexPresent), opSize);
-          const a=signExtendBig(this.getRegSize(doReg(reg), opSize, rexPresent), opSize);
+          const v=signBigVal(this.readRm(t, opSize, rexPresent), opSize);
+          const a=signBigVal(this.getRegSize(doReg(reg), opSize, rexPresent), opSize);
           const wide=a*v; const res=wide & maskBig(opSize);
-          const overflow = signExtendBig(res, opSize) !== wide;
+          const overflow = signBigVal(res, opSize) !== wide;
           this.setRegSize(doReg(reg), res, opSize, rexPresent);
           this.syncFlag(F_CF, overflow, (x) => { this.cf = x; });
           this.syncFlag(F_OF, overflow, (x) => { this.of = x; });
@@ -1517,7 +1578,13 @@ export class X64CPU {
         if (op2 === 0xA3 || op2 === 0xAB || op2 === 0xB3 || op2 === 0xBB) { // bt/bts/btr/btc r/m, reg
           const {mod,reg,rm}=this.modrm(); const t=this.decodeRm(mod,rm,rexB,rexX);
           const idx = Number(this.getRegSize(doReg(reg), opSize, rexPresent));
-          const bit = idx & (opSize * 8 - 1);
+          let bit = idx & (opSize * 8 - 1);
+          if (mod !== 3) {
+            // Memória: offset além do operando endereça byte (idx/8) + bit (idx%8) — SDM BT.
+            const byteOff = Math.floor(idx / 8);
+            if (byteOff) { (t as { addr: number }).addr += byteOff; (t as { fullAddr: bigint }).fullAddr += BigInt(byteOff); }
+            bit = idx & 7;
+          }
           const v = this.readRm(t, opSize, rexPresent);
           const bitVal = ((v >> BigInt(bit)) & 1n) === 1n;
           this.syncFlag(F_CF, bitVal, (x) => { this.cf = x; });
@@ -1531,8 +1598,14 @@ export class X64CPU {
         }
         if (op2 === 0xBA) { // bt/bts/btr/btc r/m, imm8 (/4-/7)
           const {mod,reg,rm}=this.modrm(); const t=this.decodeRm(mod,rm,rexB,rexX);
-          const imm=this.fetchU8(); const bit = imm & (opSize * 8 - 1);
+          const imm=this.fetchU8();
           if (reg < 4) return this.faultUnsupported(`x64 0F BA /${reg} inválido (#UD)`);
+          let bit = imm & (opSize * 8 - 1);
+          if (mod !== 3) {
+            const byteOff = Math.floor(imm / 8);
+            if (byteOff) { (t as { addr: number }).addr += byteOff; (t as { fullAddr: bigint }).fullAddr += BigInt(byteOff); }
+            bit = imm & 7;
+          }
           const v=this.readRm(t, opSize, rexPresent);
           const bitVal=((v >> BigInt(bit)) & 1n) === 1n;
           this.syncFlag(F_CF, bitVal, (x) => { this.cf = x; });
@@ -1576,7 +1649,7 @@ export class X64CPU {
             this.setRegSize(0, tsc & 0xFFFFFFFFn, 4, rexPresent); this.setRegSize(2, (tsc >> 32n) & 0xFFFFFFFFn, 4, rexPresent); this.setRegSize(1, 0n, 4, rexPresent);
             this.logCmd('rdtscp', ''); this.steps++; return done;
           }
-          this.logCmd('0f01', hex32(m) + ' (undecoded)'); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode 0F 01 ${hex32(m)} not implemented`); this.halted=true; this.haltReason=`unsupported x64 0F 01 ${hex32(m)}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip&0xFFFFFFFFn)>>>0} as any;
+          this.logCmd('0f01', hex32(m) + ' (undecoded)'); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode 0F 01 ${hex32(m)} not implemented`); this.halted=true; this.haltReason=`unsupported x64 0F 01 ${hex32(m)}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip)} as any;
         }
         // ---------- SSE/SSE2: escalar, lógica, aritmética, cmp, shuf, ucomi, cvt, pand/por ----------
         {
@@ -1625,13 +1698,13 @@ export class X64CPU {
             const di=doReg(reg); const dst=this.xmm[di];
             const isPD = prefix66;
             if (op2 === 0x12) {
-              if (mod === 3) { this.xmm[di] = (dst & ~0xFFFFFFFF00000000n) | ((this.read128(t) & 0xFFFFFFFFn) << 32n); this.logCmd('movhlps', `xmm${di}, ${rmName(mod,rm)}`); }
+              if (mod === 3) { this.xmm[di] = (dst & ~0xFFFFFFFF00000000n) | (this.read128(t) & 0xFFFFFFFF00000000n); this.logCmd('movhlps', `xmm${di}, ${rmName(mod,rm)}`); }
               else { this.xmm[di] = (dst & ~mask64) | (this.readU64(memAddr) & mask64); this.logCmd(isPD ? 'movlpd' : 'movlps', `xmm${di}, ${rmName(mod,rm)}`); }
             } else if (op2 === 0x13) {
               this.writeU64(memAddr, dst & mask64);
               this.logCmd(isPD ? 'movlpd' : 'movlps', `${rmName(mod,rm)}, xmm${di}`);
             } else if (op2 === 0x16) {
-              if (mod === 3) { this.xmm[di] = (dst & ~0xFFFFFFFFn) | ((this.read128(t) >> 32n) & 0xFFFFFFFFn); this.logCmd('movlhps', `xmm${di}, ${rmName(mod,rm)}`); }
+              if (mod === 3) { this.xmm[di] = (dst & ~0xFFFFFFFF00000000n) | (this.read128(t) & 0xFFFFFFFFn); this.logCmd('movlhps', `xmm${di}, ${rmName(mod,rm)}`); }
               else { this.xmm[di] = (dst & mask64) | ((this.readU64(memAddr) & mask64) << 64n); this.logCmd(isPD ? 'movhpd' : 'movhps', `xmm${di}, ${rmName(mod,rm)}`); }
             } else {
               this.writeU64(memAddr, (dst >> 64n) & mask64);
@@ -1639,12 +1712,24 @@ export class X64CPU {
             }
             this.steps++; return done;
           }
-          if (op2 === 0x70) { // PSHUFD (66) / PSHUFHW (F3) / PSHUFLW (F2) / PSHUFW
+          if (op2 === 0x70) { // PSHUFD (66) / PSHUFHW (F3) / PSHUFLW (F2) / PSHUFW (sem prefixo, MMX 64-bit)
             const {mod,reg,rm}=this.modrm(); const t=this.decodeRm(mod,rm,rexB,rexX);
             const imm=this.fetchU8();
             const di=doReg(reg); const src=this.read128(t);
+            const word = (v: bigint, i: number): bigint => (v >> BigInt(i * 16)) & 0xFFFFn;
             let res=0n;
-            for (let i=0;i<4;i++) res |= lane32(src,(imm>>(i*2))&3) << BigInt(i*32);
+            if (prefix66) {
+              for (let i=0;i<4;i++) res |= lane32(src,(imm>>(i*2))&3) << BigInt(i*32);
+            } else if (repPrefix===0xF3) { // PSHUFHW: só a metade alta, seletores imm[7:4]
+              res = src & 0xFFFFFFFFFFFFFFFFn;
+              for (let i=0;i<4;i++) res |= word(src, 4 + ((imm >> (4 + i * 2)) & 3)) << BigInt((4 + i) * 16);
+            } else if (repPrefix===0xF2) { // PSHUFLW: só a metade baixa, seletores imm[3:0]
+              res = src & ~0xFFFFFFFFFFFFFFFFn;
+              for (let i=0;i<4;i++) res |= word(src, (imm >> (i * 2)) & 3) << BigInt(i * 16);
+            } else { // PSHUFW: words do operando MMX de 64 bits nos 4 words baixos
+              res = 0n;
+              for (let i=0;i<4;i++) res |= word(src, (imm >> (i * 2)) & 3) << BigInt(i * 16);
+            }
             this.xmm[di]=res & mask128;
             this.logCmd(prefix66?'pshufd':repPrefix===0xF3?'pshufhw':repPrefix===0xF2?'pshuflw':'pshufw', `xmm${di}, ${rmName(mod,rm)}, ${imm}`);
             this.steps++; return done;
@@ -1875,7 +1960,7 @@ export class X64CPU {
             const {mod,reg,rm}=this.modrm(); const t=this.decodeRm(mod,rm,rexB,rexX);
             const di=doReg(reg);
             const srcSize=rexW?8:4;
-            const v=signExtendBig(this.readRm(t, srcSize, rexPresent), srcSize);
+            const v=signBigVal(this.readRm(t, srcSize, rexPresent), srcSize);
             if (repPrefix===0xF2) {
               this.xmm[di]=(this.xmm[di] & ~mask64) | bitsFromF64(Number(v));
               this.logCmd('cvtsi2sd', `xmm${di}, ${mod===3?REG64[rmIndex(rm)]:'[mem]'}`);
@@ -1944,8 +2029,8 @@ export class X64CPU {
             const di=doReg(reg); const src=this.read128(t);
             let mask=0n;
             if (op2===0xD7) { for (let i=0;i<16;i++) if (((src>>BigInt(i*8))&0x80n)!==0n) mask|=1n<<BigInt(i); }
-            else if (prefix66) { for (let i=0;i<2;i++) if (f64FromBits(lane64(src,i))<0) mask|=1n<<BigInt(i); }
-            else { for (let i=0;i<4;i++) if (f32FromBits(Number(lane32(src,i)))<0) mask|=1n<<BigInt(i); }
+            else if (prefix66) { for (let i=0;i<2;i++) if (((lane64(src,i) >> 63n) & 1n) === 1n) mask|=1n<<BigInt(i); }
+            else { for (let i=0;i<4;i++) if (((lane32(src,i) >> 31n) & 1n) === 1n) mask|=1n<<BigInt(i); }
             this.setRegSize(di, mask, opSize, rexPresent);
             this.logCmd(op2===0xD7?'pmovmskb':prefix66?'movmskpd':'movmskps', `${REG64[di]}, ${rmName(mod,rm)}`);
             this.steps++; return done;
@@ -2029,7 +2114,7 @@ export class X64CPU {
             this.logCmd('stmxcsr', mod===3?REG64[rmIndex(rm)]:'[mem]'); this.steps++; return done;
           }
           if (reg === 7) { this.logCmd('clflush', mod===3?REG64[rmIndex(rm)]:'[mem]'); this.steps++; return done; }
-          this.logCmd('0fae', `/reg=${reg} (undecoded)`); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode 0F AE /${reg} not implemented`); this.halted=true; this.haltReason=`unsupported x64 0F AE /${reg}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip&0xFFFFFFFFn)>>>0} as any;
+          this.logCmd('0fae', `/reg=${reg} (undecoded)`); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode 0F AE /${reg} not implemented`); this.halted=true; this.haltReason=`unsupported x64 0F AE /${reg}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip)} as any;
         }
         if (op2 >= 0x90 && op2 <= 0x9F) { // setcc r/m8
           const {mod,reg,rm}=this.modrm(); const t=this.decodeRm(mod,rm,rexB,rexX);
@@ -2084,7 +2169,7 @@ export class X64CPU {
             }
             this.steps++; return done;
           }
-          this.logCmd('0f',`c7 /${reg} (undecoded)`); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode 0F C7 /${reg} not implemented`); this.halted=true; this.haltReason=`unsupported x64 0F C7 /${reg}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip&0xFFFFFFFFn)>>>0} as any;
+          this.logCmd('0f',`c7 /${reg} (undecoded)`); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode 0F C7 /${reg} not implemented`); this.halted=true; this.haltReason=`unsupported x64 0F C7 /${reg}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip)} as any;
         }
         if (op2 === 0xC0 || op2 === 0xC1) { // xadd r/m, reg (0F C0/C1)
           const size = op2 === 0xC0 ? 1 : opSize;
@@ -2096,9 +2181,8 @@ export class X64CPU {
           this.setRegSize(doReg(reg), rmVal, size, rexPresent);
           this.logCmd('xadd',`${mod===3?REG64[rmIndex(rm)]:'[mem]'}, ${REG64[doReg(reg)]}`); this.steps++; return done;
         }
-        if (op2 >= 0xC8 && op2 <= 0xCF) { // BSWAP reg (0F C8+rd, mod=3; registrador no campo r/m)
-          const {mod,reg,rm}=this.modrm(); void reg;
-          const idx = rmIndex(rm);
+        if (op2 >= 0xC8 && op2 <= 0xCF) { // BSWAP reg (0F C8+rd — registrador só no opcode, SEM ModRM)
+          const idx = rmIndex(op2 - 0xC8);
           const size = rexW ? 8 : opSize === 2 ? 2 : 4;
           const v = this.getRegSize(idx, size, rexPresent);
           let res = 0n;
@@ -2111,22 +2195,22 @@ export class X64CPU {
           this.logCmd('syscall','');
           this.recordFault('unsupported_instruction', this.lastRip, 'x64 SYSCALL (0F 05) não implementado');
           this.halted=true; this.haltReason='unsupported x64 SYSCALL (0F 05)';
-          return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip&0xFFFFFFFFn)>>>0} as any;
+          return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip)} as any;
         }
-        this.logCmd('0f',hex32(op2)+' (undecoded)'); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode 0F ${hex32(op2)} not implemented`); this.halted=true; this.haltReason=`unsupported x64 0F ${hex32(op2)}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip&0xFFFFFFFFn)>>>0} as any;
+        this.logCmd('0f',hex32(op2)+' (undecoded)'); this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode 0F ${hex32(op2)} not implemented`); this.halted=true; this.haltReason=`unsupported x64 0F ${hex32(op2)}`; return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip)} as any;
       }
 
       // undecoded: register as memory/command decipher finding
       this.logCmd('db',hex32(op));
       this.recordFault('unsupported_opcode', this.lastRip, `x64 opcode ${hex32(op)} not implemented`);
       this.halted=true; this.haltReason=`unsupported x64 opcode ${hex32(op)}`;
-      return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip&0xFFFFFFFFn)>>>0} as any;
+      return {kind:'error', message:this.haltReason, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip)} as any;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       const kind = e instanceof MemoryFaultError ? e.faultKind : (msg.includes('não mapeado')||msg.includes('Unmapped') ? 'unmapped_memory' : 'cpu_error');
       this.recordFault(kind, this.lastRip, msg);
       this.halted=true; this.haltReason=msg;
-      return {kind:'fault', message:msg, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip&0xFFFFFFFFn)>>>0, faultKind:kind} as any;
+      return {kind:'fault', message:msg, eip:Number(this.lastRip&0xFFFFFFFFn)>>>0, rip:Number(this.lastRip), faultKind:kind} as any;
     }
   }
 }

@@ -3,7 +3,7 @@ import type { AppApi } from '../types';
 import { APPS } from '../data/apps';
 import { executarVl } from '../os/vlInterpreter';
 import { runVessieScript } from '../os/vessieScript';
-import { loadTerminalFs, saveTerminalFs, type VNode } from '../os/sharedFs';
+import { loadTerminalFs, saveTerminalFs, FS_CHANGED_EVENT, type VNode } from '../os/sharedFs';
 import '../styles/terminal-full.css';
 
 /* ================= Terminal completo (portado do legado JS/apps/terminal) =================
@@ -191,8 +191,8 @@ export function TerminalFull({ api }: { api: AppApi }) {
       const next = loadTerminalFs(userName);
       if (next && JSON.stringify(next) !== JSON.stringify(fsRef.current)) setFs(next);
     };
-    window.addEventListener('vessieos:fs-changed', onFsChanged);
-    return () => window.removeEventListener('vessieos:fs-changed', onFsChanged);
+    window.addEventListener(FS_CHANGED_EVENT, onFsChanged);
+    return () => window.removeEventListener(FS_CHANGED_EVENT, onFsChanged);
   }, [userName]);
 
   const promptText = `${promptPath(cwd)}>`;

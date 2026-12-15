@@ -1,6 +1,6 @@
 # VessieOS
 
-> **VessieOS 2.0 — reconstruído em React + Vite + TypeScript.** O shell (boot → login → desktop, janelas arrastáveis/redimensionáveis, taskbar, Menu Iniciar, notificações) é uma aplicação React tipada em `src/`; o JavaScript/CSS vanilla anterior ficou arquivado nas pastas `JS/`, `CSS/`, `HTML/` e `systems/` (não entra no bundle). Rode com `npm install && npm run dev`.
+> **VessieOS 2.0 — reconstruído em React + Vite + TypeScript.** O shell (boot → login → desktop, janelas arrastáveis/redimensionáveis, taskbar, Menu Iniciar, notificações) é uma aplicação React tipada em `src/`; as pastas do legado vanilla (`JS/`, `CSS/`, `HTML/`, `systems/`) foram removidas — resta um único `index.html`. Rode com `npm install && npm run dev`.
 
 Sistema operacional web — desktop completo no navegador, com janelas arrastáveis, apps, IA local via LM Studio e hospedagem 100% estática, pronta para o **GitHub Pages**.
 
@@ -8,10 +8,10 @@ Sistema operacional web — desktop completo no navegador, com janelas arrastáv
 
 - 🖥️ **Desktop completo** — janelas arrastáveis, taskbar, menu iniciar, notificações
 - 🤖 **IA integrada (LM Studio)** — chat com streaming, conectado a um modelo rodando localmente
-- 💬 **Discord** — integração via OAuth2 (API v10, sem webhooks)
+- 💬 **Discord** — chat local + conexão opcional via OAuth implicit (sem segredo no navegador)
 - 👥 **Rede social** — posts, comentários, curtidas e seguidores
 - 🎮 **Game Hub** — coletor automático de jogos com fallback de proxy
-- 📡 **Modo offline** — Service Worker com cache e sincronização automática
+- 📡 **Sem Service Worker** — app não é instalável/offline (limitação do Pages, ver matriz)
 - 📱 **Responsivo** — funciona de telas pequenas a ultra-wide
 
 ## 🚀 Começando
@@ -27,9 +27,9 @@ npm run build      # gera dist/ (typecheck + bundle de produção)
 npm run preview    # serve o dist/ localmente
 ```
 
-> Estrutura nova: `index.html` (entry do Vite) → `src/main.tsx` → `src/App.tsx` (window manager) + `src/components/` (Desktop, Taskbar, StartMenu, Notifications, WindowFrame, BootLogin) + `src/apps/` (Explorador, Terminal, Vessie IA, Game Hub, Configurações, etc.) + `src/data/apps.tsx` (catálogo portado de `JS/core/main.js`). Requer Node 20.19+ ou 22.12+.
+> Estrutura nova: `index.html` (entry do Vite) → `src/main.tsx` → `src/App.tsx` (window manager) + `src/components/` (Desktop, Taskbar, StartMenu, Notifications, WindowFrame, BootLogin) + `src/apps/` (Explorador, Terminal, Vessie IA, Game Hub, Configurações, etc.) + `src/data/apps.tsx` (catálogo de apps). Requer Node 20.19+ ou 22.12+.
 
-> **Integração dos 20 subagents (legado → React):** cada domínio do legado vanilla foi portado para componentes React tipados — versões `*Full` em `src/apps/` (Explorador, Terminal, Vessie IA/LM Studio, Discord, Game Hub+coletor, Emulador EXE simulado, Configurações, Gerenciador de Tarefas, Browser, VessieLang Studio, VessieScript, Produtividade, Lojas, apps sistêmicos, Runtime .vl) registradas em `src/apps/index.tsx`; kernel em `src/os/` (`vfs.ts`, `vlInterpreter.ts`, `vessieScript.ts`, `coreServices.ts`, `appBridge.ts`, `runtimeInfo.ts`); widgets/palette/tray em `src/components/WidgetsSearch.tsx` (Ctrl+K); CSS restante do legado em `src/styles/ported/` (importado via `desktop-main.css`). Limitações honestas (atualização rodada 2): `.exe` executa parcialmente no Vessie PC Runtime (ver matriz de compatibilidade), OAuth do Discord usa fluxo implicit opcional (chat local), exemplos VessieLang J3/G5/FULL não rodam no interpretador B1, e Explorador/Terminal compartilham a mesma árvore (`os/sharedFs.ts`); o `vfs.ts` do kernel segue sem consumidor. Headers `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: credentialless` estão no `vite.config.ts` (dev/preview) para `crossOriginIsolated`/SharedArrayBuffer em jogos WASM/WebGPU — em hospedagem estática de produção, configure os mesmos headers no servidor; jogos em iframe próprio também têm ponte `postMessage` (`vessie:hello/info/save/load/notify/open-app/fullscreen/exit`) com o sistema operacional.
+> **Integração dos 20 subagents (legado → React):** cada domínio do legado vanilla foi portado para componentes React tipados — versões `*Full` em `src/apps/` (Explorador, Terminal, Vessie IA/LM Studio, Discord, Game Hub+coletor, Emulador EXE (runtime real parcial), Configurações, Gerenciador de Tarefas, Browser, VessieLang Studio, VessieScript, Produtividade, Lojas, apps sistêmicos, Runtime .vl) registradas em `src/apps/index.tsx`; kernel em `src/os/` (`vfs.ts`, `vlInterpreter.ts`, `vessieScript.ts`, `coreServices.ts`, `appBridge.ts`, `runtimeInfo.ts`); widgets/palette/tray em `src/components/WidgetsSearch.tsx` (Ctrl+K); CSS restante do legado em `src/styles/ported/` (importado via `desktop-main.css`). Limitações honestas (atualização rodada 2): `.exe` executa parcialmente no Vessie PC Runtime (ver matriz de compatibilidade), OAuth do Discord usa fluxo implicit opcional (chat local), exemplos VessieLang J3/G5/FULL não rodam no interpretador B1, e Explorador/Terminal compartilham a mesma árvore (`os/sharedFs.ts`); o `vfs.ts` do kernel segue sem consumidor. Headers `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: credentialless` estão no `vite.config.ts` (dev/preview) para `crossOriginIsolated`/SharedArrayBuffer em jogos WASM/WebGPU — em hospedagem estática de produção, configure os mesmos headers no servidor; jogos em iframe próprio também têm ponte `postMessage` (`vessie:hello/info/save/load/notify/open-app/fullscreen/exit`) com o sistema operacional.
 
 ### Publicar no GitHub Pages
 
@@ -37,35 +37,36 @@ npm run preview    # serve o dist/ localmente
 2. Em **Settings → Pages**, selecione a branch de publicação (ex.: `main`)
 3. O site fica em `https://<seu-usuario>.github.io/<repositorio>/`
 
-> O arquivo `.nojekyll` já está incluso, e todos os caminhos internos (Service Worker, callback de OAuth, assets) são relativos — o projeto funciona tanto na raiz de um domínio quanto em um subcaminho de projeto do GitHub Pages.
+> O arquivo `.nojekyll` já está incluso, e todos os caminhos internos (callback de OAuth na página Erro, assets, `wasm/`) são relativos — o projeto funciona tanto na raiz de um domínio quanto em um subcaminho de projeto do GitHub Pages.
 
-**Deploy automatizado (`.github/workflows/`):** push na `main` roda `deploy.yml` — `npm ci` → typecheck → build → publica `dist/` no GitHub Pages (em **Settings → Pages** escolha **GitHub Actions**). O `ci.yml` roda typecheck+build em todo push/PR sem publicar; o `dependabot.yml` abre PRs semanais de dependências. Para Cloudflare Pages/Netlify, o arquivo `public/_headers` já leva os headers COOP/COEP (crossOriginIsolated) e o cache dos assets.
+**Deploy automatizado (`.github/workflows/`):** push na `main` roda `deploy.yml` — `npm ci` → typecheck → `npm test` → build → verificação do artefato (`dist/wasm`) → publica `dist/` no GitHub Pages (em **Settings → Pages** escolha **GitHub Actions**). O `ci.yml` roda os mesmos gates em todo push/PR sem publicar; o `dependabot.yml` abre PRs semanais de dependências. Para Cloudflare Pages/Netlify, o arquivo `public/_headers` já leva os headers COOP/COEP (crossOriginIsolated) e o cache dos assets.
 
 ### Pontos de entrada
 
 | Arquivo | Descrição |
 |---|---|
-| `index.html` | Landing page — apresentação, features, status do sistema |
-| `VessieOS.html` | O sistema desktop completo (a "OS" em si) |
-| `HTML/systems/dashboard.html` | Dashboard de testes dos subsistemas |
-| `callback.html` | Callback de autenticação OAuth2 (Discord/GitHub) |
+| `index.html` | Entrada ÚNICA: SO React (`src/main.tsx`), frame do emulador (`?emu=1`) e página Erro/callback OAuth (`#access_token`/`?erro=`) |
+| `src/main.tsx` | Bootstrap com os três modos acima |
+| `Web Assembly/Biblioteca/` | Engine do PC Runtime (loader PE, CPUs x86/x64, HLE Win32, RetroTick) |
 
 ## 📁 Estrutura
 
 ```
 VessieOS/
-├── JS/
-│   ├── core/        → boot, storage, tema, gráficos, eventos
-│   ├── kernel/       → kernel do sistema, módulos, IA, executor
-│   └── modules/       → janelas, taskbar, menu iniciar, notificações
-├── CSS/
-│   ├── base/          → reset, layout, tema, responsividade
-│   └── components/    → estilos de cada componente da UI
-├── systems/
-│   ├── online/         → autenticação, sincronização, Service Worker
-│   ├── discord/         → integração Discord (OAuth2 + API v10)
-│   └── social/            → rede social
-└── docs/                    → guias detalhados (setup, arquitetura, status)
+├── index.html              → entrada única (SO / frame emu / Erro OAuth)
+├── src/
+│   ├── App.tsx             → shell (boot→login→desktop, janelas)
+│   ├── components/         → Desktop, Taskbar, StartMenu, WindowFrame…
+│   ├── apps/               → 33 apps (Explorador, Terminal, Game Hub, Emulador…)
+│   ├── os/                 → sharedFs, vlInterpreter, vessieScript, sanitizeHtml…
+│   ├── frame/              → host do emulador (iframe ?emu=1)
+│   └── styles/             → CSS por app/sistema
+├── Web Assembly/
+│   ├── Biblioteca/         → engine (loader PE, CPU x86/x64, Win32 HLE, RetroTick, WASM)
+│   └── scripts/            → testes Node + harness FNAF + wasm-sync
+├── public/                 → favicons, _headers, wasm/ (versionado)
+├── docs/                   → AUDIT, matriz de compatibilidade, registro de defeitos
+└── LICENSES/               → NOTICE de licenças/atribuições
 ```
 
 Para configuração de OAuth (Discord/GitHub), integração com LM Studio e mais detalhes de arquitetura, veja a pasta [`docs/`](docs/):

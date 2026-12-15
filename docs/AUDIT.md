@@ -156,6 +156,45 @@ manager/testes) somente leitura + inspeção direta. Implementado:
 
 ---
 
+## Rodada 5 — Auditoria extrema PC Runtime (2026-12-15)
+
+12 auditores + coordenador: **≈280 achados brutos → 48 causas-raiz** em
+`docs/defect-registry.md` (RC-01…RC-48, com severidade e status por grupo).
+Correções aplicadas nesta rodada (ver registro por ID): truncamentos de VA
+x64 (fetch/thunk/retorno, teste >4 GiB), sinal em IMUL/IDIV/CVTSI, BSWAP,
+BT-memória, POPCNT/RDTSC já existentes validados, grupos x86 80/F6/FE/86/
+LOOP/ENTER + `66` imm16 parcial + OF exato do ADC/SBB 8-bit + COMISS IEEE +
+CMOV/LEA, loader (teto de seções, VA<headers, reloc tipo×arch, delay-field 0,
+exports limitados), memória (quota total 2 GiB tipada, VirtualQuery >4 GiB),
+ABI (shadow-space `rsp+40` em 9 módulos, tabelas stdcall x86 em
+user32/gdi/tls-fls/unwind/sync/winsock/dxgi/d3d11, guarda x86 e alinhamento
+em callbacks/dll-entry/InitOnce), resolver (pin de carga, falha de DllMain →
+`ERROR_DLL_INIT_FAILED`, unload atômico, TLS callbacks attach/detach,
+forwarder de sistema, exports do exe), contratos (TerminateProcess real,
+GetStringType/LCMapString/GetFileType reais, CreateProcess honesto,
+VirtualQuery 48B x64, QPC/QPF NULL, SendMessage/TranslateMessage/
+SetWindowText/InvalidateRect, WM_SIZE, GetExitCode*, D3DCompiler E_FAIL,
+`wave*GetNumDevs`→0, CoInitialize S_FALSE/E_POINTER), DXGI/D3D11 vtables
+remapeadas à ordem real dos headers (Present/GetBuffer/GetDesc/ResizeBuffers,
+Factory, DeviceChild.GetDevice, Texture2D.GetDesc), RetroTick (COM via
+parseCOM, guarda PE32+, stub IRET movido, INT FEh desambiguado por CS,
+INT 21h default com erro, handles DOS sem aliasing, áudio/vídeo/input DOS
+fiados, tick com teto de parede, sessão limpa no stop), performance (trace
+opt-in, fetch 1 leitura, batch de log 100ms, throttle de console), segurança
+(stop destrutivo na carga, truncamento de logs, token com getRandomValues,
+iframe sem `allow` decorativo + referrerPolicy, teto de exe principal e de
+entradas do VFS), UI (flags/faults no painel de registradores, stats
+`emu:perf` no diagnóstico, drag&drop de EXE).
+
+**Verificação em browser (dev local):** boot→login→desktop→Emulador EXE sem
+erros de console; painel de diagnóstico renderiza hardware real (4 núcleos/
+16 GB/tier medium). Input/persistência/áudio com guest real: **NÃO VERIFICADO**.
+
+Gates: `npm run typecheck` limpo · `npm test` 5 suítes PASS (detector 16,
+soft-present, shared-fs 9, cpu 20, pe 3) · `npm run build` verde.
+
+---
+
 ## Rodada 4 — Prompt Master Emulação Avançada §§3–18 (2026-12-15)
 
 Auditoria de delta (CPU x86, GDI, persistência/diagnóstico) + inspeção direta.

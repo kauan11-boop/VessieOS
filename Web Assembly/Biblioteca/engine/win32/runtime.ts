@@ -47,7 +47,7 @@ const STATUS_CONFLICTING_ADDRESSES = 0xc0000018;
 const STATUS_INVALID_PARAMETER = 0xc000000d;
 const STATUS_INVALID_INFO_CLASS = 0xc000000a;
 // Módulos fornecidos por este HLE (namespace -> existe mesmo fora do VFS).
-const KNOWN_SYSTEM_MODULES = new Set(['KERNEL32.DLL', 'USER32.DLL', 'GDI32.DLL', 'MSVCRT.DLL', 'NTDLL.DLL', 'OLE32.DLL', 'MSCOREE.DLL', 'WS2_32.DLL', 'ADVAPI32.DLL']);
+const KNOWN_SYSTEM_MODULES = new Set(['KERNEL32.DLL', 'USER32.DLL', 'GDI32.DLL', 'MSVCRT.DLL', 'NTDLL.DLL', 'OLE32.DLL', 'MSCOREE.DLL', 'WS2_32.DLL', 'ADVAPI32.DLL', 'D3DCOMPILER_47.DLL']);
 const ERROR_MOD_NOT_FOUND = 126;
 const ERROR_PROC_NOT_FOUND = 127;
 const ERROR_INVALID_HANDLE = 6;
@@ -111,7 +111,7 @@ export class Win32Runtime {
   // Imagens secundárias REAIS já mapeadas (UnityPlayer via install,
   // demais DLLs do VFS via LoadLibrary): nome canônico -> {base,size,pe}.
   // Público para os handlers de módulos (handlers/modules.ts lê via runtime).
-  readonly secondaryImages = new Map<string, { base: number; size: number; pe: ParsedPE; deps?: Set<string>; tlsIndex?: number; tlsBlock?: number }>();
+  readonly secondaryImages = new Map<string, { base: number; size: number; pe: ParsedPE; deps?: Set<string>; tlsIndex?: number; tlsBlock?: number; initializing?: boolean }>();
   // Índices TLS: 0 reservado à imagem principal; secundárias recebem os próximos.
   /** Cookie de EncodePointer/DecodePointer (CFG) desta instância do processo. */
   readonly pointerCookie = 0x9e3779b1;
@@ -131,6 +131,8 @@ export class Win32Runtime {
   threadScheduler: ThreadScheduler | null = null;
   /** Estado do threadpool (handlers/threadpool.ts), criado no install. */
   threadpoolState: ThreadpoolHandlersState | null = null;
+  /** Stats do renderer soft-D3D11 (frame posta via emu:perf p/ diagnóstico). */
+  rendererStatsFn: (() => Record<string, unknown>) | null = null;
 
   // callback trampoline bookkeeping
   private callbackThunkCounter = 0;
@@ -376,6 +378,7 @@ export class Win32Runtime {
       this.log('api', `[D3D11-SOFT] Present ${width}x${height} (${rgba.length} bytes RGBA)`);
     };
     const softDevice = createSoftDevice({ onPresentFrame, log: logOpts.log });
+    this.rendererStatsFn = () => softDevice.stats as unknown as Record<string, unknown>;
     wire('dxgi', () => registerDxgiHandlers(this.engine.hle, {
       log: logOpts.log,
       allocThunk: (nome, h) => this.allocCallbackThunk(nome, h),
@@ -504,7 +507,7 @@ export class Win32Runtime {
       this.log('warn', `[LOADLIBRARY] ${canonical} está no VFS mas falhou ao carregar como imagem real: ${err instanceof Error ? err.message : String(err)} (seguindo com handle sintético/HLE)`);
       return null;
     }
-    const entry: { base: number; size: number; pe: ParsedPE; deps?: Set<string>; tlsIndex?: number; tlsBlock?: number } = { base: result.base >>> 0, size: result.sizeOfImage >>> 0, pe: result.pe };
+    const entry: { base: number; size: number; pe: ParsedPE; deps?: Set<string>; tlsIndex?: number; tlsBlock?: number; initializing?: boolean } = { base: result.base >>> 0, size: result.sizeOfImage >>> 0, pe: result.pe, initializing: true };
     this.secondaryImages.set(canonical, entry);
     this.handleToModule.set(entry.base, canonical);
     const mh = this.moduleHandles.get(canonical);
@@ -516,7 +519,9 @@ export class Win32Runtime {
         this.hInstances.set(entry.base, entry.base);
       }
     } else {
-      this.moduleHandles.set(canonical, { handle: entry.base, refCount: 0, system: false });
+      // refCount=1: pin do loader durante a carga/init (liberado em concluirInit);
+      // quem chama LoadLibrary incrementa a própria referência por cima.
+      this.moduleHandles.set(canonical, { handle: entry.base, refCount: 1, system: false });
       this.hInstances.set(entry.base, entry.base);
     }
     // Tamanho real exposto para GetModuleInformation (handlers/modules.ts).
@@ -525,6 +530,24 @@ export class Win32Runtime {
     this.log('info', `[LOADLIBRARY] ${canonical} real carregada do VFS em ${hex32(entry.base)} (size=${hex32(entry.size)}, origem=${found.name}).`);
     const tlsInfo = this.inicializarTlsSecundario(canonical, entry.base, result.pe);
     if (tlsInfo) { entry.tlsIndex = tlsInfo.index; entry.tlsBlock = tlsInfo.block; }
+    // Conclusão da carga: libera o pin do loader; falha de init vira unload +
+    // erro definido (ERROR_DLL_INIT_FAILED) em vez de handle válido mudo.
+    const concluirInit = (ok: boolean): ImagemSecundariaResult | null => {
+      entry.initializing = false;
+      const mhFim = this.moduleHandles.get(canonical);
+      if (mhFim) mhFim.refCount = Math.max(0, mhFim.refCount - 1);
+      if (!ok) {
+        this.log('error', `[LOADLIBRARY] ${canonical}: DllMain falhou na inicialização — descarregando (ERROR_DLL_INIT_FAILED)`);
+        this.setLastError(1114);
+        this.descarregarImagemSecundaria(canonical);
+        return null;
+      }
+      if (mhFim && mhFim.refCount === 0 && !mhFim.pinned && !mhFim.loaderPinned && !mhFim.system) {
+        // FreeLibrary durante o próprio DllMain zerou: unload adiado (quirk do loader real).
+        this.descarregarImagemSecundaria(canonical);
+      }
+      return { canonical, ...entry };
+    };
     // Dependências estáticas REAIS do VFS (ex.: baselib.dll importada pela
     // GameAssembly): carrega recursivamente (DllMain da dependência antes do
     // DllMain desta imagem, como no loader real) e religa os slots da IAT
@@ -539,36 +562,54 @@ export class Win32Runtime {
         return (globalThis as unknown as { process?: { env?: Record<string, string | undefined> } }).process?.env?.VESSIE_NO_DLLMAIN === '1';
       } catch { return false; }
     })();
+    // TLS callbacks (DLL_PROCESS_ATTACH) ANTES do DllMain, como no loader real:
+    // antes eram parseados e nunca invocados (CRT de algumas DLLs depende deles).
+    if (!skipDllMain && result.pe.tls?.callbacks?.length) {
+      const adjCb = (va: number): number =>
+        Number((BigInt(Math.trunc(va)) - BigInt(Math.trunc(result.pe.optional.imageBase)) + BigInt(entry.base)) & 0xffffffffffffffffn);
+      for (const cb of result.pe.tls.callbacks) {
+        const cbVa = adjCb(cb);
+        if (!cbVa || cbVa === entry.base) continue;
+        const rCb = chamarDllEntryPoint(this.engine, entry.base, cbVa, {
+          log: (level, message) => this.log(level, message),
+          reason: 1,
+          maxSteps: 200_000,
+        });
+        if (!rCb.returned) this.log('warn', `[LOADLIBRARY] ${canonical}: TLS callback 0x${cbVa.toString(16)} não retornou (${rCb.stopMessage ?? 'step_limit/sem retorno'})`);
+      }
+    }
     if (result.entryPointVa && !skipDllMain) {
       if (fatiar) {
         // Install fatiado: sessão retomável de DllMain entre macrotarefas.
         return this.executarDllMainFatiado(entry.base, result.entryPointVa, fatiar)
-          .then(() => ({ canonical, ...entry }));
+          .then((dllOk) => concluirInit(dllOk));
       }
-      chamarDllEntryPoint(this.engine, entry.base, result.entryPointVa, {
+      const rDll = chamarDllEntryPoint(this.engine, entry.base, result.entryPointVa, {
         log: (level, message) => this.log(level, message),
       });
+      return concluirInit(rDll.returned && rDll.returnValue !== 0);
     }
-    return { canonical, ...entry };
+    return concluirInit(true);
   }
 
   /** Executa o DllMain via sessão retomável, cedendo ao host entre fatias. */
-  private async executarDllMainFatiado(base: number, entryVa: number, fatiar: FatiarOpts): Promise<void> {
+  private async executarDllMainFatiado(base: number, entryVa: number, fatiar: FatiarOpts): Promise<boolean> {
     const criado = criarSessaoDllEntry(this.engine, base, entryVa, {
       log: (level, message) => this.log(level, message),
     });
     if (!criado.ok) {
       this.log('warn', `[DLL] entry 0x${(entryVa >>> 0).toString(16)} não iniciado: ${criado.erro}`);
-      return;
+      return false;
     }
     const sessao = criado.sessao;
     for (;;) {
       const r = avancarSessaoDllEntry(sessao, performance.now() + fatiar.orcamentoMs);
       if (r.done) break;
-      if (fatiar.abortar()) break;
+      if (fatiar.abortar()) return false;
       await fatiar.ceder();
     }
-    concluirSessaoDllEntry(sessao);
+    const res = concluirSessaoDllEntry(sessao);
+    return res.returned && res.returnValue !== 0;
   }
 
   /**
@@ -584,6 +625,15 @@ export class Win32Runtime {
     if (!entry) return false;
     const as = this.engine.addressSpace;
     if (!as) return false;
+    // Validação da região EXATA antes de qualquer mutação (DETACH/TLS/thunks):
+    // abortar aqui mantém o módulo íntegro em vez de meio-descarregado.
+    const regionExata = as.getRegions().find((r) =>
+      r.base === entry.base && r.size === entry.size && (((r as unknown as { allocationBase?: number }).allocationBase ?? r.base) === entry.base));
+    if (!regionExata) {
+      this.log('warn', `[LOADLIBRARY] ${canonical}: região exata de ${hex32(entry.base)} não encontrada — unload abortado antes do DETACH (registros mantidos)`);
+      return false;
+    }
+    void regionExata;
     const entryVa = (entry.base + (entry.pe.optional.addressOfEntryPoint >>> 0)) >>> 0;
     if (entryVa && entryVa !== (entry.base >>> 0)) {
       try {
@@ -593,6 +643,23 @@ export class Win32Runtime {
           maxSteps: 100_000,
         });
       } catch { /* detach é best-effort */ }
+    }
+    // TLS callbacks de detach (reason=0), depois do DllMain(DETACH) e antes
+    // de liberar o bloco TLS — espelho do attach em carregarImagemSecundaria.
+    if (entry.pe.tls?.callbacks?.length) {
+      const adjCb = (va: number): number =>
+        Number((BigInt(Math.trunc(va)) - BigInt(Math.trunc(entry.pe.optional.imageBase)) + BigInt(entry.base)) & 0xffffffffffffffffn);
+      for (const cb of entry.pe.tls.callbacks) {
+        const cbVa = adjCb(cb);
+        if (!cbVa || cbVa === entry.base) continue;
+        try {
+          chamarDllEntryPoint(this.engine, entry.base, cbVa, {
+            log: (level, message) => this.log(level, message),
+            reason: 0,
+            maxSteps: 100_000,
+          });
+        } catch { /* detach de callback é best-effort */ }
+      }
     }
     // TLS: zera slot do TEB, libera bloco e devolve o índice à free-list
     // (depois do DETACH, que ainda pode usar TLS próprio).
@@ -620,14 +687,6 @@ export class Win32Runtime {
         const ownSlot = imp.iatVa !== 0 && imp.iatVa >= entry.base && imp.iatVa < entry.base + entry.size;
         if (ownSlot || exportAddrs.has(addr)) tm.delete(addr);
       }
-    }
-    // Região dona EXATA (base+allocationBase+size): sobreposição parcial não
-    // libera nada (evita corrupção de alocação vizinha / ABA).
-    const region = as.getRegions().find((r) =>
-      r.base === entry.base && r.size === entry.size && (((r as unknown as { allocationBase?: number }).allocationBase ?? r.base) === entry.base));
-    if (!region) {
-      this.log('warn', `[LOADLIBRARY] ${canonical}: região exata de ${hex32(entry.base)} não encontrada — unload abortado (registros mantidos)`);
-      return false;
     }
     try {
       as.virtualFree(entry.base >>> 0, 0, 0x8000); // MEM_RELEASE
@@ -769,7 +828,7 @@ export class Win32Runtime {
   }
 
   /** Imagem secundária registrada cuja base é exatamente `base` (se houver). */
-  private imagemSecundariaPorBase(base: number): { canonical: string; base: number; size: number; pe: ParsedPE } | null {
+  private imagemSecundariaPorBase(base: number): { canonical: string; base: number; size: number; pe: ParsedPE; initializing?: boolean } | null {
     const b = base >>> 0;
     for (const [canonical, entry] of this.secondaryImages) {
       if (entry.base === b) return { canonical, ...entry };
@@ -819,10 +878,34 @@ export class Win32Runtime {
         this.log('warn', `[KERNEL32] GetProcAddress(${chaveVisita}): forwarder "${fwd}" com ordinal inválido -> NULL`);
         return null;
       }
+      // Alvo de sistema/HLE (KERNEL32/MSVCRT via api-set): resolve pelo handler
+      // registrado com thunk dinâmico, em vez de só imagem real do VFS.
+      {
+        const rawCanon = this.normalizeModuleName(dllAlvo);
+        const alvoCanon = rawCanon === 'KERNELBASE.DLL' || rawCanon.startsWith('API-MS-WIN-CORE-') || rawCanon.startsWith('EXT-MS-WIN-CORE-')
+          ? 'KERNEL32.DLL'
+          : rawCanon.startsWith('API-MS-WIN-CRT-') ? 'MSVCRT.DLL' : rawCanon;
+        if (KNOWN_SYSTEM_MODULES.has(alvoCanon)) {
+          const key = ordAlvo !== null ? `${alvoCanon}!#${ordAlvo}` : `${alvoCanon}!${funcAlvo}`;
+          if (this.engine.hle.has(key)) {
+            const thunk = this.allocExportThunk(alvoCanon, ordAlvo !== null ? { ordinal: ordAlvo } : { name: funcAlvo }, key);
+            this.log('api', `[KERNEL32] GetProcAddress(${chaveVisita}): forwarder "${fwd}" -> handler HLE ${key} (thunk ${hex32(thunk)})`);
+            return thunk;
+          }
+          this.log('warn', `[KERNEL32] GetProcAddress(${chaveVisita}): forwarder "${fwd}" sem handler HLE -> NULL`);
+          return null;
+        }
+      }
       const alvo = this.carregarImagemSecundaria(dllAlvo);
       if (!alvo) {
         this.log('warn', `[KERNEL32] GetProcAddress(${chaveVisita}): forwarder "${fwd}" não resolvido (DLL alvo fora do VFS/sem imagem real) -> NULL`);
         return null;
+      }
+      // Referência segurada pelo importador: o alvo não descarrega enquanto a
+      // IAT dele apontar para cá (sem aresta reversa no grafo de deps).
+      {
+        const mhAlvo = this.moduleHandles.get(alvo.canonical);
+        if (mhAlvo) mhAlvo.refCount++;
       }
       this.log('api', `[KERNEL32] GetProcAddress(${chaveVisita}): forwarder "${fwd}" -> ${alvo.canonical} (base ${hex32(alvo.base)})`);
       return this.resolverExportImagemSecundaria(alvo.canonical, alvo, ordAlvo !== null ? '' : funcAlvo, ordAlvo, visitados);
@@ -1175,13 +1258,18 @@ export class Win32Runtime {
       writeU32?: (va: number, v: number) => void;
     } | null;
     if (!cpu || !as || typeof as.virtualAlloc !== 'function' || !target) return 0;
+    if (!Array.isArray(cpu.regs) || typeof cpu.rip !== 'bigint') {
+      // Guarda x86: regs são Uint32Array e rip não existe — sem isto, explodia em BigInt(undefined).
+      this.log('warn', `[CALLBACK] callGuestFunctionSync não suportado em x86 (alvo 0x${target.toString(16)}); retornando 0`);
+      return 0;
+    }
     if (this.guestSyncDepth >= 8) {
       this.log('warn', `[CALLBACK] profundidade de callback síncrono excedida em ${hex32(target)}; retornando 0`);
       return 0;
     }
     // Sentinela cacheada (1 página reutilizada — não vazar região por callback).
     if (!this.cbSentinelAddr) {
-      const s = as.virtualAlloc(0, 0x1000, 0x1000 | 0x2000, 0x20, 'cb_sentinel') >>> 0;
+      const s = as.virtualAlloc(0, 0x1000, 0x1000 | 0x2000, 0x20, 'cb_sentinel');
       if (!s) return 0;
       try { as.writeU8?.(s, 0xc3); } catch { /* marcador de RIP */ }
       this.cbSentinelAddr = s;
@@ -1194,7 +1282,7 @@ export class Win32Runtime {
     const savedHaltReason = cpu.haltReason ?? null;
     const savedFlags = [cpu.zf, cpu.sf, cpu.cf, cpu.of, cpu.pf, cpu.af];
     const savedFaultsLen = Array.isArray(cpu.faults) ? cpu.faults.length : -1;
-    const rsp0 = Number(savedRegs[4] & 0xffffffffn) >>> 0;
+    const rsp0 = Number(savedRegs[4]);
     // Entrada do callee: RSP % 16 == 8 (retaddr empurrado) — shadow 32 + retorno 8 alinhados.
     const rsp = ((((rsp0 - 40) - 8) & ~0xf) + 8) >>> 0;
     const regIdx = [1, 2, 8, 9];
@@ -1207,14 +1295,14 @@ export class Win32Runtime {
       as.writeU32?.((rsp + 40 + (i - 4) * 8) >>> 0, args[i] >>> 0);
       as.writeU32?.((rsp + 44 + (i - 4) * 8) >>> 0, 0);
     }
-    cpu.rip = BigInt(target >>> 0);
+    cpu.rip = BigInt(Math.trunc(target));
     let steps = 0;
     let returned = false;
     let stopKind = '';
     this.guestSyncDepth++;
     try {
       for (; steps < maxSteps; steps++) {
-        if ((Number(cpu.rip & 0xffffffffn) >>> 0) === sentinel) { returned = true; break; }
+        if (Number(cpu.rip) === sentinel) { returned = true; break; }
         const r = this.engine.step() as unknown as { kind?: string };
         if (r && r.kind && r.kind !== 'running') { stopKind = r.kind; break; }
       }
@@ -1223,7 +1311,7 @@ export class Win32Runtime {
     } finally {
       this.guestSyncDepth--;
     }
-    const ret = Number(cpu.regs[0] & 0xffffffffn) >>> 0;
+    const ret = Number(cpu.regs[0]);
     const haltedDuring = cpu.halted ?? false;
     const haltReasonDuring = cpu.haltReason ?? null;
     cpu.regs = savedRegs;
@@ -1488,19 +1576,32 @@ export class Win32Runtime {
     e.registerHle('KERNEL32.DLL', 'VirtualQuery', (ctx) => {
       const addr=ctx.getArg(0); const buf=ctx.getArg(1); const len=ctx.getArg(2);
       const as = self.engine.addressSpace;
-      if (!as || !buf || len < 28) { self.setLastError(ERROR_INVALID_PARAMETER); ctx.setReturn(0); ctx.retStdcall(12); return; }
+      // MEMORY_BASIC_INFORMATION: 48B em x64 (ponteiros/RegionSize de 64 bits), 28B em x86.
+      const is64 = Array.isArray((self.engine.cpu as unknown as { regs?: unknown } | null)?.regs);
+      const structSize = is64 ? 48 : 28;
+      if (!as || !buf || len < structSize) { self.setLastError(ERROR_INVALID_PARAMETER); ctx.setReturn(0); ctx.retStdcall(12); return; }
       try {
         const q = as.virtualQuery(addr);
         const state = q.state === 'committed' ? MEM_COMMIT : q.state === 'reserved' ? MEM_RESERVE : MEM_FREE;
-        as.writeU32(buf+0, q.baseAddress);
-        as.writeU32(buf+4, q.allocationBase);
-        as.writeU32(buf+8, q.allocationProtect);
-        as.writeU32(buf+12, q.regionSize);
-        as.writeU32(buf+16, state);
-        as.writeU32(buf+20, q.protection);
-        as.writeU32(buf+24, q.type);
+        if (is64) {
+          as.writeU32(buf+0, q.baseAddress >>> 0); as.writeU32(buf+4, Math.floor(q.baseAddress / 0x100000000) >>> 0);
+          as.writeU32(buf+8, q.allocationBase >>> 0); as.writeU32(buf+12, Math.floor(q.allocationBase / 0x100000000) >>> 0);
+          as.writeU32(buf+16, q.allocationProtect);
+          as.writeU32(buf+24, q.regionSize >>> 0); as.writeU32(buf+28, Math.floor(q.regionSize / 0x100000000) >>> 0);
+          as.writeU32(buf+32, state);
+          as.writeU32(buf+36, q.protection);
+          as.writeU32(buf+40, q.type);
+        } else {
+          as.writeU32(buf+0, q.baseAddress);
+          as.writeU32(buf+4, q.allocationBase);
+          as.writeU32(buf+8, q.allocationProtect);
+          as.writeU32(buf+12, q.regionSize);
+          as.writeU32(buf+16, state);
+          as.writeU32(buf+20, q.protection);
+          as.writeU32(buf+24, q.type);
+        }
         self.setLastError(0);
-        ctx.setReturn(28);
+        ctx.setReturn(structSize);
       } catch {
         self.setLastError(ERROR_INVALID_PARAMETER);
         ctx.setReturn(0);
@@ -1555,20 +1656,122 @@ export class Win32Runtime {
       ctx.retStdcall(4);
     });
     noopStdcall('SetHandleCount', 4, 32);
-    noopStdcall('GetFileType', 4, 0);
+    e.registerHle('KERNEL32.DLL', 'GetFileType', (ctx) => {
+      const h = ctx.getArg(0) >>> 0;
+      const stdHandles = [self.STD_INPUT_HANDLE, self.STD_OUTPUT_HANDLE, self.STD_ERROR_HANDLE];
+      let type = 0;
+      if (stdHandles.includes(h)) type = 2; // FILE_TYPE_CHAR (console do frame)
+      else if (self.fileHandles.has(h)) type = 1; // FILE_TYPE_DISK (VFS)
+      if (type === 0) self.setLastError(ERROR_INVALID_HANDLE);
+      else self.setLastError(0);
+      ctx.setReturn(type); ctx.retStdcall(4);
+    });
     noopStdcall('GetEnvironmentStrings', 0, 0);
     noopStdcall('GetEnvironmentStringsW', 0, 0);
     noopStdcall('FreeEnvironmentStringsA', 4, 1);
     noopStdcall('FreeEnvironmentStringsW', 4, 1);
-    noopStdcall('GetStringTypeW', 24, 1);
-    noopStdcall('GetStringTypeA', 20, 1);
-    noopStdcall('LCMapStringW', 24, 1);
-    noopStdcall('LCMapStringA', 24, 1);
+    // GetStringTypeW/A: classifica chars (CTYPE1 aprox.: UPPER/DIGIT/LOWER/SPACE/PUNCT) e
+    // ESCREVE o array — antes retornava 1 sem escrever nada (guest lia lixo).
+    const ctypeFlags = (ch: number): number => {
+      if (ch >= 0x30 && ch <= 0x39) return 0x0008;
+      if (ch >= 0x41 && ch <= 0x5a) return 0x0001;
+      if (ch >= 0x61 && ch <= 0x7a) return 0x0002;
+      if (ch === 0x20 || ch === 0x09) return 0x0020;
+      if (ch > 0x20 && ch < 0x7f) return 0x0040;
+      return 0;
+    };
+    e.registerHle('KERNEL32.DLL', 'GetStringTypeW', (ctx) => {
+      const lpSrc = ctx.getArg(1) >>> 0;
+      const cchSrc = i32(ctx.getArg(2));
+      const lpCharType = ctx.getArg(3) >>> 0;
+      const as = self.engine.addressSpace;
+      if (!as || !lpSrc || !lpCharType) { self.setLastError(ERROR_INVALID_PARAMETER); ctx.setReturn(0); ctx.retStdcall(16); return; }
+      const n = Math.min(cchSrc < 0 ? 4096 : cchSrc, 4096);
+      for (let i = 0; i < n; i++) {
+        const ch = as.readU16((lpSrc + i * 2) >>> 0) & 0xffff;
+        if (cchSrc < 0 && ch === 0) break;
+        as.writeU16((lpCharType + i * 2) >>> 0, ctypeFlags(ch));
+      }
+      self.setLastError(0);
+      ctx.setReturn(1); ctx.retStdcall(16);
+    });
+    e.registerHle('KERNEL32.DLL', 'GetStringTypeA', (ctx) => {
+      const lpSrc = ctx.getArg(1) >>> 0;
+      const cchSrc = i32(ctx.getArg(2));
+      const lpCharType = ctx.getArg(3) >>> 0;
+      const as = self.engine.addressSpace;
+      if (!as || !lpSrc || !lpCharType) { self.setLastError(ERROR_INVALID_PARAMETER); ctx.setReturn(0); ctx.retStdcall(16); return; }
+      const n = Math.min(cchSrc < 0 ? 4096 : cchSrc, 4096);
+      for (let i = 0; i < n; i++) {
+        const ch = as.readU8((lpSrc + i) >>> 0) & 0xff;
+        if (cchSrc < 0 && ch === 0) break;
+        as.writeU16((lpCharType + i * 2) >>> 0, ctypeFlags(ch));
+      }
+      self.setLastError(0);
+      ctx.setReturn(1); ctx.retStdcall(16);
+    });
+    // LCMapStringW/A: maiúsculas/minúsculas ASCII+Latin-1 real no buffer de destino.
+    const lcMap = (wide: boolean) => (ctx: HleContext): void => {
+      const flags = ctx.getArg(1) >>> 0;
+      const lpSrc = ctx.getArg(2) >>> 0;
+      const cchSrc = i32(ctx.getArg(3));
+      const lpDst = ctx.getArg(4) >>> 0;
+      const cchDst = i32(ctx.getArg(5));
+      const as = self.engine.addressSpace;
+      if (!as || !lpSrc) { self.setLastError(ERROR_INVALID_PARAMETER); ctx.setReturn(0); ctx.retStdcall(24); return; }
+      const tmap = (ch: number): number => {
+        if ((flags & 0x100) !== 0) return ch >= 0x41 && ch <= 0x5a ? ch + 32 : ch; // LCMAP_LOWERCASE
+        if ((flags & 0x200) !== 0) return ch >= 0x61 && ch <= 0x7a ? ch - 32 : ch; // LCMAP_UPPERCASE
+        return ch;
+      };
+      const maxIn = Math.min(cchSrc < 0 ? 4096 : cchSrc, 4096);
+      const lim = cchSrc < 0 ? maxIn : maxIn;
+      const chars: number[] = [];
+      for (let i = 0; i < lim; i++) {
+        const ch = wide ? as.readU16((lpSrc + i * 2) >>> 0) & 0xffff : as.readU8((lpSrc + i) >>> 0) & 0xff;
+        if (cchSrc < 0 && ch === 0) break;
+        chars.push(tmap(ch));
+      }
+      if (!lpDst || cchDst === 0) { self.setLastError(0); ctx.setReturn(chars.length); ctx.retStdcall(24); return; }
+      if (cchDst < chars.length) { self.setLastError(122); ctx.setReturn(0); ctx.retStdcall(24); return; }
+      chars.forEach((ch, i) => {
+        if (wide) as.writeU16((lpDst + i * 2) >>> 0, ch);
+        else as.writeU8((lpDst + i) >>> 0, ch & 0xff);
+      });
+      self.setLastError(0);
+      ctx.setReturn(chars.length); ctx.retStdcall(24);
+    };
+    e.registerHle('KERNEL32.DLL', 'LCMapStringW', lcMap(true));
+    e.registerHle('KERNEL32.DLL', 'LCMapStringA', lcMap(false));
     noopStdcall('SetUnhandledExceptionFilter', 4, 0);
     noopStdcall('UnhandledExceptionFilter', 4, 0);
     noopStdcall('IsDebuggerPresent', 0, 0);
     noopStdcall('GetCurrentProcess', 0, 0xFFFFFFFF);
-    noopStdcall('TerminateProcess', 8, 1);
+    e.registerHle('KERNEL32.DLL', 'TerminateProcess', (ctx) => {
+      const hProc = ctx.getArg(0) >>> 0;
+      const uExitCode = ctx.getArg(1) >>> 0;
+      if (hProc === 0xffffffff) {
+        // Pseudo-handle do processo atual: termina o guest de verdade.
+        (self as unknown as { processExitCode?: number }).processExitCode = uExitCode;
+        const cpuAny = self.engine.cpu as unknown as { halted?: boolean; haltReason?: string | null } | null;
+        if (cpuAny) { cpuAny.halted = true; cpuAny.haltReason = `ExitProcess(${uExitCode}) via TerminateProcess`; }
+        self.log('api', `[KERNEL32] TerminateProcess(atual, ${uExitCode}) -> TRUE (processo encerrado)`);
+        ctx.setReturn(1); ctx.retStdcall(8); return;
+      }
+      // Não há outros processos neste runtime: falha definida, nunca sucesso fingido.
+      self.setLastError(5); // ERROR_ACCESS_DENIED
+      self.log('warn', `[KERNEL32] TerminateProcess(0x${hProc.toString(16)}) -> FALSE (handle não é o processo atual)`);
+      ctx.setReturn(0); ctx.retStdcall(8);
+    });
+    // CreateProcess/WinExec: processo-filho não existe neste runtime — erro explícito.
+    const createProcessStub = (name: string, argBytes: number) => (ctx: HleContext): void => {
+      self.setLastError(50); // ERROR_NOT_SUPPORTED
+      self.log('warn', `[KERNEL32] ${name} -> FALSE (processos-filho não suportados neste runtime)`);
+      ctx.setReturn(0); ctx.retStdcall(argBytes);
+    };
+    e.registerHle('KERNEL32.DLL', 'CreateProcessW', createProcessStub('CreateProcessW', 40));
+    e.registerHle('KERNEL32.DLL', 'CreateProcessA', createProcessStub('CreateProcessA', 40));
+    e.registerHle('KERNEL32.DLL', 'WinExec', createProcessStub('WinExec', 8));
     noopStdcall('GetCurrentThreadId', 0, 1);
     noopStdcall('GetCurrentProcessId', 0, 1);
     // EncodePointer/DecodePointer (CFG): par consistente por processo (XOR
@@ -1585,11 +1788,11 @@ export class Win32Runtime {
     e.registerHle('KERNEL32.DLL', 'QueryPerformanceCounter', (ctx) => {
       const lp = ctx.getArg(0) >>> 0;
       const as = self.engine.addressSpace;
-      if (as && lp) {
-        const v = BigInt(Math.floor(performance.now() * 10000));
-        as.writeU32(lp, Number(v & 0xffffffffn));
-        as.writeU32((lp + 4) >>> 0, Number((v >> 32n) & 0xffffffffn));
-      }
+      if (!as || !lp) { self.setLastError(ERROR_INVALID_PARAMETER); ctx.setReturn(0); ctx.retStdcall(4); return; }
+      const v = BigInt(Math.floor(performance.now() * 10000));
+      as.writeU32(lp, Number(v & 0xffffffffn));
+      as.writeU32((lp + 4) >>> 0, Number((v >> 32n) & 0xffffffffn));
+      self.setLastError(0);
       ctx.setReturn(1); ctx.retStdcall(4);
     });
     e.registerHle('KERNEL32.DLL', 'GetSystemTimeAsFileTime', (ctx) => {
@@ -1606,10 +1809,10 @@ export class Win32Runtime {
       // Sem isto o guest divide por *lpFrequency=0 (divide_error observado).
       const lp = ctx.getArg(0) >>> 0;
       const as = self.engine.addressSpace;
-      if (as && lp) {
-        as.writeU32(lp, 10000000 >>> 0); // 10 MHz (coerente com QPC acima: performance.now()*10000)
-        as.writeU32((lp + 4) >>> 0, 0);
-      }
+      if (!as || !lp) { self.setLastError(ERROR_INVALID_PARAMETER); ctx.setReturn(0); ctx.retStdcall(4); return; }
+      as.writeU32(lp, 10000000 >>> 0); // 10 MHz (coerente com QPC acima: performance.now()*10000)
+      as.writeU32((lp + 4) >>> 0, 0);
+      self.setLastError(0);
       ctx.setReturn(1); ctx.retStdcall(4);
     });
     e.registerHle('KERNEL32.DLL', 'GetTickCount', (ctx) => { ctx.setReturn((Date.now() & 0xffffffff)>>>0); ctx.retStdcall(0); });
@@ -1758,7 +1961,10 @@ export class Win32Runtime {
         cpu.regs[1] = BigInt(pOnce >>> 0); // RCX = InitOnce
         cpu.regs[2] = BigInt(param >>> 0); // RDX = Parameter
         cpu.regs[3] = BigInt(lpCtx >>> 0); // R8  = lpContext
-        const rsp = Number((cpu.regs[4] - 8n) & 0xffffffffn) >>> 0;
+        // Entrada do callback com RSP%16==8 e shadow space (como callGuestFunctionSync):
+        // rsp-8 puro desalinhava e o spill de home-space sobrescrevia o retaddr.
+        const rsp0Init = Number(cpu.regs[4]);
+        const rsp = ((((rsp0Init - 40) - 8) & ~0xf) + 8) >>> 0;
         cpu.regs[4] = BigInt(rsp);
         (ctx.mem as unknown as { writeU32: (a: number, x: number) => void }).writeU32(rsp, retThunk >>> 0);
         (ctx.mem as unknown as { writeU32: (a: number, x: number) => void }).writeU32((rsp + 4) >>> 0, 0);
@@ -1936,6 +2142,21 @@ export class Win32Runtime {
         self.log('warn', `[KERNEL32] GetProcAddress(${canonical}!${ordinal !== null ? '#' + ordinal : procName}) -> NULL (export não encontrado na imagem secundária)`);
         ctx.setReturn(0); ctx.retStdcall(8); return;
       }
+      // 0.5) exports do executável principal (plugin lendo export do host).
+      if (canonical === self.mainModuleCanonical() && self.engine.loaded?.pe?.exports) {
+        const peMain = self.engine.loaded.pe;
+        const vaMain = self.resolverExportImagemSecundaria(
+          canonical,
+          { base: self.imageBase() >>> 0, size: peMain.optional.sizeOfImage >>> 0, pe: peMain },
+          procName,
+          ordinal,
+        );
+        if (vaMain !== null) {
+          self.setLastError(0);
+          self.log('api', `[KERNEL32] GetProcAddress(${canonical}!${ordinal !== null ? '#' + ordinal : procName}) -> ${hex32(vaMain)} (export do exe principal)`);
+          ctx.setReturn(vaMain); ctx.retStdcall(8); return;
+        }
+      }
       // 1) thunk estático já atribuído pelo loader a este import, se houver.
       const staticImp = (self.engine.loaded?.image.resolvedImports ?? []).find((r) => r.lookupKey === lookupKey);
       if (staticImp) {
@@ -2034,7 +2255,11 @@ export class Win32Runtime {
         if (mh) mh.refCount = Math.max(0, mh.refCount - 1);
         const refs = mh ? mh.refCount : 0;
         self.setLastError(0);
-        if (refs === 0 && !mh?.loaderPinned && !mh?.pinned) {
+        if (refs === 0 && secundaria.initializing) {
+          // FreeLibrary durante a própria inicialização: decrementa, não descarrega
+          // no meio do DllMain — concluirInit descarrega ao final.
+          self.log('api', `[KERNEL32] FreeLibrary(${hex32(hModule)}) -> TRUE (unload adiado: ${secundaria.canonical} ainda inicializando)`);
+        } else if (refs === 0 && !mh?.loaderPinned && !mh?.pinned) {
           const ok = self.descarregarImagemSecundaria(secundaria.canonical);
           self.log(ok ? 'api' : 'warn', ok
             ? `[KERNEL32] FreeLibrary(${hex32(hModule)}) -> TRUE (descarregada ${secundaria.canonical})`
@@ -2054,8 +2279,8 @@ export class Win32Runtime {
         ctx.setReturn(0); ctx.retStdcall(4); return;
       }
       entry.refCount = Math.max(0, entry.refCount - 1);
-      // Módulos do sistema/main nunca saem do registro; demais caem ao zerar.
-      if (entry.refCount === 0 && !entry.system && canonical !== self.mainModuleCanonical()) {
+      // Módulos do sistema/main nunca saem do registro; pinados também não.
+      if (entry.refCount === 0 && !entry.system && !entry.pinned && !entry.loaderPinned && canonical !== self.mainModuleCanonical()) {
         self.moduleHandles.delete(canonical);
         self.handleToModule.delete(hModule);
         self.hInstances.delete(hModule);

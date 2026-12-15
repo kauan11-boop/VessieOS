@@ -519,8 +519,9 @@ export function registerAudioHandlers(registry: RegistroAudio, opts: AudioHandle
   reg('WINMM.DLL', 'waveOutGetDevCapsA', 12, capsSaida(false));
   reg('WINMM.DLL', 'waveOutGetNumDevs', 0, (ctx) => {
     void ctx;
-    log('api', '[AUDIO] WINMM.DLL!waveOutGetNumDevs -> 1');
-    return 1;
+    // Sem AudioContext/playback: anunciar 1 device seria sucesso falso.
+    log('api', '[AUDIO] WINMM.DLL!waveOutGetNumDevs -> 0 (sem device)');
+    return 0;
   });
   reg('WINMM.DLL', 'waveOutPause', 4, (ctx) => {
     const dev = saidas.get(lerArg(ctx, 0));
@@ -676,8 +677,8 @@ export function registerAudioHandlers(registry: RegistroAudio, opts: AudioHandle
   reg('WINMM.DLL', 'waveInGetDevCapsA', 12, capsEntrada(false));
   reg('WINMM.DLL', 'waveInGetNumDevs', 0, (ctx) => {
     void ctx;
-    log('api', '[AUDIO] WINMM.DLL!waveInGetNumDevs -> 1');
-    return 1;
+    log('api', '[AUDIO] WINMM.DLL!waveInGetNumDevs -> 0 (sem device)');
+    return 0;
   });
 
   // --- timeGetTime / resolução ---

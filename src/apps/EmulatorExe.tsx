@@ -79,6 +79,7 @@ export function EmulatorExe({ api }: { api: AppApi }) {
   const [exitCode, setExitCode] = useState<number | null>(null);
   const [stopReason, setStopReason] = useState('');
   const [regs, setRegs] = useState<{ name: string; value: string }[]>([]);
+  const [perf, setPerf] = useState<Record<string, unknown> | null>(null);
   const [attempts, setAttempts] = useState<Attempt[]>(() => {
     try { return JSON.parse(localStorage.getItem(ATTEMPTS_KEY) || '[]') as Attempt[]; } catch { return []; }
   });
@@ -117,20 +118,37 @@ export function EmulatorExe({ api }: { api: AppApi }) {
     setProcState(emulatorHost.state);
     if (emulatorHost.state === 'idle') { setSteps(0); setExitCode(null); setRegs([]); }
     return emulatorHost.on((ev) => {
-    if (ev.type === 'emu:log') {
+    if (ev.type === 'emu:logs') {
+      const p = ev.payload as { lines?: Array<{ level?: string; msg?: string }> };
+      if (Array.isArray(p.lines)) {
+        for (const l of p.lines) if (l?.msg) pushLog(String(l.level ?? 'info'), String(l.msg));
+        const last = [...p.lines].reverse().find((l) => l?.msg && /carregando/i.test(String(l.msg)));
+        if (last?.msg) setLoadStage(String(last.msg));
+      }
+    } else if (ev.type === 'emu:log') {
       const p = ev.payload as { level?: string; msg?: string };
       if (p.msg) {
         pushLog(String(p.level ?? 'info'), String(p.msg));
         if (/carregando/i.test(String(p.msg))) setLoadStage(String(p.msg));
       }
+    } else if (ev.type === 'emu:perf') {
+      const p = ev.payload as { stats?: Record<string, unknown> | null };
+      setPerf(p.stats ?? null);
     } else if (ev.type === 'emu:regs') {
-      const s = ev.payload as { regs?: number[]; eip?: number; steps?: number } | null;
+      const s = ev.payload as { regs?: number[]; eip?: number; steps?: number; eflags?: number | string; faults?: number; halted?: boolean } | null;
       if (s?.regs) {
         const names = ['EAX', 'ECX', 'EDX', 'EBX', 'ESP', 'EBP', 'ESI', 'EDI'];
+        const ef = typeof s.eflags === 'string' ? parseInt(s.eflags, 16) : (s.eflags ?? 0);
+        const flg = [
+          (ef & 0x800) ? 'O' : '', (ef & 0x400) ? 'D' : '', (ef & 0x80) ? 'S' : '',
+          (ef & 0x40) ? 'Z' : '', (ef & 0x10) ? 'A' : '', (ef & 0x04) ? 'P' : '', (ef & 0x01) ? 'C' : '',
+        ].join('') || '—';
         setRegs([
           ...names.map((n, i) => ({ name: n, value: '0x' + ((s.regs?.[i] ?? 0) >>> 0).toString(16).toUpperCase().padStart(8, '0') })),
           { name: 'EIP', value: '0x' + ((s.eip ?? 0) >>> 0).toString(16).toUpperCase().padStart(8, '0') },
           { name: 'Steps', value: String(s.steps ?? 0) },
+          { name: 'Flags', value: flg },
+          { name: 'Faults', value: String(s.faults ?? 0) + (s.halted ? ' (halted)' : '') },
         ]);
         if (typeof s.steps === 'number') setSteps(s.steps);
       }
@@ -206,6 +224,11 @@ export function EmulatorExe({ api }: { api: AppApi }) {
     const sel = override?.sel ?? selected;
     const allFiles = override?.all ?? files;
     if (!sel || procState === 'running' || procState === 'loading') return;
+    if (sel.size > 1024 * 1024 * 1024) {
+      pushLog('warn', `Executável principal grande demais (${fmtSize(sel.size)} > teto de 1 GiB) — refusado por quota de memória.`);
+      api.notify('Emulador', `${sel.name} excede o teto de 1 GiB para o executável principal.`, 'warn');
+      return;
+    }
     setProcName(sel.name);
     procNameRef.current = sel.name;
     setSteps(0); setExitCode(null); setStopReason(''); setRegs([]);
@@ -352,8 +375,24 @@ export function EmulatorExe({ api }: { api: AppApi }) {
   };
   useEffect(() => { drawLogCanvas(); }, [logs]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const onDropExe = async (e: React.DragEvent): Promise<void> => {
+    e.preventDefault();
+    const dropped = [...(e.dataTransfer.files ?? [])].slice(0, 50);
+    if (!dropped.length) return;
+    const picked: PickedFile[] = [];
+    for (const f of dropped) {
+      const det = await detOf(f);
+      picked.push({ path: f.name, name: f.name, size: f.size, kind: kindFromDet(det, f.name), file: f, det });
+    }
+    setFiles(picked);
+    setFolderName(`arrastado (${picked.length} arquivo(s))`);
+    const exe = picked.find((p) => p.det?.backend === 'pe' && !p.det.isDll) ?? picked[0];
+    if (exe) setSelPath(exe.path);
+    pushLog('info', `${picked.length} arquivo(s) arrastado(s) p/ o lançador${exe ? `; selecionado: ${exe.path}` : ''}.`);
+  };
+
   return (
-    <div className="exx-root">
+    <div className="exx-root" onDragOver={(e) => e.preventDefault()} onDrop={(e) => void onDropExe(e)}>
       <header className="exx-head">
         <div>
           <h3>Emulador + EXE-Runner</h3>
@@ -412,6 +451,10 @@ export function EmulatorExe({ api }: { api: AppApi }) {
               <div><dt>Base / Entry VA</dt><dd>{emulatorHost.imageBase ? `0x${emulatorHost.imageBase.toString(16)} / 0x${emulatorHost.entryPointVa.toString(16)}` : '—'}</dd></div>
               <div><dt>Seções</dt><dd>{emulatorHost.sections.length}</dd></div>
               <div><dt>Secundários</dt><dd>{emulatorHost.secondaryMounted}/{emulatorHost.secondaryCount} montados</dd></div>
+              <div><dt>Renderer</dt><dd>{emulatorHost.rendererName || '—'}</dd></div>
+              <div><dt>Apresentações</dt><dd>{typeof perf?.presents === 'number' ? perf.presents.toLocaleString('pt-BR') : '—'}</dd></div>
+              <div><dt>Draw calls</dt><dd>{typeof perf?.drawCalls === 'number' ? perf.drawCalls.toLocaleString('pt-BR') : '—'}</dd></div>
+              <div><dt>Triângulos</dt><dd>{typeof perf?.triangles === 'number' ? perf.triangles.toLocaleString('pt-BR') : '—'}</dd></div>
               <div><dt>Hardware</dt><dd>{hwProfile.cores} núcleos ({hwProfile.guestCores} ao guest) · {hwProfile.memoryGb === null ? 'RAM ?' : `${hwProfile.memoryGb} GB`} · tier {hwProfile.tier} · fatia {hwProfile.sliceSteps} steps</dd></div>
               <div><dt>Detalhe</dt><dd>{selected?.det?.detail ?? '—'}</dd></div>
             </dl>
@@ -464,7 +507,11 @@ export function EmulatorGameApp({ api }: { api: AppApi }) {
     return () => emulatorHost.detach();
   }, [token]);
   useEffect(() => emulatorHost.on((ev) => {
-    if (ev.type === 'emu:log') {
+    if (ev.type === 'emu:logs') {
+      const p = ev.payload as { lines?: Array<{ msg?: string }> };
+      const last = [...(p.lines ?? [])].reverse().find((l) => l?.msg && /carregando/i.test(String(l.msg)));
+      if (last?.msg) setLoadStage(String(last.msg));
+    } else if (ev.type === 'emu:log') {
       const p = ev.payload as { msg?: string };
       if (p.msg && /carregando/i.test(String(p.msg))) setLoadStage(String(p.msg));
     } else if (ev.type === 'emu:loaded' || ev.type === 'emu:state') {
@@ -489,7 +536,8 @@ export function EmulatorGameApp({ api }: { api: AppApi }) {
         title="Jogo emulado"
         src={`${import.meta.env.BASE_URL}index.html?emu=1&k=${encodeURIComponent(token)}`}
         sandbox="allow-scripts allow-same-origin"
-        allow="fullscreen *; gamepad *; keyboard-map *; autoplay *; webgpu *"
+        allow="fullscreen"
+        referrerPolicy="no-referrer"
       />
       {!!loadStage && (
         <div
@@ -515,7 +563,12 @@ export function EmulatorConsoleApp({ api }: { api: AppApi }) {
   const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const off = emulatorHost.on((ev) => {
-      if (ev.type === 'emu:log') {
+      if (ev.type === 'emu:logs') {
+        const p = ev.payload as { lines?: Array<{ level?: string; msg?: string }> };
+        if (Array.isArray(p.lines) && p.lines.length) {
+          setLines((l) => [...l, ...p.lines!.filter((x) => x?.msg).map((x) => ({ level: String(x.level ?? 'info'), msg: String(x.msg) }))].slice(-300));
+        }
+      } else if (ev.type === 'emu:log') {
         const p = ev.payload as { level?: string; msg?: string };
         if (p.msg) setLines((l) => [...l.slice(-299), { level: String(p.level ?? 'info'), msg: String(p.msg) }]);
       } else if (ev.type === 'emu:loaded') {

@@ -196,11 +196,18 @@ export function dosOpenFile(cpu: CPU, emu: Emulator): void {
 export function dosCloseFile(cpu: CPU, emu: Emulator): void {
   const h = cpu.getReg16(EBX);
   const f = emu._dosFiles.get(h);
-  emu._dosFiles.delete(h);
   const of = emu.handles.get<OpenFile>(h);
+  if (!f && !of && h >= 5) {
+    // Handle desconhecido: erro definido e NADA volta p/ a pool (antes o handle
+    // inválido era reciclado e dois opens podiam aliasar o mesmo número).
+    cpu.setFlag(CF, true);
+    cpu.setReg16(EAX, 6); // invalid handle
+    return;
+  }
+  emu._dosFiles.delete(h);
   if (of) emu.fs.persistOnClose(of);
   emu.handles.free(h);
-  if (h >= 5) emu._dosFreedHandles.push(h);
+  if (h >= 5 && (f || of)) emu._dosFreedHandles.push(h);
   cpu.setFlag(CF, false);
 }
 
@@ -284,8 +291,13 @@ export function dosWriteFile(cpu: CPU, emu: Emulator): void {
 export function dosDeleteFile(cpu: CPU, emu: Emulator): void {
   const name = readDsDxString(cpu);
   const resolved = dosResolvePath(emu, name);
-  emu.fs.deleteFile(resolved);
-  cpu.setFlag(CF, false);
+  const ok = emu.fs.deleteFile(resolved);
+  if (ok) {
+    cpu.setFlag(CF, false);
+  } else {
+    cpu.setFlag(CF, true);
+    cpu.setReg16(EAX, 2); // file not found
+  }
 }
 
 /** 0x42: Seek file (BX=handle, AL=origin, CX:DX=offset) */
