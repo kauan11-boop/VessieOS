@@ -41,7 +41,11 @@
 | Discord OAuth (fluxo implicit) | **PARTIAL** | Botão real no app Discord (client_id do usuário, redirect p/ `Erro.tsx`); exige app criado no Developer Portal com a redirect_uri exata — não testado com conta real nesta rodada |
 | FS Explorer↔Terminal | **PARTIAL** | Árvore compartilhada via `os/sharedFs.ts` (teste Node 9/9); `os/vfs.ts` do kernel segue sem consumidor |
 | CPU x64: RDTSC/POPCNT/CPUID | **PARTIAL** | RDTSC (0F31) e POPCNT (F3 0F B8) implementados e testados (`test-cpu.mjs` 7/7); CPUID enxuto só ao implementado (sem SSSE3/SSE4/AES/F16C/BMI/FSGSBASE); RDMSR/SYSENTER/EVEX seguem fault nomeado |
-| CPU x86 (PE32) | **PARTIAL** | Sem x87/SSE aritmético e sem fatia de tempo em REP (registrado na auditoria); nenhum PE32 real executado em teste |
+| CPU x86 (PE32) | **PARTIAL** | Grupos 80/82 (imm8 c/ ADC/SBB), F6 (TEST/NOT/NEG/MUL/IMUL/DIV/IDIV 8-bit), FE (INC/DEC 8), 86 (XCHG8), E0–E3 (LOOP/JECXZ) e ENTER level 0 implementados e testados (`test-cpu.mjs`); sem x87/SSE aritmético, REP sem fatia de tempo, ENTER level≥1 fault nomeado; nenhum PE32 real executado em teste |
+| Integração loader→CPU (PE sintético) | **PARTIAL** | `test-pe.mjs`: PE32+ montado à mão → parse → map → reloc DIR64 aplicada → `movabs` executado com endereço relocado (3/3) |
+| GDI TextOut | **PARTIAL** | Handlers do módulo agora desenham via callback `drawTextOut` (dcs→superfície) em vez de no-op que sobrescrevia o inline; BitBlt segue no-op declarado (sem leitura de superfície) |
+| Persistência do VFS guest (§6) | **PARTIAL** | Snapshot delta por executável em localStorage (`snapshotGuestVfs`/`restoreGuestVfs`, tetos 200/2MiB/1MiB, tombstones) com ganchos stop/término/pagehide; modo retro fora; **NÃO VERIFICADO em browser** |
+| Diagnóstico do lançador (§15) | **PARTIAL** | Painel no Emulador EXE com detecção completa, backend, base/entry VA, seções, secundários e perfil de hardware — dos dados já existentes, sem novo protocolo |
 | Encodings inválidos x64 (FE/FF far, LEA mod=3, 0FBA /0-3, shifts SSE) | **PARTIAL** | Convertidos de avanço silencioso para fault `#UD` nomeado |
 | Memória: quotas/tipos | **PARTIAL** | Teto de 2 GiB/alocação e por imagem com `MemoryError` tipado; NX (execute) segue decorativo — fetch e dados compartilham o acesso `read` |
 | WS2_32 | **PARTIAL** | `WSAStartup` real + `htons/htonl/ntohs/ntohl/inet_addr/inet_ntoa`; sockets retornam `WSAENOTSUP` explícito (sem rede real no navegador) |

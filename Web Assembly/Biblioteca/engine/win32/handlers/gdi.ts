@@ -45,6 +45,12 @@ export interface OpcoesGdiHandlers {
   dpi?: number;
   /** VREFRESH. Default: 60. */
   refreshHz?: number;
+  /**
+   * Desenha texto na superfície resolvida a partir do HDC (o runtime resolve
+   * dcs->surfaces->textOut). Sem ele, TextOut vira no-op logado — regressão:
+   * o inline do runtime desenhava, mas este módulo registra depois e vencia.
+   */
+  drawTextOut?: (hdc: number, x: number, y: number, text: string, wide: boolean) => void;
 }
 
 type HandlerGdiHandlers = (ctx: HleContext) => void;
@@ -309,8 +315,15 @@ export function registerGdiHandlers(registry: RegistroGdiHandlers, opts: OpcoesG
   };
   const fabricaTextOut = (wide: boolean): Fabrica => (ctx) => {
     // (HDC, x, y, LPCWSTR/LPCSTR, cch) -> BOOL
+    const hdc = lerArg(ctx, 0);
+    const x = i32(ctx, 1);
+    const y = i32(ctx, 2);
     const texto = lerTextoSeguro(ctx, lerArg(ctx, 3), Math.max(0, i32(ctx, 4)), wide);
-    log('api', `[GDI] ${wide ? 'TextOutW' : 'TextOutA'}(hdc=${hexGdi(lerArg(ctx, 0))}, x=${i32(ctx, 1)}, y=${i32(ctx, 2)}, "${texto}") no-op`);
+    let drew = false;
+    if (opts.drawTextOut && texto) {
+      try { opts.drawTextOut(hdc, x, y, texto, wide); drew = true; } catch { drew = false; }
+    }
+    log('api', `[GDI] ${wide ? 'TextOutW' : 'TextOutA'}(hdc=${hexGdi(hdc)}, x=${x}, y=${y}, "${texto}")${drew ? '' : ' no-op'}`);
     return 1;
   };
   reg('GDI32.DLL', 'TextOutW', fabricaTextOut(true));

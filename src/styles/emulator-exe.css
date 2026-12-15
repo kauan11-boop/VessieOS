@@ -27,6 +27,12 @@
 .exx-proc dt { color: #7d9a72; }
 .exx-proc dd { color: #d8ecc9; font-variant-numeric: tabular-nums; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
 .exx-proc dd.run { color: #a4d007; font-weight: 700; }
+.exx-diag { padding: 12px 14px; border-top: 1px solid rgba(255,255,255,.06); }
+.exx-diag summary { display: flex; align-items: center; gap: 7px; color: #e8f5df; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.exx-diag dl { display: flex; flex-direction: column; gap: 5px; margin-top: 9px; }
+.exx-diag dl div { display: flex; justify-content: space-between; gap: 10px; font-size: .78rem; }
+.exx-diag dt { color: #7d9a72; }
+.exx-diag dd { color: #d8ecc9; font-variant-numeric: tabular-nums; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; }
 .exx-regs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 11px; }
 .exx-regs span { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 5px; background: rgba(0,0,0,.4); font-family: Consolas,monospace; font-size: .72rem; color: #d8ecc9; }
 .exx-regs small { color: #7d9a72; font-size: .62rem; }

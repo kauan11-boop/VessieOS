@@ -490,6 +490,9 @@ export function registerFileHandlers(registry: RegistroFiles, runtime: FileHandl
     if (key) {
       m.set(key, data);
       nomes?.set(key, displayName);
+      // Persistência do guest: marca sujo p/ snapshot delta (runtime.snapshotGuestVfs).
+      (rtAny.guestVfsDirty as Set<string> | undefined)?.add(key);
+      (rtAny.guestVfsDeleted as Set<string> | undefined)?.delete(key);
       const base = basenameDe(key);
       if (base && base !== key) {
         m.set(base, data);
@@ -1285,6 +1288,9 @@ export function registerFileHandlers(registry: RegistroFiles, runtime: FileHandl
     const nomes = vfsNames();
     m.delete(key);
     nomes?.delete(key);
+    // Tombstone: o snapshot carrega a deleção p/ ela não ressuscitar no restore.
+    (rtAny.guestVfsDeleted as Set<string> | undefined)?.add(key);
+    (rtAny.guestVfsDirty as Set<string> | undefined)?.delete(key);
     const base = basenameDe(key);
     if (base && base !== key) { m.delete(base); nomes?.delete(base); }
   }

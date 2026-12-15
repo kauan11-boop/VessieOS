@@ -387,12 +387,35 @@ export function getFrameHost(): CanvasWin32Host {
   return frameHost;
 }
 
+/** Persistência do VFS do guest (§6): snapshot delta em localStorage por executável. */
+function guestVfsStorageKey(): string {
+  const base = (runtime?.loadedFileName || 'program.exe').toLowerCase().replace(/[^\w.\-]+/g, '_');
+  return `vessieos_guestvfs_v1:${base}`;
+}
+function saveGuestVfs(): void {
+  if (!runtime || mode !== 'pe') return;
+  try {
+    const snap = runtime.snapshotGuestVfs();
+    localStorage.setItem(guestVfsStorageKey(), JSON.stringify(snap));
+    if (snap.skipped > 0) log('warn', `[VFS] save do guest: ${snap.skipped} arquivo(s) ignorado(s) por teto (200 entradas / 2MiB b64 / 1MiB por arquivo).`);
+  } catch { /* quota/formato: save é best-effort, nunca derruba o guest */ }
+}
+function restoreGuestVfs(): void {
+  if (!runtime || mode !== 'pe') return;
+  try {
+    const raw = localStorage.getItem(guestVfsStorageKey());
+    if (!raw) return;
+    runtime.restoreGuestVfs(JSON.parse(raw) as unknown);
+  } catch { /* snapshot inválido/corrompido: segue com o mount fresco */ }
+}
+
 function stopLoop(reason = 'Parado pelo host'): void {
   loadSeq++;
   setStage(null);
   running = false;
   if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
   try { sessao?.parar(); } catch { /* ignore */ }
+  saveGuestVfs();
   post('emu:state', { state: 'stopped', reason });
 }
 function regsPayload(): unknown {
@@ -507,6 +530,7 @@ async function loadPe(bytes: ArrayBuffer, name: string, secondary: { name: strin
   // Secundários montados no VFS antes do install/run: CreateFile do guest enxerga
   // as DLLs vizinhas e os assets *_Data (antes eram só contados/logados).
   const secondaryMounted = montarSecundariosPe(runtime, bytes, name, secondary);
+  restoreGuestVfs();
   const okInstall = await runtime.installFatiado(yieldToHost, () => seq !== loadSeq, SLICE_MS);
   if (!okInstall || seq !== loadSeq) return;
   setStage(null);
@@ -611,6 +635,7 @@ function runPeLoop(): void {
     }
     if (terminal) {
       running = false;
+      saveGuestVfs();
       const msg = reason.kind === 'halted' ? `halted: ${reason.message ?? ''}` : `${reason.kind}: ${reason.message ?? ''}`;
       post('emu:state', {
         state: 'stopped', reason: msg,
@@ -712,6 +737,8 @@ function installGuestInput(): void {
   canvas.addEventListener('blur', () => { runtime?.keysDown.clear(); });
 }
 installGuestInput();
+window.addEventListener('pagehide', saveGuestVfs);
+window.addEventListener('beforeunload', saveGuestVfs);
 
 window.addEventListener('message', (e: MessageEvent) => {
   const d = e.data as {
@@ -752,6 +779,7 @@ window.addEventListener('message', (e: MessageEvent) => {
       running = false;
       if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
       log('error', msg);
+      saveGuestVfs();
       post('emu:state', { state: 'stopped', reason: msg });
     }
   })();

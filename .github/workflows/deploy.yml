@@ -37,6 +37,13 @@ jobs:
           npm test
           npm run build
 
+      - name: Verificar artefato (assets de runtime presentes)
+        run: |
+          test -f dist/index.html
+          test -f dist/wasm/manifest.json
+          ls dist/wasm/*.wasm
+          ls dist/assets/
+
       - name: Configurar Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
 

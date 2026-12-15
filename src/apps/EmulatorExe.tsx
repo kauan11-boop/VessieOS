@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FolderOpen, Folder, Play, Square, RefreshCw, Cpu, X, Info, FileCode2,
   TerminalSquare, MemoryStick,
@@ -83,6 +83,7 @@ export function EmulatorExe({ api }: { api: AppApi }) {
     try { return JSON.parse(localStorage.getItem(ATTEMPTS_KEY) || '[]') as Attempt[]; } catch { return []; }
   });
   const [targetGame, setTargetGame] = useState<string | null>(null);
+  const hwProfile = useMemo(() => detectarHardware(), []);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const logBoxRef = useRef<HTMLDivElement>(null);
   const dirInputRef = useRef<HTMLInputElement>(null);
@@ -399,6 +400,22 @@ export function EmulatorExe({ api }: { api: AppApi }) {
               </div>
             )}
           </div>
+          <details className="exx-diag">
+            <summary><Info size={13} /> Diagnóstico do runtime</summary>
+            <dl>
+              <div><dt>Arquivo</dt><dd>{selected?.path || procName || '—'}</dd></div>
+              <div><dt>Formato</dt><dd>{selected?.det ? `${selected.det.format} · ${selected.det.arch}` : (selected?.kind ?? '—')}</dd></div>
+              <div><dt>Machine / Magic</dt><dd>{selected?.det ? `0x${selected.det.machine.toString(16)} / 0x${selected.det.magic.toString(16)}` : '—'}</dd></div>
+              <div><dt>Entry RVA</dt><dd>{selected?.det ? `0x${selected.det.entryPointRva.toString(16)}` : '—'}</dd></div>
+              <div><dt>Subsystem</dt><dd>{selected?.det ? selected.det.subsystem : '—'}</dd></div>
+              <div><dt>Backend</dt><dd>{emulatorHost.loadedKind ? `${emulatorHost.loadedKind} (${selected?.det?.backend ?? '—'})` : (selected?.det?.backend ?? '—')}</dd></div>
+              <div><dt>Base / Entry VA</dt><dd>{emulatorHost.imageBase ? `0x${emulatorHost.imageBase.toString(16)} / 0x${emulatorHost.entryPointVa.toString(16)}` : '—'}</dd></div>
+              <div><dt>Seções</dt><dd>{emulatorHost.sections.length}</dd></div>
+              <div><dt>Secundários</dt><dd>{emulatorHost.secondaryMounted}/{emulatorHost.secondaryCount} montados</dd></div>
+              <div><dt>Hardware</dt><dd>{hwProfile.cores} núcleos ({hwProfile.guestCores} ao guest) · {hwProfile.memoryGb === null ? 'RAM ?' : `${hwProfile.memoryGb} GB`} · tier {hwProfile.tier} · fatia {hwProfile.sliceSteps} steps</dd></div>
+              <div><dt>Detalhe</dt><dd>{selected?.det?.detail ?? '—'}</dd></div>
+            </dl>
+          </details>
           {attempts.length > 0 && (
             <div className="exx-attempts">
               <div className="exx-proc-head">Histórico</div>

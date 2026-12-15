@@ -153,3 +153,26 @@ manager/testes) somente leitura + inspeção direta. Implementado:
 - **DXBC/blending/D3D11 real, VFS persistente (IndexedDB), janelas guest
   secundárias compostas, clipboard guest:** não implementados (ver matriz).
 - Menu FNAF: **NÃO VERIFICADO** (bloqueio CRT/CFG inalterado nesta rodada).
+
+---
+
+## Rodada 4 — Prompt Master Emulação Avançada §§3–18 (2026-12-15)
+
+Auditoria de delta (CPU x86, GDI, persistência/diagnóstico) + inspeção direta.
+Workers/COI-SW (§10): investigado — a CPU já roda isolada do React no iframe
+do frame (thread própria do documento + fatias cooperativas); mover p/ Web
+Worker exigiria callbacks de host assíncronos (superfícies GDI síncronas) —
+reescrita estrutural não feita nesta rodada, modo single-thread preservado.
+
+| Sev | Achado | Correção |
+|---|---|---|
+| **P1** | x86 sem grupos 80/82, F6, FE, 86, LOOP/JECXZ, ENTER (`cpu.ts` default throw) | Implementados espelhando 81/83/F7/FF (incl. `adc8/sbb8`); ENTER level≥1 = fault nomeado; casos em `test-cpu.mjs` (12/12) |
+| **P2** | GDI `TextOutW/A` no-op do módulo sobrescrevia inline que desenhava (regressão por ordem de registro) | `drawTextOut` callback no módulo (leitura segura mantida) + resolvedor dcs→superfície no runtime; BitBlt segue no-op declarado |
+| **P2** | VFS guest sem persistência entre sessões (§6) | `Win32Runtime.snapshotGuestVfs/restoreGuestVfs` (delta + tombstones, tetos) + marcação dirty em `storeInVfs/excluirDoVfs` + ganchos no frame (stop, término, pagehide). Browser: NÃO VERIFICADO |
+| **P2** | Sem verificação de conteúdo de `dist/` no CI (§13) | Steps `test -f dist/index.html`, `dist/wasm/manifest.json`, `ls dist/wasm/*.wasm` em CI e deploy |
+| **P3** | Diagnóstico (§15) espalhado/descarte de campos da detecção | Painel “Diagnóstico do runtime” no lançador com detecção completa, backend, base/entry, seções, secundários e hardware |
+| **Teste** | Sem integração loader→CPU (§14) | `test-pe.mjs`: PE32+ sintético → parse/map/reloc DIR64/execução (3/3), no `npm test` (5 suítes) |
+
+Permanece: NX decorativo, x87/SSE e REP-fatiado no x86, DXBC/blending,
+VFS persistente no modo retro, Web Worker/COI-SW (§10 acima), janelas guest
+secundárias compostas, menu FNAF NÃO VERIFICADO.

@@ -576,12 +576,39 @@ export class X86CPU {
       case 0xe9: { const rel = this.fetchI32(); this.eip = u32(this.eip + rel); this.lastMnemonic = 'JMP rel32'; return; }
       case 0xeb: { const rel = this.fetchI8(); this.eip = u32(this.eip + rel); this.lastMnemonic = 'JMP rel8'; return; }
 
+      // LOOPNE/LOOPE/LOOP/JECXZ rel8 (E0-E3)
+      case 0xe0: case 0xe1: case 0xe2: case 0xe3: {
+        const rel = this.fetchI8();
+        if (opcode === 0xe3) {
+          if (this.ecx === 0) this.eip = u32(this.eip + rel);
+          this.lastMnemonic = 'JECXZ';
+        } else {
+          this.ecx = u32(this.ecx - 1);
+          const taken = this.ecx !== 0 && (opcode === 0xe2 || (opcode === 0xe1 ? this.zf : !this.zf));
+          if (taken) this.eip = u32(this.eip + rel);
+          this.lastMnemonic = opcode === 0xe2 ? 'LOOP' : opcode === 0xe1 ? 'LOOPE' : 'LOOPNE';
+        }
+        return;
+      }
+
       // RET
       case 0xc3: { this.eip = this.pop32(); this.lastMnemonic = 'RET'; return; }
       case 0xc2: { const imm = this.fetchU16(); this.eip = this.pop32(); this.esp = u32(this.esp + imm); this.lastMnemonic = 'RET imm16'; return; }
 
       // LEAVE
       case 0xc9: { this.esp = this.ebp; this.ebp = this.pop32(); this.lastMnemonic = 'LEAVE'; return; }
+
+      // ENTER imm16, imm8 (level 0; level>=1 usa display de frames — fault nomeado)
+      case 0xc8: {
+        const imm16 = this.fetchU16();
+        const level = this.fetchU8();
+        if (level > 0) throw new Error(`ENTER level=${level} não suportado (sem display de frames)`);
+        this.push32(this.ebp);
+        this.ebp = this.esp;
+        this.esp = u32(this.esp - imm16);
+        this.lastMnemonic = 'ENTER';
+        return;
+      }
 
       // Jcc rel8 (70..7F)
       case 0x70: case 0x71: case 0x72: case 0x73: case 0x74: case 0x75: case 0x76: case 0x77:
@@ -623,6 +650,7 @@ export class X86CPU {
       case 0x91: case 0x92: case 0x93: case 0x94: case 0x95: case 0x96: case 0x97: {
         const r = opcode - 0x90; const tmp = this.eax; this.eax = this.getReg(r); this.setReg(r, tmp); this.lastMnemonic=`XCHG EAX,${REG_NAMES[r]}`; return; }
       case 0x87: { const {mod,reg,rm}=this.decodeModRM(); const a=this.getReg(reg); const b=this.readRM32(mod,rm); this.setReg(reg,b); this.writeRM32(mod,rm,a); this.lastMnemonic='XCHG r32,r/m32'; return; }
+      case 0x86: { const {mod,reg,rm}=this.decodeModRM(); const a=this.getReg8(reg); const b=this.readRM8(mod,rm); this.setReg8(reg,b); this.writeRM8(mod,rm,a); this.lastMnemonic='XCHG r8,r/m8'; return; }
 
       // MOV r/m32, imm32 (C7 /0) and others in group
       case 0xc7: { this.execGroupC7(); return; }
@@ -632,6 +660,9 @@ export class X86CPU {
       case 0x8f: { this.execGroup8F(); return; }
       case 0xff: { this.execGroupFF(); return; }
       case 0xf7: { this.execGroupF7(); return; }
+      case 0x80: case 0x82: { this.execGroupImm8_8(); return; }
+      case 0xfe: { this.execGroupFE(); return; }
+      case 0xf6: { this.execGroupF6(); return; }
 
       // PUSHAD / POPAD
       case 0x60: { const espBefore=this.esp; this.push32(this.eax); this.push32(this.ecx); this.push32(this.edx); this.push32(this.ebx); this.push32(espBefore); this.push32(this.ebp); this.push32(this.esi); this.push32(this.edi); this.lastMnemonic='PUSHAD'; return; }
@@ -759,6 +790,41 @@ export class X86CPU {
     }
   }
 
+  private execGroupImm8_8(): void {
+    // 80/82 /r imm8 — mesma ordem de stream do 81/83: ModRM, disp, imm8 (sem sign-ext).
+    const { mod, reg, rm } = this.decodeModRM();
+    const dst = this.readRM8(mod, rm);
+    const imm = this.fetchU8() & 0xff;
+    switch (reg) {
+      case 0: this.writeRM8(mod, rm, this.add8(dst, imm)); this.lastMnemonic = 'ADD r/m8,imm8'; return;
+      case 1: this.writeRM8(mod, rm, this.or8(dst, imm)); this.lastMnemonic = 'OR r/m8,imm8'; return;
+      case 2: this.writeRM8(mod, rm, this.adc8(dst, imm)); this.lastMnemonic = 'ADC r/m8,imm8'; return;
+      case 3: this.writeRM8(mod, rm, this.sbb8(dst, imm)); this.lastMnemonic = 'SBB r/m8,imm8'; return;
+      case 4: this.writeRM8(mod, rm, this.and8(dst, imm)); this.lastMnemonic = 'AND r/m8,imm8'; return;
+      case 5: this.writeRM8(mod, rm, this.sub8(dst, imm)); this.lastMnemonic = 'SUB r/m8,imm8'; return;
+      case 6: this.writeRM8(mod, rm, this.xor8(dst, imm)); this.lastMnemonic = 'XOR r/m8,imm8'; return;
+      case 7: this.sub8(dst, imm); this.lastMnemonic = 'CMP r/m8,imm8'; return;
+      default: throw new Error(`Grupo ALU8 /${reg} não suportado`);
+    }
+  }
+
+  private execGroupFE(): void {
+    const { mod, reg, rm } = this.decodeModRM();
+    if (reg === 0) {
+      const v = this.readRM8(mod, rm); const cf = this.cf;
+      this.writeRM8(mod, rm, this.add8(v, 1)); this.setFlag(FLAG_CF, cf);
+      this.lastMnemonic = 'INC r/m8';
+      return;
+    }
+    if (reg === 1) {
+      const v = this.readRM8(mod, rm); const cf = this.cf;
+      this.writeRM8(mod, rm, this.sub8(v, 1)); this.setFlag(FLAG_CF, cf);
+      this.lastMnemonic = 'DEC r/m8';
+      return;
+    }
+    throw new Error(`FE /${reg} não suportado`);
+  }
+
   private execGroup8F(): void {
     const { mod, reg, rm } = this.decodeModRM();
     if (reg === 0) { // POP r/m32
@@ -801,6 +867,73 @@ export class X86CPU {
       }
       default:
         throw new Error(`FF /${reg} nÃ£o suportado`);
+    }
+  }
+
+  private execGroupF6(): void {
+    // Espelho 8-bit do execGroupF7: ModRM/disp consumidos pela leitura antes do imm (/0).
+    const { mod, reg, rm } = this.decodeModRM();
+    const v = this.readRM8(mod, rm);
+    const s8 = (x: number): number => (x >= 0x80 ? x - 0x100 : x);
+    switch (reg) {
+      case 0: { // TEST r/m8, imm8
+        const imm = this.fetchU8() & 0xff;
+        this.and8(v, imm);
+        this.lastMnemonic = 'TEST r/m8,imm8';
+        return;
+      }
+      case 2: // NOT
+        this.writeRM8(mod, rm, (~v) & 0xff);
+        this.lastMnemonic = 'NOT r/m8';
+        return;
+      case 3: // NEG (sub8(0,v) já produz CF = v!==0)
+        this.writeRM8(mod, rm, this.sub8(0, v));
+        this.lastMnemonic = 'NEG r/m8';
+        return;
+      case 4: { // MUL r/m8: AX = AL * v
+        const res = this.getReg8(0) * v;
+        this.setReg8(0, res & 0xff);
+        this.setReg8(4, (res >> 8) & 0xff);
+        const of = res > 0xff;
+        this.setFlag(FLAG_CF, of); this.setFlag(FLAG_OF, of);
+        this.lastMnemonic = 'MUL r/m8';
+        return;
+      }
+      case 5: { // IMUL r/m8
+        const res = s8(this.getReg8(0)) * s8(v);
+        const lo = res & 0xff;
+        this.setReg8(0, lo);
+        this.setReg8(4, (res >> 8) & 0xff);
+        const of = res !== s8(lo);
+        this.setFlag(FLAG_CF, of); this.setFlag(FLAG_OF, of);
+        this.lastMnemonic = 'IMUL r/m8';
+        return;
+      }
+      case 6: { // DIV r/m8: AX / v -> AL=q, AH=r
+        if (v === 0) throw new Error('DIV por zero (F6 /6)');
+        const dividend = ((this.getReg8(4) << 8) | this.getReg8(0)) >>> 0;
+        const q = Math.floor(dividend / v);
+        if (q > 0xff) throw new Error('DIV overflow (F6 /6)');
+        this.setReg8(0, q);
+        this.setReg8(4, dividend - q * v);
+        this.lastMnemonic = 'DIV r/m8';
+        return;
+      }
+      case 7: { // IDIV r/m8
+        const divisor = s8(v);
+        if (divisor === 0) throw new Error('IDIV por zero (F6 /7)');
+        const dividend = ((this.getReg8(4) << 8) | this.getReg8(0));
+        const signedDividend = dividend >= 0x8000 ? dividend - 0x10000 : dividend;
+        const q = Math.trunc(signedDividend / divisor);
+        if (q < -128 || q > 127) throw new Error('IDIV overflow (F6 /7)');
+        this.setReg8(0, q & 0xff);
+        this.setReg8(4, (signedDividend - q * divisor) & 0xff);
+        this.lastMnemonic = 'IDIV r/m8';
+        return;
+      }
+      default:
+        // /1 é inválido (espelho da decisão do F7, que também não o trata).
+        throw new Error(`F6 /${reg} não suportado`);
     }
   }
 
@@ -1196,6 +1329,8 @@ export class X86CPU {
   private and8(a:number,b:number): number { const r=(a&0xff)&(b&0xff); this.setLogicFlags8(r); return r; }
   private or8(a:number,b:number): number { const r=(a&0xff)|(b&0xff); this.setLogicFlags8(r); return r; }
   private xor8(a:number,b:number): number { const r=(a&0xff)^(b&0xff); this.setLogicFlags8(r); return r; }
+  private adc8(a:number,b:number): number { const c=this.cf?1:0; const r=(a&0xff)+(b&0xff)+c; const res=r&0xff; this.setFlag(FLAG_CF,r>0xff); this.setFlag(FLAG_ZF,res===0); this.setFlag(FLAG_SF,(res&0x80)!==0); this.setFlag(FLAG_PF,parity8(res)); this.setFlag(FLAG_AF,(((a&0xf)+(b&0xf)+c)&0x10)!==0); this.setFlag(FLAG_OF,(((a&0x80)!==0)&&((((b+c)&0xff)&0x80)!==0)&&((res&0x80)===0))||(((a&0x80)===0)&&((((b+c)&0xff)&0x80)===0)&&((res&0x80)!==0))); return res; }
+  private sbb8(a:number,b:number): number { const c=this.cf?1:0; const r=(a&0xff)-(b&0xff)-c; const res=r&0xff; this.setFlag(FLAG_CF,r<0); this.setFlag(FLAG_ZF,res===0); this.setFlag(FLAG_SF,(res&0x80)!==0); this.setFlag(FLAG_PF,parity8(res)); this.setFlag(FLAG_AF,(((a&0xf)-(b&0xf)-c)<0)); this.setFlag(FLAG_OF,(((a&0x80)!==0)&&((((b+c)&0xff)&0x80)===0)&&((res&0x80)!==0))||(((a&0x80)===0)&&((((b+c)&0xff)&0x80)!==0)&&((res&0x80)===0))); return res; }
 
   // --- string ops ---
   private stepDir(size:number): number { return this.df ? u32(0 - size) : u32(size); }

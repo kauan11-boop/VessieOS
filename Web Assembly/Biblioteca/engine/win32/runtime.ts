@@ -61,6 +61,32 @@ export interface FatiarOpts {
 
 export type ImagemSecundariaResult = { canonical: string; base: number; size: number; pe: ParsedPE };
 
+export interface GuestVfsSnapshotFile { key: string; name: string; dataB64: string }
+
+/** Delta do VFS do guest desde o mount (criados/modificados + tombstones), serializável em JSON. */
+export interface GuestVfsSnapshot {
+  version: 1;
+  files: GuestVfsSnapshotFile[];
+  deleted: string[];
+  skipped: number;
+}
+
+function bytesToB64(data: Uint8Array): string {
+  let bin = '';
+  const CH = 0x8000;
+  for (let i = 0; i < data.length; i += CH) {
+    bin += String.fromCharCode(...data.subarray(i, i + CH));
+  }
+  return btoa(bin);
+}
+
+function b64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
 export class Win32Runtime {
   readonly engine: EmulatorEngine;
   host: Win32Host | null = null;
@@ -127,6 +153,10 @@ export class Win32Runtime {
   // virtual file system (arquivos da pasta selecionada)
   private vfs = new Map<string, Uint8Array>();
   private vfsNames = new Map<string, string>(); // normalized -> original name
+  /** Chaves sujas (criadas/modificadas via storeInVfs) p/ snapshot de persistência — handlers/files.ts marca. */
+  readonly guestVfsDirty = new Set<string>();
+  /** Tombstones de deleções do guest (p/ o restore não ressuscitar arquivo apagado). */
+  readonly guestVfsDeleted = new Set<string>();
   private fileHandles = new Map<number, { name: string; data: Uint8Array; pos: number }>();
   loadedFileName = 'program.exe';
 
@@ -148,6 +178,8 @@ export class Win32Runtime {
     this.vfs.clear();
     this.vfsNames.clear();
     this.fileHandles.clear();
+    this.guestVfsDirty.clear();
+    this.guestVfsDeleted.clear();
     for (const f of files) {
       const norm = this.normalizeVfsPath(f.name);
       this.vfs.set(norm, f.data);
@@ -181,6 +213,69 @@ export class Win32Runtime {
     const byBase = this.vfs.get(base);
     if (byBase) return { name: this.vfsNames.get(base) ?? base, data: byBase };
     return null;
+  }
+
+  /**
+   * Snapshot delta do VFS do guest (só o que storeInVfs sujou desde o mount),
+   * com tetos conservadores p/ localStorage compartilhado (~5 MiB/origem):
+   * ≤200 entradas, ≤2 MiB de base64 total, ≤1 MiB por arquivo — excedente é
+   * contado em `skipped` e logado pelo chamador, nunca lançado.
+   */
+  snapshotGuestVfs(): GuestVfsSnapshot {
+    const files: GuestVfsSnapshotFile[] = [];
+    let skipped = 0;
+    let totalB64 = 0;
+    const seenData = new Set<Uint8Array>();
+    for (const key of this.guestVfsDirty) {
+      const data = this.vfs.get(key);
+      if (!data) continue;
+      if (seenData.has(data)) continue; // alias basename compartilha a referência
+      seenData.add(data);
+      if (data.length > 1024 * 1024) { skipped++; continue; }
+      const b64 = bytesToB64(data);
+      if (files.length >= 200 || totalB64 + b64.length > 2 * 1024 * 1024) { skipped++; continue; }
+      totalB64 += b64.length;
+      files.push({ key, name: this.vfsNames.get(key) ?? key, dataB64: b64 });
+    }
+    return { version: 1, files, deleted: [...this.guestVfsDeleted], skipped };
+  }
+
+  /** Merge do snapshot sobre o mount fresco (nunca limpa o VFS). Retorna nº de arquivos restaurados. */
+  restoreGuestVfs(snap: unknown): number {
+    if (!snap || typeof snap !== 'object') return 0;
+    const s = snap as { version?: unknown; files?: unknown; deleted?: unknown };
+    if (s.version !== 1 || !Array.isArray(s.files)) return 0;
+    let restored = 0;
+    for (const f of s.files as Array<{ key?: unknown; name?: unknown; dataB64?: unknown }>) {
+      if (typeof f?.key !== 'string' || typeof f?.dataB64 !== 'string') continue;
+      let bytes: Uint8Array;
+      try { bytes = b64ToBytes(f.dataB64); } catch { continue; }
+      const name = typeof f.name === 'string' && f.name ? f.name : f.key;
+      this.vfs.set(f.key, bytes);
+      this.vfsNames.set(f.key, name);
+      const base = this.basename(this.normalizeVfsPath(f.key));
+      if (base && base !== f.key) {
+        this.vfs.set(base, bytes);
+        this.vfsNames.set(base, name);
+      }
+      this.guestVfsDeleted.delete(f.key);
+      restored++;
+    }
+    if (Array.isArray(s.deleted)) {
+      for (const k of s.deleted as unknown[]) {
+        if (typeof k !== 'string') continue;
+        this.vfs.delete(k);
+        this.vfsNames.delete(k);
+        const base = this.basename(this.normalizeVfsPath(k));
+        if (base && base !== k) {
+          this.vfs.delete(base);
+          this.vfsNames.delete(base);
+        }
+        this.guestVfsDeleted.add(k);
+      }
+    }
+    if (restored > 0) this.log('info', `[VFS] ${restored} arquivo(s) de save do guest restaurado(s).`);
+    return restored;
   }
 
   install(): void {
@@ -261,7 +356,16 @@ export class Win32Runtime {
       allocBytes: (size, align) => this.allocBytes(size, align),
     }));
     wire('files', () => registerFileHandlers(this.engine.hle, this as never));
-    wire('gdi', () => registerGdiHandlers(this.engine.hle, { log: logOpts.log }));
+    wire('gdi', () => registerGdiHandlers(this.engine.hle, {
+      log: logOpts.log,
+      // TextOut desenhando na superfície do DC (mesma semântica do inline que
+      // este módulo sobrescrevia com no-op): dcs -> surfaces -> textOut.
+      drawTextOut: (hdc, x, y, text) => {
+        const dc = this.dcs.get(hdc);
+        const surf = dc ? this.surfaces.get(dc.hwnd) : undefined;
+        surf?.textOut?.(x, y, text, '#000000', '16px sans-serif');
+      },
+    }));
     // Renderer D3D11 por software: UMA instância compartilhada DXGI<->D3D11,
     // com sink de Present para o host (canvas do frame) quando disponível.
     const onPresentFrame = (rgba: Uint8ClampedArray, width: number, height: number) => {

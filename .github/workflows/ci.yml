@@ -37,3 +37,10 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Verificar artefato (assets de runtime presentes)
+        run: |
+          test -f dist/index.html
+          test -f dist/wasm/manifest.json
+          ls dist/wasm/*.wasm
+          ls dist/assets/

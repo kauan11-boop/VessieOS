@@ -88,5 +88,45 @@ function steps(cpu, n) {
   check('FE /2 fault limpo', !threw && r.kind === 'error' && cpu.halted === true && /FE \/2/.test(cpu.haltReason ?? ''));
 }
 
+// ---- x86-32: grupos 80/F6/FE/86, LOOP ----
+const { X86CPU } = req(path.join(DEFAULT_OUT_DIR, 'engine', 'cpu', 'cpu.js'));
+function makeX86(bytes, setup) {
+  const as = new AddressSpace();
+  as.addRegion(createMemoryRegion('code', 0x10000, 0x1000, { executable: true, writable: true }));
+  const stack = createDefaultStack(0x20000, 0x10000);
+  as.addRegion(stack.region);
+  bytes.forEach((b, i) => as.writeU8(0x10000 + i, b));
+  const cpu = new X86CPU(as, new HleRegistry(), new Map());
+  cpu.eip = 0x10000;
+  cpu.esp = stack.top;
+  if (setup) setup(cpu);
+  return cpu;
+}
+{
+  const cpu = makeX86([0x80, 0xc0, 0x05], (c) => { c.eax = 0x10; });
+  const r = cpu.step();
+  check('x86 add al,imm8 (80)', r.kind === 'running' && (cpu.eax & 0xff) === 0x15);
+}
+{
+  const cpu = makeX86([0xf6, 0xc0, 0x0f], (c) => { c.eax = 0xf0; });
+  cpu.step();
+  check('x86 test al,imm8 (F6 /0)', cpu.zf === true);
+}
+{
+  const cpu = makeX86([0xfe, 0xc0], (c) => { c.eax = 0xff; });
+  cpu.step();
+  check('x86 inc al (FE /0) preserva CF', (cpu.eax & 0xff) === 0 && cpu.zf === true && cpu.cf === false);
+}
+{
+  const cpu = makeX86([0xf6, 0xe0], (c) => { c.eax = 0x10; });
+  cpu.step();
+  check('x86 mul al (F6 /4)', (cpu.eax & 0xffff) === 0x100 && cpu.cf === true);
+}
+{
+  const cpu = makeX86([0xe2, 0xfe], (c) => { c.ecx = 3; });
+  cpu.step(); cpu.step(); cpu.step();
+  check('x86 loop (E2)', cpu.ecx === 0 && cpu.eip === 0x10002);
+}
+
 if (fail) { console.log(`FAIL test-cpu: ${fail}/${pass + fail} casos`); process.exit(1); }
 console.log(`PASS test-cpu: ${pass}/${pass} casos`);
