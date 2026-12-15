@@ -144,6 +144,7 @@ export function Desktop({ settings, openApp, onSelectDesktop }: Props) {
             className={`desk-icon${selId === node.id ? ' sel' : ''}`}
             onPointerDown={(e) => { e.stopPropagation(); setSelId(node.id); }}
             onDoubleClick={() => openItem(node)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openItem(node); } }}
             onClick={() => setSelId(node.id)}
             aria-label={displayName(node)}
             title={node.name}

@@ -14,10 +14,10 @@ import '../styles/discord-full.css';
  * systems/social/network.js):
  * - O chat legado já era local (localStorage + sincronização entre abas) e só
  *   espelhava para um Discord real via webhook opcional digitada pelo usuário.
- * - OAuth real (troca de `code` por token) exige backend: o `client_secret`
- *   nunca pode viver no navegador — está dito em integration.js/exchangeCode.
- * Por isso aqui NÃO há tela de login falsa nem botão de "entrar com Discord":
- * o perfil é a conta local (`api.userName`) e tudo fica neste navegador.
+ * - OAuth authorization_code (troca de `code`) exige backend: o `client_secret`
+ *   nunca pode viver no navegador. Por isso a conexão opcional usa o fluxo
+ *   implicit (token, sem segredo) com callback na página Erro do index único;
+ *   o perfil do chat continua a conta local (`api.userName`).
  */
 
 interface ChatMessage {
@@ -294,6 +294,40 @@ export function DiscordFull({ api }: { api: AppApi }) {
   const [showMembers, setShowMembers] = useState(true);
   const [muted, setMuted] = useState(false);
   const [typing, setTyping] = useState<{ key: string; author: string } | null>(null);
+  // Conexão opcional com conta Discord real via fluxo implicit (response_type=token):
+  // NÃO usa client_secret (nunca no navegador) — o callback é a página Erro do
+  // index único (components/Erro.tsx), que valida e persiste o token. O chat
+  // continua local; conectar só vincula a identidade.
+  const [discordClientId, setDiscordClientId] = useState(() => {
+    try { return localStorage.getItem('vessieos_discord_client_id') ?? ''; } catch { return ''; }
+  });
+  const [discordUser, setDiscordUser] = useState<{ username?: string } | null>(() => {
+    try { const raw = localStorage.getItem('VessieOS_Discord_User'); return raw ? (JSON.parse(raw) as { username?: string }) : null; } catch { return null; }
+  });
+
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== location.origin) return;
+      const d = e.data as { type?: string; ok?: boolean } | null;
+      if (d?.type !== 'vessieos-discord-auth') return;
+      try { const raw = localStorage.getItem('VessieOS_Discord_User'); setDiscordUser(raw ? (JSON.parse(raw) as { username?: string }) : null); } catch { /* ignore */ }
+      if (d.ok) api.notify('Discord', 'Conta conectada via fluxo implicit.', 'success');
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, [api]);
+
+  const connectDiscord = () => {
+    const id = discordClientId.trim();
+    try { localStorage.setItem('vessieos_discord_client_id', id); } catch { /* ignore */ }
+    if (!id) {
+      api.notify('Discord', 'Informe o App ID (client_id) do seu app no Discord Developer Portal.', 'warn');
+      return;
+    }
+    const redirect = `${location.origin}${location.pathname}`;
+    const url = `https://discord.com/oauth2/authorize?response_type=token&scope=identify&redirect_uri=${encodeURIComponent(redirect)}&client_id=${encodeURIComponent(id)}`;
+    window.open(url, '_blank', 'noopener');
+  };
 
   const timersRef = useRef<number[]>([]);
   const messagesRef = useRef<HTMLDivElement>(null);
@@ -484,10 +518,22 @@ export function DiscordFull({ api }: { api: AppApi }) {
           <p className="df-oauth-note">
             <Info size={11} aria-hidden />
             <span>
-              Modo local: o OAuth real exigia backend (o <code>client_secret</code> não pode ir ao
-              navegador). Nada aqui finge login com o Discord nem sai desta máquina.
+              Fluxo implicit (sem <code>client_secret</code> no navegador): conectar vincula sua
+              conta Discord; o chat abaixo continua 100% local.
             </span>
           </p>
+          <div className="df-discord-connect">
+            <input
+              aria-label="App ID do Discord (client_id)"
+              placeholder="App ID do Discord (client_id)"
+              value={discordClientId}
+              onChange={(e) => setDiscordClientId(e.target.value)}
+            />
+            <button className="mini-btn" onClick={connectDiscord}>Conectar com Discord</button>
+            {discordUser?.username
+              ? <span className="df-discord-status">Conectado como {discordUser.username}</span>
+              : <span className="df-discord-status">Registre a redirect URI no portal: {`${location.origin}${location.pathname}`}</span>}
+          </div>
         </div>
       </aside>
 

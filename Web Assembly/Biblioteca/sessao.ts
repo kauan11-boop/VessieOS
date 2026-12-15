@@ -108,7 +108,7 @@ class EmulatorHost {
   unloadSession(reason = 'Sessão encerrada'): void {
     if (this.teardownTimer !== undefined) { clearTimeout(this.teardownTimer); this.teardownTimer = undefined; }
     const frame = this.frame;
-    try { frame?.contentWindow?.postMessage({ token: this.token, type: 'emu:stop' }, '*'); } catch { /* frame já morto */ }
+    try { frame?.contentWindow?.postMessage({ token: this.token, type: 'emu:stop' }, window.location.origin); } catch { /* frame já morto */ }
     this.token = '';
     this.ready = false;
     this.frame = null;
@@ -189,7 +189,7 @@ class EmulatorHost {
     if (!this.ready && (type === 'emu:stop' || type === 'emu:mem-read')) return;
     const msg: QueuedMessage = { type, payload, transfer };
     if (this.ready && this.frame?.contentWindow) {
-      this.frame.contentWindow.postMessage({ token: this.token, type, ...payload }, '*', transfer);
+      this.frame.contentWindow.postMessage({ token: this.token, type, ...payload }, window.location.origin, transfer);
     } else {
       this.queue.push(msg);
     }
@@ -199,7 +199,7 @@ class EmulatorHost {
     if (!this.frame?.contentWindow) return;
     const pending = this.queue.splice(0);
     for (const m of pending) {
-      this.frame.contentWindow.postMessage({ token: this.token, type: m.type, ...m.payload }, '*', m.transfer ?? []);
+      this.frame.contentWindow.postMessage({ token: this.token, type: m.type, ...m.payload }, window.location.origin, m.transfer ?? []);
     }
   }
 

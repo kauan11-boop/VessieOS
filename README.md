@@ -29,7 +29,7 @@ npm run preview    # serve o dist/ localmente
 
 > Estrutura nova: `index.html` (entry do Vite) → `src/main.tsx` → `src/App.tsx` (window manager) + `src/components/` (Desktop, Taskbar, StartMenu, Notifications, WindowFrame, BootLogin) + `src/apps/` (Explorador, Terminal, Vessie IA, Game Hub, Configurações, etc.) + `src/data/apps.tsx` (catálogo portado de `JS/core/main.js`). Requer Node 20.19+ ou 22.12+.
 
-> **Integração dos 20 subagents (legado → React):** cada domínio do legado vanilla foi portado para componentes React tipados — versões `*Full` em `src/apps/` (Explorador, Terminal, Vessie IA/LM Studio, Discord, Game Hub+coletor, Emulador EXE simulado, Configurações, Gerenciador de Tarefas, Browser, VessieLang Studio, VessieScript, Produtividade, Lojas, apps sistêmicos, Runtime .vl) registradas em `src/apps/index.tsx`; kernel em `src/os/` (`vfs.ts`, `vlInterpreter.ts`, `vessieScript.ts`, `coreServices.ts`, `appBridge.ts`, `runtimeInfo.ts`); widgets/palette/tray em `src/components/WidgetsSearch.tsx` (Ctrl+K); CSS restante do legado em `src/styles/ported/` (importado via `desktop-main.css`). Limitações honestas: `.exe` não executa no navegador, OAuth do Discord exigia backend, exemplos VessieLang J3/G5/FULL não rodam no interpretador B1, e FS do Explorador/Terminal ainda não compartilha o mesmo armazenamento que o `vfs.ts`. Headers `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: credentialless` estão no `vite.config.ts` (dev/preview) para `crossOriginIsolated`/SharedArrayBuffer em jogos WASM/WebGPU — em hospedagem estática de produção, configure os mesmos headers no servidor; jogos em iframe próprio também têm ponte `postMessage` (`vessie:hello/info/save/load/notify/open-app/fullscreen/exit`) com o sistema operacional.
+> **Integração dos 20 subagents (legado → React):** cada domínio do legado vanilla foi portado para componentes React tipados — versões `*Full` em `src/apps/` (Explorador, Terminal, Vessie IA/LM Studio, Discord, Game Hub+coletor, Emulador EXE simulado, Configurações, Gerenciador de Tarefas, Browser, VessieLang Studio, VessieScript, Produtividade, Lojas, apps sistêmicos, Runtime .vl) registradas em `src/apps/index.tsx`; kernel em `src/os/` (`vfs.ts`, `vlInterpreter.ts`, `vessieScript.ts`, `coreServices.ts`, `appBridge.ts`, `runtimeInfo.ts`); widgets/palette/tray em `src/components/WidgetsSearch.tsx` (Ctrl+K); CSS restante do legado em `src/styles/ported/` (importado via `desktop-main.css`). Limitações honestas (atualização rodada 2): `.exe` executa parcialmente no Vessie PC Runtime (ver matriz de compatibilidade), OAuth do Discord usa fluxo implicit opcional (chat local), exemplos VessieLang J3/G5/FULL não rodam no interpretador B1, e Explorador/Terminal compartilham a mesma árvore (`os/sharedFs.ts`); o `vfs.ts` do kernel segue sem consumidor. Headers `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: credentialless` estão no `vite.config.ts` (dev/preview) para `crossOriginIsolated`/SharedArrayBuffer em jogos WASM/WebGPU — em hospedagem estática de produção, configure os mesmos headers no servidor; jogos em iframe próprio também têm ponte `postMessage` (`vessie:hello/info/save/load/notify/open-app/fullscreen/exit`) com o sistema operacional.
 
 ### Publicar no GitHub Pages
 
@@ -78,8 +78,9 @@ Para configuração de OAuth (Discord/GitHub), integração com LM Studio e mais
 ## ⚠️ Limitações conhecidas
 
 - A IA (LM Studio) precisa rodar localmente na máquina de quem acessa o site — não há backend de IA hospedado.
-- O sistema de módulos automáticos (`JS/kernel/module-system.js`) espera uma API de backend (`/api/modules/*`) que não existe neste projeto estático — hoje essa automação não funciona no GitHub Pages sem um servidor adicional.
-- Login via Discord/GitHub usa fluxo OAuth2 client-side; a troca de código por token do GitHub normalmente exige um backend (aqui o código é apenas armazenado, sem troca completa).
+- O sistema de plugins (`src/hook/plugins/`) registra comandos/MCP/conteúdo no boot, mas ainda não tem consumidor na UI (paleta e terminal usam registros próprios) — infraestrutura presente, integração pendente. Ver `docs/AUDIT.md`.
+- Discord: a conexão opcional usa o fluxo implicit (`response_type=token`, sem segredo no navegador) com callback na página `Erro` do `index.html` único; exige um app seu no Discord Developer Portal (App ID + redirect URI exata). O chat continua local. GitHub não tem integração no app (apenas atalho de browser).
+- Sem Service Worker/PWA instalável e sem COOP/COEP no GitHub Pages (limitações do host estático) — detalhes em `docs/compatibility-matrix.md`.
 
 ## 🖥️ Vessie PC Runtime (execução de `.exe` no navegador)
 
@@ -94,8 +95,8 @@ Tudo roda no cliente (iframe isolado); nenhum arquivo do usuário sai da máquin
 - **Matriz de compatibilidade honesta:** [`docs/compatibility-matrix.md`](docs/compatibility-matrix.md)
   — PASS só com evidência de execução; limitações declaradas, sem suporte fingido.
 - **Licenças/atribuições:** [`LICENSES/NOTICE.md`](LICENSES/NOTICE.md).
-- Testes: `node "Web Assembly/scripts/test-detector.mjs"` ·
-  `node "Web Assembly/scripts/test-soft-present.mjs"`.
+- Testes: `npm test` (detector PE + present D3D11 + FS compartilhado) ·
+  `npm run typecheck` · `npm run build`.
 
 ## 📄 Licença
 

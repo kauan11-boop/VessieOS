@@ -14,6 +14,8 @@
   color-scheme: dark;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
+/* Foco visível consistente para navegação por teclado em toda a shell */
+:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
 html, body, #root { height: 100%; overflow: hidden; }
 body {
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;

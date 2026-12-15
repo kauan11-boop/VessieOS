@@ -248,6 +248,28 @@
   color: #949ba4;
 }
 
+.df-discord-connect {
+  display: grid;
+  gap: 6px;
+  padding: 0 10px 10px 10px;
+}
+.df-discord-connect input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(0, 0, 0, .35);
+  color: #dbdee1;
+  font-size: 11px;
+}
+.df-discord-status {
+  color: #80848e;
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Coluna 3: chat ---------- */
 
 .df-chat-col {

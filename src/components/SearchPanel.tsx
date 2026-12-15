@@ -62,7 +62,7 @@ export function SearchPanel({ api, open, recent, onClose }: Props) {
       <div className="srchp-top">
         <label className="srchp-search">
           <Search size={16} />
-          <input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)}
+          <input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Pesquisar apps, configurações e ações"
             placeholder="Pesquisar apps, configurações, ações..."
             onKeyDown={(e) => { if (e.key === 'Enter' && appResults[0]) openApp(appResults[0].id); }} />
         </label>

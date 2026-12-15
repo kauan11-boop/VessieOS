@@ -1019,7 +1019,7 @@ export function GameViewApp({ api }: { api: AppApi }) {
       const target = frame.contentWindow;
       switch (d.type) {
         case 'vessie:request-info':
-          target?.postMessage({ type: 'vessie:info', payload: systemInfo() }, '*');
+          target?.postMessage({ type: 'vessie:info', payload: systemInfo() }, e.origin);
           break;
         case 'vessie:notify':
           api.notify(d.title || 'Jogo', d.body || '', (['success', 'warn', 'error'].includes(d.kind || '') ? d.kind : 'info') as 'info' | 'success' | 'warn' | 'error');
@@ -1033,7 +1033,7 @@ export function GameViewApp({ api }: { api: AppApi }) {
         case 'vessie:load': {
           let data: unknown = null;
           try { const raw = localStorage.getItem(saveKey(d.key || 'default')); if (raw) data = JSON.parse(raw) as unknown; } catch { /* ignore */ }
-          target?.postMessage({ type: 'vessie:save-data', key: d.key, data }, '*');
+          target?.postMessage({ type: 'vessie:save-data', key: d.key, data }, e.origin);
           break;
         }
         case 'vessie:fullscreen':
@@ -1093,10 +1093,10 @@ export function GameViewApp({ api }: { api: AppApi }) {
         key={game.url}
         src={game.url}
         title={game.name}
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-pointer-lock allow-modals allow-downloads allow-top-navigation-by-user-activation allow-storage-access-by-user-activation allow-presentation"
-        allow="fullscreen *; autoplay *; gamepad *; keyboard-map *; xr-spatial-tracking *; webgpu *; accelerometer *; gyroscope *; magnetometer *; midi *; sync-xhr *; camera *; microphone *; display-capture *; picture-in-picture *"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-modals allow-downloads allow-top-navigation-by-user-activation allow-presentation"
+        allow="fullscreen *; autoplay *; gamepad *; keyboard-map *; webgpu *; accelerometer *; gyroscope *; midi *; picture-in-picture *"
         referrerPolicy="no-referrer"
-        onLoad={() => { frameRef.current?.contentWindow?.postMessage({ type: 'vessie:hello', payload: systemInfo() }, '*'); }}
+        onLoad={() => { let origin = '*'; try { origin = new URL(game.url).origin; } catch { /* URL inválida: mantém '*' */ } frameRef.current?.contentWindow?.postMessage({ type: 'vessie:hello', payload: systemInfo() }, origin); }}
       />
     </div>
   );

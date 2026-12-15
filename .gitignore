@@ -32,7 +32,7 @@ Desktop.ini
 /dist
 
 # Web Assembly: só artefatos gerados fora do GitHub (código-fonte em
-# Web Assembly/Biblioteca e Web Assembly/scripts É versionado normalmente)
+# Web Assembly/Biblioteca e Web Assembly/scripts É versionado normalmente).
+# public/wasm/ É versionado: o loader (src/os/wasm-modules.ts) busca
+# manifest.json+.wasm em produção e nenhum passo de build os regenera.
 /Web Assembly/modules/
-/public/wasm/
-/docs

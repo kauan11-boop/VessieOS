@@ -18,6 +18,10 @@ export function WindowFrame({ win, active, onFocus, onClose, onToggleMin, onTogg
   const app = appById(win.appId);
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{ mode: 'move' | 'resize'; sx: number; sy: number; ox: number; oy: number; ow: number; oh: number } | null>(null);
+  const dragCleanup = useRef<(() => void) | null>(null);
+
+  // Se a janela desmontar no meio de um arraste, remove os listeners globais.
+  useEffect(() => () => { dragCleanup.current?.(); }, []);
 
   const onPointerDown = useCallback((e: React.PointerEvent, mode: 'move' | 'resize') => {
     if (win.maximized && mode === 'resize') return;
@@ -36,9 +40,17 @@ export function WindowFrame({ win, active, onFocus, onClose, onToggleMin, onTogg
         onMove(win.appId, win.x, win.y, nw, nh);
       }
     };
-    const up = () => { drag.current = null; window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    const up = () => {
+      drag.current = null;
+      dragCleanup.current = null;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+    dragCleanup.current = up;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   }, [win, onFocus, onMove]);
 
   // Game View: título e ícone são os do jogo aberto (handoff do Game Hub).

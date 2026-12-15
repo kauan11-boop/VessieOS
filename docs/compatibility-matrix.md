@@ -34,6 +34,12 @@
 | DXGI/D3D11 (renderer por software) | **PARTIAL** | Clear+Present provados por teste (`test-soft-present.mjs` PASS, frame RGBA correto no sink); sem execução DXBC — shaders são passthrough (sem shading correto) |
 | VFS do guest (arquivos da pasta do jogo) | **PARTIAL** | Monta pasta importada/download (teto por hardware); persistência entre sessões via Explorer/IndexedDB fora do escopo do engine |
 | Recuperação de faults (memória de estratégias) | **PARTIAL** | `recovery.ts` ativo no frame (map-on-demand com guardas); skip-instruction desligado até a CPU expor comprimento decodificado |
+| Módulos WASM via fetch (`public/wasm/`) | **PARTIAL** | `manifest.json` + 6 `.wasm` agora versionados (antes 404 em produção); loader instância no navegador — execução em browser **NÃO VERIFICADA** nesta rodada |
+| Bytes WASM embutidos (`accel.ts`) | **PARTIAL** | Instancia síncrono de `modules.bytes.ts` com fallback TS idêntico; CSP ganhou `'wasm-unsafe-eval'` |
+| Service Worker / PWA instalável | **NOT IMPLEMENTED** | Nenhum SW registrado em `src/`; sem offline além do cache do navegador |
+| COOP/COEP + SharedArrayBuffer em produção | **NOT IMPLEMENTED** no GitHub Pages | Headers só em dev/preview e hosts com `_headers` (Cloudflare/Netlify); GH Pages não os entrega — fallbacks single-thread |
+| Discord OAuth (fluxo implicit) | **PARTIAL** | Botão real no app Discord (client_id do usuário, redirect p/ `Erro.tsx`); exige app criado no Developer Portal com a redirect_uri exata — não testado com conta real nesta rodada |
+| FS Explorer↔Terminal | **PARTIAL** | Árvore compartilhada via `os/sharedFs.ts` (teste Node 9/9); `os/vfs.ts` do kernel segue sem consumidor |
 
 ## Honestidade de escopo
 

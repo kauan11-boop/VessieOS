@@ -56,7 +56,7 @@ function setStage(text: string | null): void {
 }
 
 function post(type: string, payload?: unknown): void {
-  parent.postMessage({ token, type, payload }, '*');
+  parent.postMessage({ token, type, payload }, location.origin);
 }
 function log(level: string, msg: string): void {
   consoleLines.push(`[${level}] ${msg}`);
@@ -630,6 +630,7 @@ window.addEventListener('message', (e: MessageEvent) => {
     secondary?: { name: string; bytes: ArrayBuffer }[];
     addr?: number; len?: number; reqId?: number;
   } | null;
+  if (e.origin !== location.origin || e.source !== parent) return;
   if (!d || d.token !== token || typeof d.type !== 'string') return;
   void (async () => {
     try {

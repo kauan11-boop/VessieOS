@@ -84,3 +84,41 @@ embalados), distintos da linguagem VessieLang de `systems/vessielang/examples/`.
 - `npm run typecheck` — limpo (após `tsc -b --force` para invalidar cache incremental stale).
 - `npm test` — detector 9/9 PASS + soft-present PASS.
 - `npm run build` — verde, entrada única, frame em chunk lazy.
+
+---
+
+## Rodada 2 — Prompt Master (2026-12-15): auditoria completa + correções
+
+8 auditores especialistas (arquitetura, React/Vite, kernel, apps, WASM,
+UI/UX, DevOps, segurança — somente leitura) + inspeção direta. Defeitos
+classificados e tratados:
+
+| Sev | Defeito (evidência) | Correção aplicada |
+|---|---|---|
+| **P1** | `public/wasm/` ignorado no git → loader WASM 404 em produção, mascarado por catch→`[]` (`wasm-modules.ts:35`) | `public/wasm/` versionado (manifest + 6 `.wasm`); removida a linha do `.gitignore` |
+| **P1** | Explorer ≠ Terminal; `createVFS` órfão | `src/os/sharedFs.ts`: Terminal carrega/persiste a árvore do Explorador (preserva id/kind/src/deviceId), recarrega via `vessieos:fs-changed`; teste `test-shared-fs` 9/9. `os/vfs.ts` segue órfão documentado |
+| **P1/P2** | Registro 3 camadas divergente: `edu` sem case; `enabled` não bloqueava `openApp`; pinados/recentes sem filtro de superfície | `edu` explícito no `renderApp`; guarda `enabled===false` em `openApp` com aviso; Fixados/Recomendados filtram `isStartVisible` |
+| **P2** | CI/deploy sem `npm test`; actions por tag mutável; `ci.yml` sem `permissions`/`concurrency`; perms de deploy vazavam ao job build | `npm test` nos 2 workflows; SHAs pinados (checkout/setup-node v4.4.0, configure-pages v5.0.0, upload-artifact v3.0.1, deploy-pages v4.0.5, via `ls-remote`); least-privilege + concurrency por workflow |
+| **P2** | Todos os apps no chunk inicial (821 KB), sem ErrorBoundary | `React.lazy` por módulo em `apps/index.tsx` (Suspense) + `AppErrorBoundary` por janela com retry |
+| **P2** | `postMessage '*'`; frame sem checar origem/source; token na URL | Origens explícitas (`location.origin`/`e.origin`/`new URL(game.url).origin`); frame exige `e.origin`+`e.source===parent` além do token. Token na query: mantido (sessão same-origin), documentado |
+| **P2** | CSP bloqueia `WebAssembly.instantiate` (sem `wasm-unsafe-eval`); sem `frame-ancestors` | `'wasm-unsafe-eval'` em `script-src` (meta + `_headers`); `frame-ancestors 'self'` no `_headers` |
+| **P2** | Sanitizador caseiro (blocklist) nos 2 `innerHTML=` | DOMPurify (allowlist) em `os/sanitizeHtml.ts` |
+| **P2** | Discord OAuth órfão (callback `Erro.tsx` sem botão) | Botão real no `DiscordFull` (fluxo implicit, `client_id` do usuário, sem segredo) + status da conta; chat segue local |
+| **P2** | Terminal `vessie`/`vl` só ecoavam texto | Interpretadores reais: `runVessieScript` e `executarVl` |
+| **P2** | Esc fechava painéis **e** janela ativa | Handler em captura no `App` fecha painéis e interrompe a propagação |
+| **P3** | `src/apps/core.tsx` + 33 barrels `<id>/index.ts` mortos (0 importadores) | Deletados |
+| **P3** | Drag sem `pointercancel`/cleanup; ícone Desktop só abria com mouse; sem `:focus-visible` global; input de busca sem nome acessível | Cleanup no `WindowFrame`; Enter/Espaço abre ícone; regra global; `aria-label` na busca |
+| **P3** | `.gitignore /docs` ignorava docs novos | Linha removida |
+
+### Permanece (documentado, não disfarçado)
+
+- **Tema claro/escuro ilusório (P2):** `settings.dark` não troca tokens;
+  unificar exige varredura de cores hardcoded — não feito nesta rodada.
+- **`os/vfs.ts`, EventBus/`coreServices`, plugins, `appBridge` (P2):**
+  implementados sem consumidores na UI (exceto `processRegistry`).
+  Adotar ou remover é decisão de arquitetura separada.
+- **Service Worker: NOT IMPLEMENTED** (nenhum registro em `src/`).
+  COOP/COEP indisponíveis no GitHub Pages (limitação do host).
+- **Sandbox do frame** `allow-scripts allow-same-origin`: necessário ao
+  desenho same-origin atual; isolamento real é o guest PE interpretado.
+- Menu do jogo FNAF: **NÃO VERIFICADO** (bloqueio CRT/CFG conhecido).

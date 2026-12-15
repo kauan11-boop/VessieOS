@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AppApi } from '../types';
 import { APPS } from '../data/apps';
+import { executarVl } from '../os/vlInterpreter';
+import { runVessieScript } from '../os/vessieScript';
+import { loadTerminalFs, saveTerminalFs, type VNode } from '../os/sharedFs';
 import '../styles/terminal-full.css';
 
 /* ================= Terminal completo (portado do legado JS/apps/terminal) =================
    view.html/view.css: banner VessieOS, prompt estilo Windows `C:\Usuários\<user>>`,
    saída #0c0c0c monospace. terminal.js: histórico ↑/↓, dir/cd/cat(ver)/del(apagar).
-   vessiescript.js (básico): só `imprimir "..."` / print(...) nos comandos vessie/vl. */
-
-interface VNode {
-  name: string;
-  dir: boolean;
-  children?: VNode[];
-  content?: string;
-}
+   FS compartilhado com o Explorador (os/sharedFs): carrega a árvore salva e persiste
+   alterações. `vessie <código>` roda o VessieScript real; `vl <código>` roda o
+   interpretador VessieLang real (os/vlInterpreter). */
 
 /** FS virtual simples em memória: C:\Usuários\<user>\… (mesma árvore do Explorador). */
 function buildFS(userName: string): VNode {
@@ -79,8 +77,8 @@ const HELP = [
   '  limpar           limpa o terminal',
   '  sair             fecha a janela',
   '  sobre            informações do VessieOS',
-  '  vessie imprimir "..."  executa VessieScript básico',
-  '  vl imprimir "..."      executa VessieLang básico',
+  '  vessie <código>        executa VessieScript (ex.: vessie imprimir "olá")',
+  '  vl <código>            executa VessieLang (ex.: vl imprimir "olá")',
   '  dir [pasta]      lista o diretório atual (dir \\ lista a raiz C:\\)',
   '  cd <pasta>       entra em uma pasta (cd .. volta, cd ~ vai ao usuário)',
   '  ver <arquivo>    mostra o conteúdo de um arquivo',
@@ -161,7 +159,7 @@ interface CmdResult {
 export function TerminalFull({ api }: { api: AppApi }) {
   const userName = api.userName?.trim() || 'visitante';
   const home = ['Usuários', userName];
-  const [fs, setFs] = useState<VNode>(() => buildFS(userName));
+  const [fs, setFs] = useState<VNode>(() => loadTerminalFs(userName) ?? buildFS(userName));
   const [cwd, setCwd] = useState<string[]>(home);
   const [lines, setLines] = useState<string[]>(BANNER);
   const [input, setInput] = useState('');
@@ -176,6 +174,26 @@ export function TerminalFull({ api }: { api: AppApi }) {
     const el = outRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [lines]);
+
+  // FS compartilhado: persiste alterações (ex.: `apagar`) na árvore do Explorador
+  // e recarrega quando o Explorador salva por fora. O guard por serialização
+  // evita loop com o próprio evento disparado ao salvar.
+  const fsRef = useRef(fs);
+  const fsMountedRef = useRef(false);
+  useEffect(() => {
+    fsRef.current = fs;
+    if (!fsMountedRef.current) { fsMountedRef.current = true; return; }
+    saveTerminalFs(fs);
+  }, [fs]);
+
+  useEffect(() => {
+    const onFsChanged = () => {
+      const next = loadTerminalFs(userName);
+      if (next && JSON.stringify(next) !== JSON.stringify(fsRef.current)) setFs(next);
+    };
+    window.addEventListener('vessieos:fs-changed', onFsChanged);
+    return () => window.removeEventListener('vessieos:fs-changed', onFsChanged);
+  }, [userName]);
 
   const promptText = `${promptPath(cwd)}>`;
   const focusInput = () => inputRef.current?.focus();
@@ -225,21 +243,25 @@ export function TerminalFull({ api }: { api: AppApi }) {
         return {
           out: [
             'VessieOS [Versão 3.0.26100.3915]',
-            'Terminal web em React + Vite + TypeScript — FS virtual em memória.',
+            'Terminal web em React + Vite + TypeScript — FS compartilhado com o Explorador.',
             `Usuário: ${userName}`,
           ],
         };
 
-      case 'vessie': case 'vl': {
-        let t = rest.trim();
-        const m = t.match(/^(?:imprimir|print)\s*([\s\S]+)$/i);
-        if (!m) return { out: [`Uso: ${head} imprimir "..."  (ex.: ${head} imprimir "olá")`] };
-        t = m[1].trim();
-        if (t.startsWith('(') && t.endsWith(')')) t = t.slice(1, -1).trim();
-        if (t.length >= 2 && ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'")))) {
-          t = t.slice(1, -1);
-        }
-        return { out: t.split('\n') };
+      case 'vessie': {
+        if (!rest.trim()) return { out: ['Uso: vessie <código>  (ex.: vessie imprimir "olá")'] };
+        const r = runVessieScript(rest, { api, isAppId: (id) => APPS.some((a) => a.id === id) });
+        const out = [...r.output];
+        if (r.error) out.push(`Erro${r.errorLine ? ` na linha ${r.errorLine}` : ''}: ${r.error}`);
+        return { out: out.length ? out : ['(sem saída)'] };
+      }
+
+      case 'vl': {
+        if (!rest.trim()) return { out: ['Uso: vl <código>  (ex.: vl imprimir "olá")'] };
+        const r = executarVl(rest);
+        const out = r.saida ? r.saida.split('\n') : [];
+        if (r.erro) out.push(`Erro${r.linha ? ` na linha ${r.linha}` : ''}: ${r.mensagem ?? 'erro de execução'}`);
+        return { out: out.length ? out : ['(sem saída)'] };
       }
 
       case 'dir': case 'ls': {

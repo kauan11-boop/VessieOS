@@ -9,6 +9,8 @@ import { StartMenu } from './components/StartMenu';
 import { NotificationPanel } from './components/Notifications';
 import { WindowFrame } from './components/WindowFrame';
 import { renderApp } from './apps';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
+import { manifestById } from './apps/manifests';
 import { CommandPalette, TrayPanel, WidgetsBoard } from './components/WidgetsSearch';
 import { SearchPanel } from './components/SearchPanel';
 import { processRegistry } from './os/coreServices';
@@ -105,6 +107,10 @@ export default function App() {
   const openApp = useCallback((appId: string) => {
     const def = appById(appId);
     if (!def) return;
+    if (manifestById[appId]?.enabled === false) {
+      notify('VessieOS', `${def.name} está indisponível no momento.`, 'warn');
+      return;
+    }
     setRecent((r) => [appId, ...r.filter((x) => x !== appId)].slice(0, 6));
     setWindows((ws) => {
       const existing = ws.find((w) => w.appId === appId);
@@ -192,15 +198,22 @@ export default function App() {
     else setPhase('off');
   }, []);
 
-  // fechar start/notificações ao clicar fora / Esc
+  // Esc fecha primeiro os painéis da shell (captura: impede o Esc de também
+  // fechar a janela ativa via WindowFrame). Sem painel aberto, o Esc segue
+  // para a janela ativa normalmente.
+  // Ctrl+K não dispara mais o Iniciar: quem ouve é a CommandPalette.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setStartOpen(false); setNotifOpen(false); setWidgetsOpen(false); setTrayOpen(false); setSearchOpen(false); }
-      // Ctrl+K não dispara mais o Iniciar: quem ouve é a CommandPalette.
+      if (e.key !== 'Escape') return;
+      if (startOpen || notifOpen || widgetsOpen || trayOpen || searchOpen) {
+        setStartOpen(false); setNotifOpen(false); setWidgetsOpen(false); setTrayOpen(false); setSearchOpen(false);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [startOpen, notifOpen, widgetsOpen, trayOpen, searchOpen]);
 
   const api: AppApi = useMemo(() => ({
     openApp, closeApp, notify, settings, updateSettings, userName: settings.userName,
@@ -259,7 +272,9 @@ export default function App() {
         {windows.map((w) => (
           <WindowFrame key={w.appId} win={w} active={activeId === w.appId}
             onFocus={focusWin} onClose={closeApp} onToggleMin={toggleMin} onToggleMax={toggleMax} onMove={moveWin}>
-            {renderApp(w.appId, api)}
+            <AppErrorBoundary name={appById(w.appId)?.name}>
+              {renderApp(w.appId, api)}
+            </AppErrorBoundary>
           </WindowFrame>
         ))}
       </main>

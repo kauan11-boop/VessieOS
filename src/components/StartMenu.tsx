@@ -81,7 +81,7 @@ export function StartMenu({ open, userName, pinned, recent, onTogglePin, onOpenA
               <button className="sm-alllink" onClick={() => setView('all')}>Todos os apps <ChevronRight size={13} /></button>
             </div>
             <div className="sm-pin-grid" role="listbox" aria-label="Aplicativos Fixados">
-              {pinned.map((id) => appById(id)).filter(Boolean).map((a) => {
+              {pinned.map((id) => appById(id)).filter(Boolean).filter((a) => isStartVisible(a!.id)).map((a) => {
                 const Icon = a!.Icon;
                 return (
                   <button key={a!.id} className={`sm-pin-tile sm-cat-${a!.cat}`} onClick={() => launch(a!.id)} title={a!.name}>
@@ -98,7 +98,7 @@ export function StartMenu({ open, userName, pinned, recent, onTogglePin, onOpenA
               <button className="sm-alllink" onClick={() => setView('all')}>Mais <ChevronRight size={13} /></button>
             </div>
             <div className="sm-recent-list" role="listbox" aria-label="Aplicativos Recentes">
-              {recent.map((id) => appById(id)).filter(Boolean).map((a) => {
+              {recent.map((id) => appById(id)).filter(Boolean).filter((a) => isStartVisible(a!.id)).map((a) => {
                 const Icon = a!.Icon;
                 return (
                   <button key={a!.id} className="sm-recent-item" onClick={() => launch(a!.id)}>
