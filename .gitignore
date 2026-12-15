@@ -35,3 +35,4 @@ Desktop.ini
 # Web Assembly/Biblioteca e Web Assembly/scripts É versionado normalmente)
 /Web Assembly/modules/
 /public/wasm/
+/docs
