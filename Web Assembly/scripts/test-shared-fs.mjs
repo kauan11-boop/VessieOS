@@ -4,16 +4,22 @@
 // e idempotência da ida-e-volta. Uso: node "Web Assembly/scripts/test-shared-fs.mjs"
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
 const tmpDir = path.join(repo, 'Web Assembly', 'modules', 'sharedfs-test');
 fs.mkdirSync(tmpDir, { recursive: true });
-execSync(
-  `npx tsc "src/os/sharedFs.ts" --module commonjs --target es2022 --skipLibCheck --outDir "${tmpDir}"`,
-  { cwd: repo, stdio: 'pipe' },
-);
+// spawnSync por argv via node+tsc local (sem shell): idêntico em Windows e Linux/CI.
+const tscBin = path.join(repo, 'node_modules', 'typescript', 'bin', 'tsc');
+const tscRes = spawnSync(process.execPath, [tscBin,
+  'src/os/sharedFs.ts',
+  '--module', 'commonjs', '--target', 'es2022', '--skipLibCheck', '--outDir', tmpDir,
+], { cwd: repo, stdio: 'pipe' });
+if (tscRes.status !== 0) {
+  console.error(tscRes.stderr?.toString() || tscRes.stdout?.toString() || 'tsc falhou');
+  process.exit(1);
+}
 const req = createRequire(import.meta.url);
 const cjsPath = path.join(tmpDir, 'sharedFs.cjs');
 fs.copyFileSync(path.join(tmpDir, 'sharedFs.js'), cjsPath);

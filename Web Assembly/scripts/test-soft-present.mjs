@@ -5,11 +5,11 @@
 // Uso: node "Web Assembly/scripts/test-soft-present.mjs"
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { compileEngine } from './compile-fnaf.mjs';
+import { compileEngine, DEFAULT_OUT_DIR } from './compile-fnaf.mjs';
 
 compileEngine({ force: false });
 const req = createRequire(import.meta.url);
-const outDir = process.env.FNAF_OUT || 'C:\\Users\\kauat\\AppData\\Local\\Temp\\opencode\\fnaf-out';
+const outDir = DEFAULT_OUT_DIR;
 const { createSoftDevice } = req(path.join(outDir, 'engine', 'win32', 'render', 'soft-d3d11.js'));
 
 const frames = [];

@@ -4,16 +4,22 @@
 // dos primeiros 4 KiB). Uso: node "Web Assembly/scripts/test-detector.mjs"
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
 const tmpDir = process.env.FNAF_OUT ? path.join(process.env.FNAF_OUT, 'detector-test') : path.join(repo, 'Web Assembly', 'modules', 'detector-test');
 fs.mkdirSync(tmpDir, { recursive: true });
-execSync(
-  `npx tsc "Web Assembly/Biblioteca/detector.ts" --module commonjs --target es2022 --skipLibCheck --outDir "${tmpDir}"`,
-  { cwd: repo, stdio: 'pipe' },
-);
+// spawnSync por argv via node+tsc local (sem shell): idêntico em Windows e Linux/CI.
+const tscBin = path.join(repo, 'node_modules', 'typescript', 'bin', 'tsc');
+const tscRes = spawnSync(process.execPath, [tscBin,
+  'Web Assembly/Biblioteca/detector.ts',
+  '--module', 'commonjs', '--target', 'es2022', '--skipLibCheck', '--outDir', tmpDir,
+], { cwd: repo, stdio: 'pipe' });
+if (tscRes.status !== 0) {
+  console.error(tscRes.stderr?.toString() || tscRes.stdout?.toString() || 'tsc falhou');
+  process.exit(1);
+}
 const req = createRequire(import.meta.url);
 // package.json do repo é "type":"module" — o JS compilado (CJS) precisa de .cjs p/ o require funcionar.
 const cjsPath = path.join(tmpDir, 'detector.cjs');

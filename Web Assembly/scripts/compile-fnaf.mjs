@@ -11,6 +11,7 @@
  * Uso: node scripts/compile-fnaf.mjs [--force] [--out=<dir>]
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -28,7 +29,9 @@ function findRepoRoot() {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 }
 export const REPO_ROOT = findRepoRoot();
-export const DEFAULT_OUT_DIR = 'C:\\Users\\kauat\\AppData\\Local\\Temp\\opencode\\fnaf-out';
+// Portável: FNAF_OUT explícito ou tmpdir do SO (antes: caminho absoluto Windows
+// hardcoded, que quebrava o `npm test` em runners Linux de CI).
+export const DEFAULT_OUT_DIR = process.env.FNAF_OUT || path.join(os.tmpdir(), 'vessieos', 'fnaf-out');
 export const BIBLIOTECA_DIR = path.join(REPO_ROOT, 'Web Assembly', 'Biblioteca');
 
 const ENTRY_POINTS = [
