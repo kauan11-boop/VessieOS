@@ -16,14 +16,19 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22]
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Instalar Node 22
+      - name: Instalar Node ${{ matrix.node-version }}
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version: ${{ matrix.node-version }}
           cache: npm
 
       - name: Instalar dependências
@@ -41,6 +46,14 @@ jobs:
       - name: Verificar artefato (assets de runtime presentes)
         run: |
           test -s dist/index.html
+          test -s dist/emu.html
           test -s dist/wasm/manifest.json
           for f in dist/wasm/*.wasm; do test -s "$f"; done
           ls dist/assets/
+
+      - name: Orçamento do chunk público do frame (<600KB raw)
+        run: |
+          f=$(ls dist/assets/emulator-main-*.js)
+          size=$(stat -c%s "$f")
+          echo "emulator-main chunk: $size bytes (teto 614400)"
+          test "$size" -lt 614400

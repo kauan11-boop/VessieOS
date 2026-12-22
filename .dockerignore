@@ -1,0 +1,8 @@
+.git
+.github
+.swarmlab
+node_modules
+dist
+docs
+*.log
+.DS_Store

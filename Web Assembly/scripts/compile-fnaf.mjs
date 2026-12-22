@@ -83,7 +83,8 @@ export function compileEngine({ outDir = DEFAULT_OUT_DIR, force = false } = {}) 
     '--target', 'es2022',
     '--moduleResolution', 'node10',
     '--skipLibCheck',
-    '--noEmitOnError', 'false',
+    '--strict',
+    '--noEmitOnError', 'true',
     '--esModuleInterop',
     '--outDir', outDir,
   ];
@@ -96,13 +97,9 @@ export function compileEngine({ outDir = DEFAULT_OUT_DIR, force = false } = {}) 
         shell: process.platform === 'win32',
       });
   if (res.error) throw res.error;
-  // O tsc emite o JS mesmo com erros de tipo (ex.: pré-existentes em
-  // retrotick/emu-window.ts, DOM/WebGL): exit != 0 NÃO é fatal se a saída existe.
-  if (!isCompiled(outDir)) {
-    throw new Error(`tsc falhou (exit ${res.status}) e a saída esperada não existe em ${outDir} (engine/emulator.js)`);
-  }
-  if (res.status !== 0) {
-    console.warn(`[compile-fnaf] aviso: tsc saiu com ${res.status} (erros de tipo), mas a emissão JS foi gerada e será usada.`);
+  // FASE 5: erro de tipo do tsc FALHA a compilação (nada de warn-e-usa).
+  if (res.status !== 0 || !isCompiled(outDir)) {
+    throw new Error(`tsc falhou (exit ${res.status}) na compilação da engine — saída em ${outDir} (engine/emulator.js)`);
   }
   return { compiled: true, stale: true, tscExit: res.status, ...paths };
 }

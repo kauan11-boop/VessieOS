@@ -1194,24 +1194,6 @@ export class X86CPU {
       // MOVSX r32, r/m16 (0F BF)
       case 0xbf: { const {mod,reg,rm}=this.decodeModRM(); const v = (mod===3) ? (this.getReg(rm) & 0xffff) : this.mem.readU16(this.eaRM(mod,rm)); this.setReg(reg, u32((v & 0x8000) ? (v | 0xffff0000) : v)); this.lastMnemonic='MOVSX r32,r/m16'; return; }
 
-      // --- SSE minimal (diagnÃ³stico/compatibilidade) ---
-      case 0x57: { // XORPS xmm, xmm/m128
-        const {mod,reg,rm}=this.decodeModRM();
-        if (mod === 3 && reg === rm) { this.setXmm128(reg, [0,0,0,0]); }
-        else {
-          const src = (mod===3) ? this.getXmm128(rm) : this.readXmm128(this.eaRM(mod,rm));
-          const dst = this.getXmm128(reg);
-          this.setXmm128(reg, [dst[0]^src[0], dst[1]^src[1], dst[2]^src[2], dst[3]^src[3]]);
-        }
-        this.lastMnemonic='XORPS'; return;
-      }
-      case 0x56: { // ORPS
-        const {mod,reg,rm}=this.decodeModRM();
-        const src = (mod===3) ? this.getXmm128(rm) : this.readXmm128(this.eaRM(mod,rm));
-        const dst = this.getXmm128(reg);
-        this.setXmm128(reg, [dst[0]|src[0], dst[1]|src[1], dst[2]|src[2], dst[3]|src[3]]);
-        this.lastMnemonic='ORPS'; return;
-      }
       case 0x10: { // MOVUPS xmm, xmm/m128
         const {mod,reg,rm}=this.decodeModRM();
         const src = (mod===3) ? this.getXmm128(rm) : this.readXmm128(this.eaRM(mod,rm));
@@ -1282,12 +1264,6 @@ export class X86CPU {
         if (this.testCond(op2 & 0x0f)) this.setReg(reg, this.readRM32(mod,rm));
         else if (mod !== 3) this.calcEffectiveAddress(mod, rm); // condição falsa: consome SIB/disp sem ler a memória
         this.lastMnemonic='CMOVcc'; return;
-      }
-      // LÃ³gicos SSE sem prefixo (ANDPS/ANDNPS/ORPS/XORPS + PAND/PANDN/POR como 128 bits)
-      case 0x54: case 0x55: case 0x56: case 0x57: case 0xdb: case 0xdf: case 0xeb: {
-        const {mod,reg,rm}=this.decodeModRM(); this.xmmLogicalOp(op2, mod, reg, rm);
-        this.lastMnemonic = op2===0x57?'XORPS':op2===0x54?'ANDPS':op2===0x55?'ANDNPS':op2===0x56?'ORPS':op2===0xdb?'PAND':op2===0xdf?'PANDN':'POR';
-        return;
       }
       // BT/BTS/BTC r/m32, reg
       case 0xa3: case 0xab: case 0xbb: {

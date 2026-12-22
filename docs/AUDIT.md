@@ -261,3 +261,115 @@ nesta rodada: **NÃO VERIFICADA**.
 Permanece: guest desktop próprio (janelas guest compostas) NÃO implementado —
 a janela Jogo mostra a saída real do engine em iframe; menu FNAF NÃO VERIFICADO;
 DXBC/blending e demais tetos da matriz inalterados.
+
+---
+
+## Rodada 7 — Prompt Master Runtime Repair & Performance (2026-12-15)
+
+Sintomas do usuário (§2: espera ~20s → timeout ~120s → sessão morre sem o guest
+inicializar; CPU/memória excessivas; logs invisíveis). Baseline antes das
+mudanças: `npm test` PASS nas 5 suítes. Sem commit/push (§10 do prompt).
+
+### Causa-raiz dos timeouts (CONFIRMADO em código)
+
+Os dois relógios eram **duração total**, não silêncio:
+
+1. **“20s”** — `EMU_LOAD_SLOW_MS` em `sessao.ts`: timer único de 20s após o
+   envio, disparava o aviso “aguardando até 120s” mesmo com a engine
+   trabalhando (a análise síncrona de um PE grande, ex.: Unity + DLLs, passa
+   fácil de 20s dentro do frame sem poder postar nada).
+2. **“120s”** — `EMU_LOAD_TIMEOUT_MS`: `unloadSession()` incondicional aos
+   120s, ignorando `lastFrameAt` (que já era atualizado a cada mensagem).
+   Pior: o frame ainda rejeitava um `loadPE` **bem-sucedido** se ele tivesse
+   durado >120s (`emulator-main.ts`, checagem pós-sin­crônica). Ou seja: PE
+   grande/lento morria em qualquer um dos dois relógios, no estágio de parse,
+   antes da primeira instrução — exatamente o sintoma relatado.
+3. **CPU/memória**: `registerPages()` materializava um `PageInfo` por página
+   de 4 KiB em toda região (reserva de 512 MiB ≈ 131 mil objetos) e
+   `createMemoryRegion()` alocava o `ArrayBuffer` inteiro de uma vez,
+   furando a quota de 2 GiB que só era checada em `ensureBuffer`.
+
+### Correções
+
+| Sev | Achado | Correção |
+|---|---|---|
+| **Crítico** | Timeout total 120s mata sessão com progresso; frame rejeita sucesso lento | Watchdog por **silêncio**: só ~120s sem NENHUMA mensagem do frame encerram (com o estágio nomeado); aviso aos 20s de silêncio, repetido; frame só avisa se a análise foi lenta |
+| **Alto** | Sem estágios estruturados: falha não diz onde parou | `emu:stage` do frame (`preparing`/`parsing-headers`/`installing-runtime`/`ready`) guardado no host (`stage`/`stageLabel`/`stageAt`) e citado nos avisos de watchdog |
+| **Alto** | Mapa de páginas denso + buffer eager | Mapa **esparso**: padrão por região (`pageState`/`pageProtection`), entradas só divergentes (`pageInfoFor` sintetiza, `mutablePageInfo` materializa); `createMemoryRegion` lazy (materialização no `addRegion` com teto/quota); `trackedPages` na estatística |
+| Médio | Logs somem: anel de 300 no host/frame; lançador abria vazio se montado tarde | Anel de 1000 nos dois lados; lançador inicializa do log central do host (console já fazia) |
+| Médio | `>>>0` truncava VA nos caminhos da imagem (`VirtualMemory`, `mapImageToMemory`, reloc, fault) | Removidos dos VAs (validação safe-integer); mantidos apenas em valores de dados de 32 bits (writeU32/reloc HIGHLOW — semântica correta) |
+| Baixo | Executar abria 3 janelas sempre (§J) | Modo Virtual PC: só a janela do Jogo; Console/Memória sob demanda pelo Iniciar |
+
+### Evidência
+- `test-memory.mjs` (novo, 32 casos): reserva de 64 MiB com `trackedPages=0`,
+  commit parcial/total, cross-page, protect/decommit/recommit zerado, VA
+  `0x100020000` sem truncar, erros tipados, lazy buffer — **32/32 PASS**.
+- Gates: `npm run typecheck` limpo · `npm test` PASS (6 suítes) ·
+  `npm run build` verde (`dist/wasm` OK).
+- Browser (build local): lançador + pré-check de formato revalidados
+  (`[DETECT] UNSUPPORTED` → parado). Console aberta tarde: **NÃO VERIFICADA**
+  via UI — a busca do Iniciar não surfaceou “Console do Emulador” (alvo abaixo);
+  o mecanismo (estado inicial a partir de `emulatorHost.logs`) é o mesmo do
+  lançador, agora também coberto.
+
+### Alvos NÃO VERIFICADOS / restantes
+- Busca do menu Iniciar não encontra Console/Memória/Jogo do emulador
+  (observado em browser; “Emulador” só lista o EXE-Runner) — investigar índice.
+- `VirtualMemory` (imagem linear) segue com buffer único de `SizeOfImage`
+  (teto 2 GiB tipado): esparsificar a imagem é refactor do loader inteiro.
+- `loadPE` segue síncrono no frame: PE patológico trava o frame (o pai
+  reporta o estágio), mas não a aba do SO. Fatiar o parse é trabalho futuro.
+- Worker dedicado (§H): não implementado — o iframe já é thread de documento
+  separada com fatias cooperativas de CPU; mover exigiria RPC assíncrono das
+  superfícies GDI. BigInt x64 completo (§5): NÃO feito — VA segue `number`
+  safe-integer (≤2^53); nenhum `>>>0` de VA restou nos caminhos auditados.
+- Menu FNAF e execução de guest real nesta rodada: NÃO VERIFICADOS.
+
+---
+
+## Rodada 8 — Prompt Master Correção Total (2026-12-15)
+
+F0 baseline: typecheck limpo · `npm test` PASS (6 suítes) · build verde
+(frame monolítico 1.834.552B/gzip 499,99KB; main 405.518B). Working tree da
+Rodada 7 integrado, nada revertido.
+
+**P0 (RC-49):** `sessao.load()` transferia o `ArrayBuffer` principal só na
+lista `transfer` do postMessage, sem incluí-lo no payload que `send()`
+espalha — o buffer destacado era descartado e o frame, exigindo `d.bytes`,
+nunca chamava o loader: silêncio total → avisos 20s/120s → sessão morta sem
+o guest inicializar. Era ESTE o sintoma 1 (e o "guest nunca inicializa" em
+browser; o harness Node não usa postMessage, por isso as rodadas anteriores
+viam progresso). Correção mínima: `bytes` no payload mantendo o transfer.
+
+Evidência E2E (browser, build local): PE32+ sintético gerado no repo
+(`mov eax,7; jmp $`) arrastado ao lançador → carregou na engine real
+(logs `[ok] PE carregado`, entry 0x40001000), executou (1.606.754 steps,
+EAX=7, EIP no laço), pill “rodando”, só a janela do Jogo aberta; fechar o
+Jogo encerrou a sessão (ocioso, steps zerados). Botão Parar coberto pela
+janela do Jogo no clique automatizado — Parar: **NÃO VERIFICADO** por clique.
+
+F1 demais: ping de prontidão (attach/reloadKey), catch no import do frame,
+stop/mem-read enfileirados pré-ready, erro síncrono de envio nomeado,
+auto-seleção sem CrashHandler/uninstaller, UI consome `emu:stage`.
+F2: `logLocal` no anel central (watchdog visível ao Console tardio), sessão
+limpa as janelas, flush do batch no teardown, retenção única 1000.
+F3: gate de sono no `engine.run()` (Sleep dorme de verdade; GetMessage
+vazio bloqueia com WM_NULL+gate), pausa com aba oculta, ritmo por parede,
+arg0 x64 (RCX) em Sleep/ExitProcess. `test-sleep`: Sleep(300) ≈353ms de
+parede com steps congelados — 5/5. CPU ociosa % em browser: NÃO MEDIDA.
+F4.1: mismatch machine×magic e CLR rejeitados na seleção; DLL sem hostKind;
+`retro-win16`; head 8KiB — `test-detector` 20/20.
+F6: split por dynamic import (frame público 18.911B/gzip ~7,4KB; chunks
+`emulator-*`/`win32-*`/`retrotick-*` sob demanda; manualChunks removido por
+ciclo pe↔retro medido).
+
+Gates finais: typecheck limpo · `npm test` PASS (7 suítes: detector 20,
+payload 9, sleep 5, memory 32, cpu 20, pe 3, soft-present, shared-fs) ·
+build verde. Sem commit/push (não autorizado).
+
+Não verificado/pendente (IDs no catálogo do prompt): fatiar loadPE/install/
+2ª imagem (BOOT-06/07/08), WndProc PE32 (BOOT-59), SEH mínimo (ENG-66),
+instruções x64/x86 pontuais (ENG-27..65), RetroTick interno (ENG-79..95),
+segurança Pages/OAuth (SITE-16/28/58..72), Worker/BigInt completos, menu
+FNAF. Matriz de compatibilidade: nenhuma promoção sem execução citada —
+o E2E acima cobre só o boot de PE sintético mínimo.

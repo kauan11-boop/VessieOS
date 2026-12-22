@@ -97,6 +97,23 @@ export function detectarExecutavel(head: Uint8Array, nameHint = ''): Detection {
       machine, magic, entryPointRva, subsystem, isDll,
     };
   }
+  // ENG-04: machine×magic incoerentes são rejeitados JÁ na seleção (o parser
+  // rejeitaria depois — a seleção não pode prometer backend que não existe).
+  if ((machine === MACHINE_AMD64 && magic !== 0x20b) || (machine === MACHINE_I386 && magic !== 0x10b)) {
+    return {
+      ...base(format, arch, 'unsupported', `máquina 0x${machine.toString(16)} incompatível com optional magic 0x${magic.toString(16)}`),
+      machine, magic, entryPointRva, subsystem, isDll,
+    };
+  }
+  // ENG-08/BOOT-61: .NET (CLR) tem DataDirectory[14] preenchido — nomeado já
+  // na seleção, em vez de aprovado aqui e rejeitado no loader.
+  const dirBase = optOff + (is64 ? 112 : 96);
+  if (dirBase + 15 * 8 <= head.length && dv.getUint32(dirBase + 14 * 8, true) !== 0) {
+    return {
+      ...base(format, arch, 'unsupported', 'imagem .NET/CLR (DataDirectory[14] preenchido) — assemblies gerenciados não são executados'),
+      machine, magic, entryPointRva, subsystem, isDll,
+    };
+  }
   const backend: BackendId = arch === 'x86' || arch === 'x64' ? 'pe' : 'unsupported';
   const det = base(format, arch, backend,
     `${format} ${arch === 'x64' ? 'AMD64' : arch === 'x86' ? 'I386' : 'máquina ' + machine.toString(16)}` +

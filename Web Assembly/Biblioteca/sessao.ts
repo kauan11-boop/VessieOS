@@ -13,9 +13,14 @@ export interface EmuLogLine { level: string; msg: string }
 export interface EmuSection { name: string; va: number; size: number }
 export interface EmuEvent { type: string; payload?: unknown }
 
-/** Watchdog de carga no pai: dispara mesmo se o frame travar num loop síncrono. */
+/**
+ * Teto de SILÊNCIO durante a carga (não de duração total): o frame ocupado
+ * com trabalho síncrono mensurável (logs/regs/perf/estágios) nunca é morto
+ * por um relógio genérico — só ~120s sem NENHUMA mensagem encerram a sessão.
+ * Dispara mesmo se o frame travar num loop síncrono (timer roda no pai).
+ */
 export const EMU_LOAD_TIMEOUT_MS = 120_000;
-/** Aviso de progresso quando o frame demora a concluir a carga (não encerra). */
+/** Aviso quando o silêncio da carga passa disto (não encerra; repete a cada intervalo). */
 export const EMU_LOAD_SLOW_MS = 20_000;
 /** Silêncio da engine em `running` acima disto = frame travado (regs vêm a cada ~100ms). */
 export const EMU_HEARTBEAT_TIMEOUT_MS = 15_000;
@@ -52,15 +57,21 @@ class EmulatorHost {
   private queue: QueuedMessage[] = [];
   private memWaiters = new Map<number, (bytes: number[]) => void>();
   private reqSeq = 0;
-  private loadTimer: number | undefined;
-  private slowTimer: number | undefined;
   private lastFrameAt = 0;
+  /** Estágio estruturado da carga (emu:stage do frame): código + rótulo + quando. */
+  stage = '';
+  stageLabel = '';
+  stageAt = 0;
+  private lastSlowWarnAt = 0;
   private teardownTimer: number | undefined;
   private throttleLast = new Map<string, number>();
   private throttlePending = new Map<string, EmuEvent>();
   private throttleTimers = new Map<string, number>();
   private logBatch: EmuLogLine[] = [];
   private logBatchTimer: number | undefined;
+  private readyPingTimer: number | undefined;
+  private stopTimer: number | undefined;
+  private lastLoadedWarnAt = 0;
   /** Último emu:perf do frame (stats do renderer soft-D3D11). */
   perfStats: Record<string, unknown> | null = null;
   rendererName = '';
@@ -70,10 +81,32 @@ class EmulatorHost {
     window.setInterval(() => {
       // Aba oculta estrangula timers dos dois lados: não matar sessão saudável.
       if (document.visibilityState === 'hidden') { this.lastFrameAt = Date.now(); return; }
+      const now = Date.now();
+      if (this.loading && this.lastFrameAt > 0) {
+        const silentMs = now - this.lastFrameAt;
+        const stageTxt = this.stageLabel || this.stage || 'carga';
+        if (silentMs > EMU_LOAD_TIMEOUT_MS) {
+          const reason = `Frame sem progresso há ${Math.round(silentMs / 1000)}s durante "${stageTxt}" ao carregar ${this.loadName} — sessão encerrada. (Progresso real, mesmo lento, nunca é morto por este teto.)`;
+          this.logLocal('error', reason);
+          this.unloadSession(reason);
+          return;
+        }
+        if (silentMs > EMU_LOAD_SLOW_MS && now - this.lastSlowWarnAt > EMU_LOAD_SLOW_MS) {
+          this.lastSlowWarnAt = now;
+          this.logLocal('warn', `Carregando… ${this.loadName}: sem eventos do frame há ${Math.round(silentMs / 1000)}s (estágio: ${stageTxt}). Se a engine estiver trabalhando, ela segue — só o silêncio total encerra.`);
+        }
+      }
+      if (this.state === 'loaded' && this.lastFrameAt > 0
+        && now - this.lastFrameAt > 60_000 && now - this.lastLoadedWarnAt > 60_000) {
+        // Loaded aguardando run: frame vivo posta heartbeat a cada 2s; silêncio
+        // longo = frame morto/preso — avisa (não mata: usuário pode estar lendo).
+        this.lastLoadedWarnAt = now;
+        this.logLocal('warn', 'Frame sem heartbeat há mais de 60s com o programa carregado — se o jogo não responder ao Executar, pare e recarregue.');
+      }
       if (this.state === 'running' && this.lastFrameAt > 0
-        && Date.now() - this.lastFrameAt > EMU_HEARTBEAT_TIMEOUT_MS) {
+        && now - this.lastFrameAt > EMU_HEARTBEAT_TIMEOUT_MS) {
         const reason = 'Engine sem resposta (heartbeat de sessão) — frame travado; sessão encerrada.';
-        this.emit('emu:log', { level: 'error', msg: reason });
+        this.logLocal('error', reason);
         this.unloadSession(reason);
       }
     }, 5_000);
@@ -106,6 +139,7 @@ class EmulatorHost {
     this.queue = [];
     this.loading = false;
     this.loadName = '';
+    this.stage = ''; this.stageLabel = ''; this.stageAt = 0; this.lastSlowWarnAt = 0;
     this.secondaryCount = 0;
     this.secondaryMounted = 0;
     this.clearLoadWatchdogs();
@@ -128,6 +162,7 @@ class EmulatorHost {
     this.frame = null;
     this.loading = false;
     this.loadName = '';
+    this.stage = ''; this.stageLabel = ''; this.stageAt = 0; this.lastSlowWarnAt = 0;
     this.state = 'idle';
     this.reason = reason;
     this.exitCode = null;
@@ -141,7 +176,8 @@ class EmulatorHost {
     this.secondaryCount = 0;
     this.secondaryMounted = 0;
     this.queue = [];
-    this.logBatch = [];
+    this.stopReadyPing();
+    if (this.stopTimer !== undefined) { clearTimeout(this.stopTimer); this.stopTimer = undefined; }
     if (this.logBatchTimer !== undefined) { clearTimeout(this.logBatchTimer); this.logBatchTimer = undefined; }
     this.perfStats = null;
     this.rendererName = '';
@@ -150,13 +186,18 @@ class EmulatorHost {
     this.clearLoadWatchdogs();
     this.clearThrottles();
     if (frame) { frame.removeAttribute('src'); frame.src = 'about:blank'; }
+    // BOOT-53: o lote final de logs sai ANTES do teardown (nunca descartado).
+    if (this.logBatch.length) {
+      const lines = this.logBatch.splice(0);
+      this.emit('emu:logs', { lines });
+    }
     this.emit('emu:state', { state: 'idle', reason });
     this.emit('emu:session', { token: '' });
   }
 
   private clearLoadWatchdogs(): void {
-    if (this.loadTimer !== undefined) { clearTimeout(this.loadTimer); this.loadTimer = undefined; }
-    if (this.slowTimer !== undefined) { clearTimeout(this.slowTimer); this.slowTimer = undefined; }
+    // Sem timers dedicados: o intervalo do construtor avalia silêncio por
+    // estágio a cada 5s (ver EMU_LOAD_TIMEOUT_MS). Mantido para os chamadores.
   }
 
   private clearThrottles(): void {
@@ -170,25 +211,51 @@ class EmulatorHost {
     this.clearLoadWatchdogs();
     this.loading = true;
     this.loadName = name;
-    this.slowTimer = window.setTimeout(() => {
-      if (this.loading) {
-        this.emit('emu:log', {
-          level: 'warn',
-          msg: `Carregando… ${name}: o frame ainda não concluiu em ${Math.round(EMU_LOAD_SLOW_MS / 1000)}s — PE grande (ex.: Unity) pode demorar; aguardando até ${Math.round(EMU_LOAD_TIMEOUT_MS / 1000)}s.`,
-        });
-      }
-    }, EMU_LOAD_SLOW_MS);
-    this.loadTimer = window.setTimeout(() => {
-      if (!this.loading) return;
-      const reason = `Tempo limite de carregamento (${Math.round(EMU_LOAD_TIMEOUT_MS / 1000)}s) ao carregar ${name} no frame — o executável pode ser grande demais, estar travado num loop síncrono ou faltar DLLs/dados da pasta.`;
-      this.emit('emu:log', { level: 'error', msg: reason });
-      this.unloadSession(reason);
-    }, EMU_LOAD_TIMEOUT_MS);
+    this.stage = 'sending';
+    this.stageLabel = `enviando ${name} ao frame`;
+    this.stageAt = Date.now();
+    this.lastFrameAt = Date.now();
+    this.lastSlowWarnAt = 0;
   }
 
   attach(frame: HTMLIFrameElement): void {
     this.frame = frame;
     if (this.teardownTimer !== undefined) { clearTimeout(this.teardownTimer); this.teardownTimer = undefined; }
+    // Documento novo (mount/reloadKey): ready antigo não vale — ping até o
+    // frame responder emu:ready (retry cobre attach antes/depois do boot).
+    this.ready = false;
+    this.startReadyPing();
+  }
+
+  private stopReadyPing(): void {
+    if (this.readyPingTimer !== undefined) { clearTimeout(this.readyPingTimer); this.readyPingTimer = undefined; }
+  }
+
+  private startReadyPing(): void {
+    this.stopReadyPing();
+    let tries = 0;
+    const ping = (): void => {
+      if (this.ready || !this.frame?.contentWindow || !this.token) { this.readyPingTimer = undefined; return; }
+      if (++tries > 40) { this.readyPingTimer = undefined; return; }
+      try { this.frame.contentWindow.postMessage({ token: this.token, type: 'emu:ping' }, window.location.origin); } catch { /* frame ainda carregando */ }
+      this.readyPingTimer = window.setTimeout(ping, 500);
+    };
+    ping();
+  }
+
+  /** Log local do host: entra no anel central ANTES de emitir (BOOT-47). */
+  private logLocal(level: string, msg: string): void {
+    const line = { level, msg: String(msg).slice(0, 8192) };
+    this.logs.push(line);
+    if (this.logs.length > 1000) this.logs.splice(0, this.logs.length - 1000);
+    this.logBatch.push(line);
+    if (this.logBatchTimer === undefined) {
+      this.logBatchTimer = window.setTimeout(() => {
+        this.logBatchTimer = undefined;
+        const lines = this.logBatch.splice(0);
+        if (lines.length) this.emit('emu:logs', { lines });
+      }, 100);
+    }
   }
 
   detach(): void {
@@ -204,10 +271,19 @@ class EmulatorHost {
 
   send(type: string, payload: Record<string, unknown> = {}, transfer: Transferable[] = []): void {
     if (!this.token) return; // sem sessão: nada enfileira (transferíveis vazariam)
-    if (!this.ready && (type === 'emu:stop' || type === 'emu:mem-read')) return;
+    // BOOT-13: stop/mem-read pré-ready ENFILEIRAM (descartar stop deixava a
+    // carga enfileirada executar mesmo após o usuário parar).
     const msg: QueuedMessage = { type, payload, transfer };
     if (this.ready && this.frame?.contentWindow) {
-      this.frame.contentWindow.postMessage({ token: this.token, type, ...payload }, window.location.origin, transfer);
+      try {
+        this.frame.contentWindow.postMessage({ token: this.token, type, ...payload }, window.location.origin, transfer);
+      } catch (err) {
+        // BOOT-14: falha síncrona de envio sai do estado loading com erro nomeado.
+        const m = `Falha ao enviar ${type} ao frame: ${err instanceof Error ? err.message : String(err)}`;
+        this.loading = false;
+        this.logLocal('error', m);
+        this.emit('emu:state', { state: 'stopped', reason: m });
+      }
     } else {
       this.queue.push(msg);
     }
@@ -217,7 +293,12 @@ class EmulatorHost {
     if (!this.frame?.contentWindow) return;
     const pending = this.queue.splice(0);
     for (const m of pending) {
-      this.frame.contentWindow.postMessage({ token: this.token, type: m.type, ...m.payload }, window.location.origin, m.transfer ?? []);
+      // Item a item: uma mensagem ruim não derruba o restante da fila.
+      try {
+        this.frame.contentWindow.postMessage({ token: this.token, type: m.type, ...m.payload }, window.location.origin, m.transfer ?? []);
+      } catch (err) {
+        this.logLocal('error', `Falha ao entregar ${m.type} ao frame: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
   }
 
@@ -228,7 +309,7 @@ class EmulatorHost {
 
   private emit(type: string, payload?: unknown): void {
     const ev: EmuEvent = { type, payload };
-    this.listeners.forEach((f) => { try { f(ev); } catch { /* listener isolado */ } });
+    this.listeners.forEach((f) => { try { f(ev); } catch (err) { console.warn('[emu-host] listener quebrou em', ev.type, err); } });
   }
 
   /** Entrega regs/retro-state no máximo 1× por intervalo, com flush final (trailing). */
@@ -237,7 +318,7 @@ class EmulatorHost {
     const last = this.throttleLast.get(ev.type) ?? 0;
     if (now - last >= EMIT_THROTTLE_MS) {
       this.throttleLast.set(ev.type, now);
-      this.listeners.forEach((f) => { try { f(ev); } catch { /* listener isolado */ } });
+      this.listeners.forEach((f) => { try { f(ev); } catch (err) { console.warn('[emu-host] listener quebrou em', ev.type, err); } });
       return;
     }
     this.throttlePending.set(ev.type, ev);
@@ -257,7 +338,7 @@ class EmulatorHost {
       if (!pending) continue;
       this.throttlePending.delete(t);
       this.throttleLast.set(t, Date.now());
-      this.listeners.forEach((f) => { try { f(pending); } catch { /* listener isolado */ } });
+      this.listeners.forEach((f) => { try { f(pending); } catch (err) { console.warn('[emu-host] listener quebrou em', pending.type, err); } });
     }
   }
 
@@ -270,12 +351,13 @@ class EmulatorHost {
     switch (d.type) {
       case 'emu:ready':
         this.ready = true;
+        this.stopReadyPing();
         this.flushQueue();
         break;
       case 'emu:log': {
         const line = { level: String(p.level ?? 'info'), msg: String(p.msg ?? '').slice(0, 8192) };
         this.logs.push(line);
-        if (this.logs.length > 300) this.logs.splice(0, this.logs.length - 300);
+        if (this.logs.length > 1000) this.logs.splice(0, this.logs.length - 1000);
         // Batch de 100ms: guest HLE-intensivo não deve gerar 1 evento/React-render por linha.
         this.logBatch.push(line);
         if (this.logBatchTimer === undefined) {
@@ -287,6 +369,11 @@ class EmulatorHost {
         }
         break;
       }
+      case 'emu:stage':
+        this.stage = String(p.stage ?? (this.stage || 'loading'));
+        this.stageLabel = String(p.label ?? '');
+        this.stageAt = Date.now();
+        break;
       case 'emu:loaded':
         this.loading = false;
         this.clearLoadWatchdogs();
@@ -308,6 +395,7 @@ class EmulatorHost {
       }
       case 'emu:state': {
         this.loading = false;
+        if (this.stopTimer !== undefined) { clearTimeout(this.stopTimer); this.stopTimer = undefined; }
         this.clearLoadWatchdogs();
         const st = String(p.state ?? 'stopped');
         this.state = st === 'idle' || st === 'loading' || st === 'loaded' || st === 'running' ? st : 'stopped';
@@ -348,7 +436,10 @@ class EmulatorHost {
   load(kind: 'pe' | 'retro', bytes: ArrayBuffer, name: string, secondary: { name: string; bytes: ArrayBuffer }[]): void {
     this.state = 'loading';
     this.startLoadWatchdogs(name);
-    this.send(kind === 'pe' ? 'emu:load-pe' : 'emu:load-retro', { name, secondary }, [bytes, ...secondary.map((s) => s.bytes)]);
+    // P0: `bytes` precisa estar no PAYLOAD (send/flushQueue só espalham o
+    // payload) — só no transfer ele era destacado e descartado, e o frame
+    // nunca chamava o loader (silêncio → watchdogs de 20s/120s).
+    this.send(kind === 'pe' ? 'emu:load-pe' : 'emu:load-retro', { name, bytes, secondary }, [bytes, ...secondary.map((s) => s.bytes)]);
   }
 
   runPe(): void {
@@ -365,7 +456,7 @@ class EmulatorHost {
     if (this.loading || this.state === 'loading') {
       // Parar durante a carga: emu:stop seria descartado pré-ready e a carga
       // enfileirada executaria depois — teardown destrutivo encerra de verdade.
-      this.emit('emu:log', { level: 'warn', msg: 'Carga interrompida pelo usuário.' });
+      this.logLocal('warn', 'Carga interrompida pelo usuário.');
       this.unloadSession('Parado durante a carga');
       return;
     }
@@ -375,6 +466,16 @@ class EmulatorHost {
     this.flushThrottled();
     this.state = 'stopped';
     this.send('emu:stop');
+    // FASE 1: stop com deadline destrutivo — frame ocupado num loop síncrono
+    // nunca lê o emu:stop; sem confirmação em 3s, teardown encerra de verdade.
+    if (this.stopTimer !== undefined) clearTimeout(this.stopTimer);
+    this.stopTimer = window.setTimeout(() => {
+      this.stopTimer = undefined;
+      if (this.token && this.state === 'stopped') {
+        this.logLocal('error', 'Stop sem resposta do frame em 3s — sessão encerrada à força.');
+        this.unloadSession('Stop sem resposta do frame');
+      }
+    }, 3000);
   }
 
   readMemory(addr: number, len: number): Promise<number[]> {

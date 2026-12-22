@@ -38,7 +38,7 @@ export class MemoryFaultError extends MemoryError {
     super(detail, faultKind === 'unmapped_memory' ? 'NOT_COMMITTED' : 'MEMORY_ERROR');
     this.name = 'MemoryFaultError';
     this.faultKind = faultKind;
-    this.va = va >>> 0;
+    this.va = va;
     this.access = access;
   }
 }
@@ -84,6 +84,9 @@ export interface MemoryRegion {
   id?: number;
   state?: RegionState;
   protection?: number;
+  /** Padrão esparso das páginas sem entrada divergente (preenchido no registro). */
+  pageState?: RegionState;
+  pageProtection?: number;
   allocationBase?: number;
   executable?: boolean;
   memoryType?: number;
@@ -97,6 +100,9 @@ interface InternalRegion extends MemoryRegion {
   buffer: ArrayBuffer | null;
   u8: Uint8Array | null;
   view: DataView | null;
+  /** Estado/proteção padrão das páginas SEM entrada divergente no mapa esparso. */
+  pageState: RegionState;
+  pageProtection: number;
 }
 
 interface PageInfo {
@@ -131,7 +137,10 @@ export interface MemoryStatistics {
   allocations: number;
   committedBytes: number;
   reservedBytes: number;
+  /** Páginas lógicas totais (soma das extensões das regiões). */
   pages: number;
+  /** Entradas divergentes realmente materializadas no mapa esparso de páginas. */
+  trackedPages: number;
   faults: number;
 }
 
@@ -144,17 +153,20 @@ export function createMemoryRegion(
   if (size <= 0) throw new MemoryError(`Tamanho de região inválido: ${size}`);
   if (!Number.isSafeInteger(base) || base < 0) throw new MemoryError(`Base de região inválida: ${base}`, 'INVALID_PARAMETER');
   if (size > 0x80000000) throw new MemoryError(`Região ${name}: tamanho ${size} excede o máximo por região (2 GiB)`, 'INVALID_PARAMETER');
-  const buffer = new ArrayBuffer(size);
   const readable = opts.readable ?? true;
   const writable = opts.writable ?? true;
   const executable = opts.executable ?? false;
+  // Lazy de verdade: NÃO aloca o buffer aqui. AddressSpace.addRegion()
+  // materializa no primeiro COMMIT via ensureBuffer (teto inicial de 32 MiB,
+  // crescimento sob demanda com quota) — alocar o tamanho inteiro aqui
+  // furava a quota e explodia o host em regiões grandes.
   return {
     name,
     base,
-    size: size >>> 0,
-    buffer,
-    u8: new Uint8Array(buffer),
-    view: new DataView(buffer),
+    size,
+    buffer: null,
+    u8: null,
+    view: null,
     readable,
     writable,
     executable,
@@ -189,9 +201,10 @@ export class VirtualMemory {
     if (size <= 0) throw new MemoryError(`Tamanho de memória inválido: ${size}`);
     // Teto por imagem: sem ele, SizeOfImage malicioso estourava o host com
     // RangeError cru de `new ArrayBuffer` em vez de erro tipado do loader.
-    if (size > 0x80000000) throw new MemoryError(`SizeOfImage 0x${(size >>> 0).toString(16)} excede o máximo por imagem (2 GiB)`, 'INVALID_PARAMETER');
-    this.imageBase = imageBase >>> 0;
-    this.size = size >>> 0;
+    if (size > 0x80000000) throw new MemoryError(`SizeOfImage 0x${size.toString(16)} excede o máximo por imagem (2 GiB)`, 'INVALID_PARAMETER');
+    if (!Number.isSafeInteger(imageBase) || imageBase < 0) throw new MemoryError(`ImageBase inválida: ${imageBase}`, 'INVALID_PARAMETER');
+    this.imageBase = imageBase;
+    this.size = size;
     try {
       this.buffer = new ArrayBuffer(this.size);
     } catch {
@@ -202,18 +215,17 @@ export class VirtualMemory {
   }
 
   vaToOffset(va: number): number {
-    const v = va >>> 0;
-    const off = v - this.imageBase;
+    const off = va - this.imageBase;
     if (off < 0 || off >= this.size) {
       throw new MemoryError(
-        `Endereço virtual fora da imagem: VA=0x${v.toString(16)} (base=0x${this.imageBase.toString(16)}, size=0x${this.size.toString(16)})`,
+        `Endereço virtual fora da imagem: VA=0x${va.toString(16)} (base=0x${this.imageBase.toString(16)}, size=0x${this.size.toString(16)})`,
       );
     }
-    return off >>> 0;
+    return off;
   }
 
   isMappedVa(va: number): boolean {
-    const off = (va >>> 0) - this.imageBase;
+    const off = va - this.imageBase;
     return off >= 0 && off < this.size;
   }
 
@@ -221,7 +233,7 @@ export class VirtualMemory {
     const off = this.vaToOffset(va);
     if (off + bytes > this.size) {
       throw new MemoryError(
-        `Acesso fora dos limites: VA=0x${(va >>> 0).toString(16)} bytes=${bytes} (limite=0x${(this.imageBase + this.size).toString(16)})`,
+        `Acesso fora dos limites: VA=0x${va.toString(16)} bytes=${bytes} (limite=0x${(this.imageBase + this.size).toString(16)})`,
       );
     }
     return off;
@@ -256,7 +268,7 @@ export class VirtualMemory {
       if (b === 0) return out;
       out += String.fromCharCode(b);
     }
-    throw new MemoryError(`CString sem terminador nulo dentro do limite (${maxLen}) em VA 0x${(va >>> 0).toString(16)}`);
+    throw new MemoryError(`CString sem terminador nulo dentro do limite (${maxLen}) em VA 0x${va.toString(16)}`);
   }
 
   /** Escrita raw por offset no buffer (carregamento da imagem). */
@@ -343,6 +355,8 @@ export class AddressSpace {
     if (r.allocationBase === undefined) r.allocationBase = r.base;
     if (r.state === undefined) r.state = 'committed';
     if (r.protection === undefined) r.protection = deriveProtection(r.readable, r.writable, r.executable ?? false);
+    if (r.pageState === undefined) r.pageState = r.state;
+    if (r.pageProtection === undefined) r.pageProtection = r.protection;
     if (r.memoryType === undefined) r.memoryType = r.name === 'image' ? MEM_IMAGE : MEM_PRIVATE;
     if (r.buffer === null || r.buffer === undefined) {
       r.buffer = null; r.u8 = null; r.view = null;
@@ -350,12 +364,45 @@ export class AddressSpace {
     return r;
   }
 
-  private registerPages(region: InternalRegion, fromState: RegionState): void {
-    const start = this.pageNumber(region.base);
-    const end = this.pageNumber(region.base + region.size - 1);
-    for (let p = start; p <= end; p++) {
-      this.pages.set(p, { regionId: region.id, state: fromState, protection: region.protection });
-    }
+  /**
+   * Registro ESPARSO de páginas: nenhuma entrada é criada aqui. O estado/
+   * proteção padrão de cada página vem de `pageState`/`pageProtection` da
+   * região (ver `pageInfoFor`); o mapa `pages` guarda só páginas DIVERGENTES
+   * (commit parcial, proteção alterada, decommit). Antes, uma reserva de
+   * 512 MiB criava ~131 mil objetos PageInfo — o host morria de memória e
+   * CPU antes de o guest tocar na região.
+   */
+  private registerPages(_region: InternalRegion, _fromState: RegionState): void {
+    void _region; void _fromState;
+  }
+
+  /** Região dona da página (intervalo de páginas alinhadas da região). */
+  private regionForPage(page: number): InternalRegion | undefined {
+    return this.regions.find((r) => {
+      const s = this.pageNumber(r.base);
+      const e = this.pageNumber(r.base + r.size - 1);
+      return page >= s && page <= e;
+    });
+  }
+
+  /** Info efetiva da página: entrada divergente ou padrão sintetizado da região. */
+  private pageInfoFor(page: number): PageInfo | undefined {
+    const stored = this.pages.get(page);
+    if (stored) return stored;
+    const region = this.regionForPage(page);
+    if (!region) return undefined;
+    return { regionId: region.id, state: region.pageState, protection: region.pageProtection };
+  }
+
+  /** Como `pageInfoFor`, mas materializa a entrada divergente para mutação. */
+  private mutablePageInfo(page: number): PageInfo | undefined {
+    const stored = this.pages.get(page);
+    if (stored) return stored;
+    const base = this.pageInfoFor(page);
+    if (!base) return undefined;
+    const entry: PageInfo = { ...base };
+    this.pages.set(page, entry);
+    return entry;
   }
 
   /** Bytes materializados no host (soma dos buffers vivos) — base da quota total. */
@@ -518,7 +565,7 @@ export class AddressSpace {
         }
         this.ensureBuffer(existing);
         for (let p = this.pageNumber(startPage); p <= this.pageNumber(commitEnd - 1); p++) {
-          const info = this.pages.get(p);
+          const info = this.mutablePageInfo(p);
           if (!info || info.regionId !== existing.id) throw new MemoryError('VirtualAlloc: página fora da alocação', 'INVALID_PARAMETER');
           const wasReserved = info.state !== 'committed';
           info.state = 'committed';
@@ -561,6 +608,10 @@ export class AddressSpace {
       writable: (prot & 0xff) === PAGE_READWRITE || (prot & 0xff) === PAGE_EXECUTE_READWRITE,
       state: wantCommit ? 'committed' : 'reserved',
       protection: prot,
+      // Padrão esparso da alocação nova é RESERVED; o commit abaixo marca o
+      // intervalo (ou vira o padrão, se cobrir a região inteira).
+      pageState: 'reserved',
+      pageProtection: prot,
       allocationBase,
       memoryType: MEM_PRIVATE,
     });
@@ -575,9 +626,14 @@ export class AddressSpace {
       // arredondado à página, não apenas alignUp(size) a partir da página.
       const commitOff = address !== 0 ? address - commitStart : 0;
       const commitEnd = commitStart + alignUp(commitOff + size, PAGE_SIZE);
-      for (let p = this.pageNumber(commitStart); p <= this.pageNumber(commitEnd - 1); p++) {
-        const info = this.pages.get(p);
-        if (info) { info.state = 'committed'; info.protection = prot; }
+      if (commitStart <= region.base && commitEnd >= region.base + region.size) {
+        // Commit total: o padrão vira COMMITTED e nenhuma página é materializada.
+        region.pageState = 'committed';
+      } else {
+        for (let p = this.pageNumber(commitStart); p <= this.pageNumber(commitEnd - 1); p++) {
+          const info = this.mutablePageInfo(p);
+          if (info) { info.state = 'committed'; info.protection = prot; }
+        }
       }
     }
     return region;
@@ -603,8 +659,11 @@ export class AddressSpace {
       if (idx < 0) throw new MemoryError(`VirtualFree: base de alocação não encontrada: 0x${addr.toString(16)}`, 'INVALID_FREE');
       const [region] = this.regions.splice(idx, 1);
       this.byId.delete(region.id);
-      for (let p = this.pageNumber(region.base); p <= this.pageNumber(region.base + region.size - 1); p++) {
-        this.pages.delete(p);
+      // Varredura do mapa esparso (só divergentes) em vez de página a página.
+      const pStart = this.pageNumber(region.base);
+      const pEnd = this.pageNumber(region.base + region.size - 1);
+      for (const p of [...this.pages.keys()]) {
+        if (p >= pStart && p <= pEnd) this.pages.delete(p);
       }
       return true;
     }
@@ -621,17 +680,23 @@ export class AddressSpace {
       }
       let anyCommitted = false;
       for (let p = this.pageNumber(start); p <= this.pageNumber(end - 1); p++) {
-        const info = this.pages.get(p);
+        const info = this.mutablePageInfo(p);
         if (!info || info.regionId !== region.id) throw new MemoryError('VirtualFree: página fora da alocação', 'INVALID_PARAMETER');
         info.state = 'reserved';
         info.protection = PAGE_NOACCESS;
       }
       for (let p = this.pageNumber(region.base); p <= this.pageNumber(region.base + region.size - 1); p++) {
-        if (this.pages.get(p)?.state === 'committed') { anyCommitted = true; break; }
+        if (this.pageInfoFor(p)?.state === 'committed') { anyCommitted = true; break; }
       }
       if (!anyCommitted) {
         region.buffer = null; region.u8 = null; region.view = null;
         region.state = 'reserved';
+        // Nada commitado: as divergências viram o próprio padrão (mapa limpa).
+        for (const p of [...this.pages.keys()]) {
+          if (this.pageInfoFor(p)?.regionId === region.id && this.pageNumber(region.base) <= p && p <= this.pageNumber(region.base + region.size - 1)) this.pages.delete(p);
+        }
+        region.pageState = 'reserved';
+        region.pageProtection = PAGE_NOACCESS;
       }
       return true;
     }
@@ -643,17 +708,21 @@ export class AddressSpace {
     if (!(size > 0)) throw new MemoryError('VirtualProtect: tamanho inválido', 'INVALID_PARAMETER');
     const start = this.pageBase(address);
     const end = start + alignUp(address - start + size, PAGE_SIZE);
-    const first = this.pages.get(this.pageNumber(start));
+    const first = this.pageInfoFor(this.pageNumber(start));
     if (!first || first.state !== 'committed') {
       throw new MemoryError(`VirtualProtect: página não commitada em 0x${start.toString(16)}`, 'NOT_COMMITTED');
     }
     const oldProtection = first.protection;
     for (let p = this.pageNumber(start); p <= this.pageNumber(end - 1); p++) {
-      const info = this.pages.get(p);
+      const info = this.pageInfoFor(p);
       if (!info || info.state !== 'committed') {
         throw new MemoryError(`VirtualProtect: página não commitada em 0x${(p * PAGE_SIZE).toString(16)}`, 'NOT_COMMITTED');
       }
-      info.protection = newProtection >>> 0;
+      // Valida tudo antes de materializar qualquer divergência.
+    }
+    for (let p = this.pageNumber(start); p <= this.pageNumber(end - 1); p++) {
+      const info = this.mutablePageInfo(p);
+      if (info) info.protection = newProtection >>> 0;
     }
     return oldProtection;
   }
@@ -661,7 +730,7 @@ export class AddressSpace {
   virtualQuery(address: number): VirtualQueryResult {
     const addr = address;
     const base = this.pageBase(addr);
-    const info = this.pages.get(this.pageNumber(base));
+    const info = this.pageInfoFor(this.pageNumber(base));
     if (!info) {
       // Faixa livre até a próxima região ou o teto de VA do findFreeBase (0x10000000000):
       // antes o min() com 4 GiB gerava regionSize negativo para base > 4 GiB.
@@ -683,13 +752,13 @@ export class AddressSpace {
     let regionBase = base;
     let regionEnd = base + PAGE_SIZE;
     while (true) {
-      const prev = this.pages.get(this.pageNumber(regionBase - 1));
+      const prev = this.pageInfoFor(this.pageNumber(regionBase - 1));
       if (prev && prev.regionId === region.id && prev.state === info.state && prev.protection === info.protection) {
         regionBase -= PAGE_SIZE;
       } else break;
     }
     while (true) {
-      const nxt = this.pages.get(this.pageNumber(regionEnd));
+      const nxt = this.pageInfoFor(this.pageNumber(regionEnd));
       if (nxt && nxt.regionId === region.id && nxt.state === info.state && nxt.protection === info.protection) {
         regionEnd += PAGE_SIZE;
       } else break;
@@ -733,7 +802,7 @@ export class AddressSpace {
   private resolveAccess(va: number, bytes: number, access: MemoryAccessKind): { region: InternalRegion; offset: number } {
     const v = va;
     if (bytes === 0) {
-      const info0 = this.pages.get(this.pageNumber(v));
+      const info0 = this.pageInfoFor(this.pageNumber(v));
       if (!info0) this.fault(new MemoryFaultError('unmapped_memory', v, access, `Endereço não mapeado: VA=0x${v.toString(16)}`));
       const region0 = this.byId.get(info0!.regionId)!;
       return { region: region0, offset: v - region0.base };
@@ -743,7 +812,7 @@ export class AddressSpace {
     let region: InternalRegion | undefined;
     for (let p = firstPage; p <= lastPage; p++) {
       const pageVa = p * PAGE_SIZE;
-      const info = this.pages.get(p);
+      const info = this.pageInfoFor(p);
       if (!info) {
         this.fault(new MemoryFaultError('unmapped_memory', v, access, `Endereço não mapeado: VA=0x${v.toString(16)}`));
       }
@@ -761,7 +830,9 @@ export class AddressSpace {
         this.fault(new MemoryFaultError('reserved_not_committed', pageVa, access, `Página reservada não commitada: VA=0x${pageVa.toString(16)} (região '${r.name}')`));
       }
       if ((info!.protection & PAGE_GUARD) !== 0) {
-        info!.protection &= ~PAGE_GUARD; // one-shot, como guard pages reais
+        // One-shot sobre a entrada materializada (a sintetizada seria perdida).
+        const mutable = this.mutablePageInfo(p);
+        if (mutable) mutable.protection &= ~PAGE_GUARD;
         this.fault(new MemoryFaultError('guard_page', pageVa, access, `Violação de página GUARD: VA=0x${pageVa.toString(16)} (região '${r.name}')`));
       }
       if (!protectionAllows(info!.protection, access)) {
@@ -787,7 +858,7 @@ export class AddressSpace {
     let done = 0;
     while (done < length) {
       const cur = va + done;
-      const info = this.pages.get(this.pageNumber(cur));
+      const info = this.pageInfoFor(this.pageNumber(cur));
       if (!info) this.fault(new MemoryFaultError('unmapped_memory', cur, 'read', `Endereço não mapeado: VA=0x${cur.toString(16)}`));
       const region = this.byId.get(info!.regionId)!;
       const offset = cur - region.base;
@@ -806,7 +877,7 @@ export class AddressSpace {
     let done = 0;
     while (done < data.length) {
       const cur = va + done;
-      const info = this.pages.get(this.pageNumber(cur));
+      const info = this.pageInfoFor(this.pageNumber(cur));
       if (!info) this.fault(new MemoryFaultError('unmapped_memory', cur, 'write', `Endereço não mapeado: VA=0x${cur.toString(16)}`));
       const region = this.byId.get(info!.regionId)!;
       const offset = cur - region.base;
@@ -832,7 +903,7 @@ export class AddressSpace {
 
   /** Página COMMITTED existe (reservado ≠ mapeado para acesso). */
   isMapped(va: number): boolean {
-    const info = this.pages.get(this.pageNumber(va));
+    const info = this.pageInfoFor(this.pageNumber(va));
     return info !== undefined && info.state === 'committed';
   }
 
@@ -871,24 +942,39 @@ export class AddressSpace {
       if (b === 0) return out;
       out += String.fromCharCode(b);
     }
-    throw new MemoryError(`CString sem terminador nulo dentro do limite (${maxLen}) em VA 0x${(va >>> 0).toString(16)}`);
+    throw new MemoryError(`CString sem terminador nulo dentro do limite (${maxLen}) em VA 0x${va.toString(16)}`);
   }
 
   // --- Diagnóstico (§7.1/§15) ---
 
   getStatistics(): MemoryStatistics {
+    // Bytes lógicos por região: páginas sem divergência seguem o padrão da
+    // região; divergentes contam pelo próprio estado.
+    const storedByRegion = new Map<number, { total: number; committed: number }>();
+    for (const info of this.pages.values()) {
+      const cur = storedByRegion.get(info.regionId) ?? { total: 0, committed: 0 };
+      cur.total++;
+      if (info.state === 'committed') cur.committed++;
+      storedByRegion.set(info.regionId, cur);
+    }
     let committed = 0;
     let reserved = 0;
-    for (const info of this.pages.values()) {
-      if (info.state === 'committed') committed += PAGE_SIZE;
-      else reserved += PAGE_SIZE;
+    let logicalPages = 0;
+    for (const r of this.regions) {
+      const totalPages = this.pageNumber(r.base + r.size - 1) - this.pageNumber(r.base) + 1;
+      logicalPages += totalPages;
+      const stored = storedByRegion.get(r.id) ?? { total: 0, committed: 0 };
+      const defaultCommitted = r.pageState === 'committed' ? totalPages - stored.total : 0;
+      committed += (defaultCommitted + stored.committed) * PAGE_SIZE;
+      reserved += (totalPages - defaultCommitted - stored.committed) * PAGE_SIZE;
     }
     return {
       regions: this.regions.length,
       allocations: this.regions.length,
       committedBytes: committed,
       reservedBytes: reserved,
-      pages: this.pages.size,
+      pages: logicalPages,
+      trackedPages: this.pages.size,
       faults: this.faultCount,
     };
   }
@@ -899,7 +985,7 @@ export class AddressSpace {
       const start = this.pageNumber(r.base);
       const end = this.pageNumber(r.base + r.size - 1);
       for (let p = start; p <= end; p++) {
-        if (this.pages.get(p)?.state === 'committed') committed += PAGE_SIZE;
+        if (this.pageInfoFor(p)?.state === 'committed') committed += PAGE_SIZE;
       }
       return {
         id: r.id,
@@ -918,7 +1004,7 @@ export class AddressSpace {
     const q = this.virtualQuery(va);
     const region = this.findRegion(va);
     const name = region ? region.name : '(livre)';
-    return `VA=0x${(va >>> 0).toString(16)} região='${name}' estado=${q.state} proteção=0x${q.protection.toString(16)} base=0x${q.baseAddress.toString(16)} tamanho=0x${q.regionSize.toString(16)} allocBase=0x${q.allocationBase.toString(16)}`;
+    return `VA=0x${va.toString(16)} região='${name}' estado=${q.state} proteção=0x${q.protection.toString(16)} base=0x${q.baseAddress.toString(16)} tamanho=0x${q.regionSize.toString(16)} allocBase=0x${q.allocationBase.toString(16)}`;
   }
 
   dumpLayout(): string[] {
@@ -938,8 +1024,8 @@ export class AddressSpace {
 /** Cria pilha padrão (1 MB default, cresce para baixo). */
 export function createDefaultStack(base = 0x00100000, size = 0x00100000): { region: MemoryRegion; top: number; bottom: number } {
   const region = createMemoryRegion('stack', base, size, { readable: true, writable: true });
-  const top = ((base + size) & 0xfffffffc) >>> 0;
-  return { region, top, bottom: base >>> 0 };
+  const top = Math.floor((base + size) / 4) * 4;
+  return { region, top, bottom: base };
 }
 
 export interface MapResult {
@@ -961,7 +1047,7 @@ export function applyBaseRelocations(vm: VirtualMemory, pe: ParsedPE, actualImag
       if (entry.rva >= pe.optional.sizeOfImage) {
         throw new PeParseError(`Relocation RVA=0x${entry.rva.toString(16)} fora da imagem (SizeOfImage=0x${pe.optional.sizeOfImage.toString(16)})`, 'RELOCATION_ERROR');
       }
-      const va = (actualImageBase + entry.rva) >>> 0;
+      const va = actualImageBase + entry.rva;
       switch (entry.type) {
         case 0: // ABSOLUTE (padding)
           break;
@@ -998,7 +1084,7 @@ export function applyBaseRelocations(vm: VirtualMemory, pe: ParsedPE, actualImag
  * `actualImageBase` permite realocação (delta aplicado via Base Reloc).
  */
 export function mapImageToMemory(r: BinaryReader, pe: ParsedPE, actualImageBase = pe.optional.imageBase): MapResult {
-  const imageBase = Math.trunc(actualImageBase) >>> 0;
+  const imageBase = Math.trunc(actualImageBase);
   const imageSize = pe.optional.sizeOfImage >>> 0;
   if (imageSize === 0) throw new MemoryError('sizeOfImage é zero no Optional Header');
 
@@ -1021,12 +1107,46 @@ export function mapImageToMemory(r: BinaryReader, pe: ParsedPE, actualImageBase 
   if (Math.trunc(actualImageBase) !== Math.trunc(pe.optional.imageBase)) {
     applyBaseRelocations(mem, pe, imageBase);
   }
+  semearGuardCfDispatch(mem, pe, imageBase);
   return { memory: mem, mappedSections };
+}
+
+/**
+ * Semeia o slot GuardCFDispatchFuncPtr (load config +0x78) com o
+ * GuardCFCheckFunctionPointer (+0x70) — exatamente o que o
+ * `_guard_icall_initialize` do CRT escreveria. Sem isto, o dispatch CFG
+ * (`jmp rax` com rax lido do slot) morre com slot zero ANTES de o próprio
+ * initializer rodar (DllMain da UnityPlayer abortava aqui). Só PE32+,
+ * só quando o slot está zerado e os dois campos são válidos na imagem.
+ */
+function semearGuardCfDispatch(mem: VirtualMemory, pe: ParsedPE, imageBase: number): void {
+  if (!pe.isPe32Plus) return;
+  const dir = pe.optional.dataDirectories?.[10];
+  if (!dir || dir.virtualAddress === 0 || dir.size < 0x80) return;
+  const cfgVa = imageBase + dir.virtualAddress;
+  const read64 = (va: number): bigint => {
+    const lo = BigInt(mem.readU32(va) >>> 0);
+    const hi = BigInt(mem.readU32(va + 4) >>> 0);
+    return lo | (hi << 32n);
+  };
+  let checkFn: bigint;
+  let slot: bigint;
+  try {
+    checkFn = read64(cfgVa + 0x70);
+    slot = read64(cfgVa + 0x78);
+  } catch { return; } // load config fora da imagem: nada a semear
+  if (slot === 0n || checkFn === 0n) return;
+  const slotNum = Number(slot);
+  try {
+    if (read64(slotNum) !== 0n) return;
+    mem.writeU32(slotNum, Number(checkFn & 0xffffffffn) >>> 0);
+    mem.writeU32(slotNum + 4, Number((checkFn >> 32n) & 0xffffffffn) >>> 0);
+  } catch { /* slot fora da imagem: o init do CRT nomeia o erro */ }
 }
 
 function mapSection(r: BinaryReader, mem: VirtualMemory, sec: SectionHeader, imageBase: number): MappedSection {
   const rva = sec.virtualAddress >>> 0;
-  const va = (imageBase + rva) >>> 0;
+  const va = imageBase + rva;
   const virtualSize = sec.virtualSize >>> 0;
   const rawSize = sec.sizeOfRawData >>> 0;
   const fileOffset = sec.pointerToRawData >>> 0;

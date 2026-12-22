@@ -29,7 +29,7 @@ interface Msg {
 
 const URL_KEY = 'vessieai_full_url';
 const MODEL_KEY = 'vessieai_full_model';
-const DEFAULT_BASE = 'http://localhost:1234';
+const DEFAULT_BASE = '/api/ai';
 const TIMEOUT_MS = 4000;
 const MAX_HISTORY = 10;
 
@@ -74,6 +74,7 @@ function stored(key: string, fallback: string): string {
 function normalizeBase(raw: string): string {
   let base = raw.trim().replace(/\/+$/, '');
   if (!base) return DEFAULT_BASE;
+  if (base.startsWith('/')) return base;
   if (!/^https?:\/\//i.test(base)) base = `http://${base}`;
   base = base
     .replace(/\/v1\/chat\/completions$/, '')
@@ -318,21 +319,16 @@ export function VessieAIFull({ api }: { api: AppApi }) {
         role: m.role === 'user' ? 'user' : 'assistant',
         content: m.text,
       }));
-      const r = await fetch(`${base}/v1/chat/completions`, {
+      const r = await fetch(`${base}/generate`, {
         method: 'POST',
         signal: ctrl.signal,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: modelRef.current || 'local-model',
-          messages: [{ role: 'system', content: VESSY_PROMPT }, ...recent, { role: 'user', content: question }],
-          temperature: 0.7,
-          max_tokens: 1024,
-        }),
+        body: JSON.stringify({ prompt: `${VESSY_PROMPT}\n\n${recent.map((m) => `${m.role}: ${m.content}`).join('\n')}\nuser: ${question}`, maxTokens: 512 }),
       });
       clearTimeout(to);
       if (!r.ok) return null;
-      const j = (await r.json()) as { choices?: { message?: { content?: string } }[] };
-      const text = j.choices?.[0]?.message?.content?.trim();
+      const j = (await r.json()) as { text?: string };
+      const text = j.text?.trim();
       return text ? text : null;
     } catch {
       return null;
@@ -377,13 +373,11 @@ export function VessieAIFull({ api }: { api: AppApi }) {
     const ctrl = new AbortController();
     const to = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
-      const r = await fetch(`${base}/v1/models`, { signal: ctrl.signal });
+      const r = await fetch(`${base}/health`, { signal: ctrl.signal });
       clearTimeout(to);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const j = (await r.json()) as { data?: { id?: string }[] };
-      const list = (Array.isArray(j.data) ? j.data : [])
-        .map((mm) => mm.id)
-        .filter((x): x is string => typeof x === 'string' && x.length > 0);
+      const j = (await r.json()) as { model?: string };
+      const list = j.model ? [j.model] : [];
       setModels(list);
       if (list.length > 0 && !list.includes(modelRef.current)) {
         setModel(list[0]);

@@ -6,8 +6,8 @@ import {
   Wifi, WifiOff, X,
   type LucideIcon,
 } from 'lucide-react';
-import { APPS, CAT_LABEL } from '../data/apps';
-import type { AppApi, AppDef } from '../types';
+import { APPS, CAT_LABEL, appById } from '../data/apps';
+import type { AppApi, AppDef, WinState } from '../types';
 import '../styles/widgets-search.css';
 
 /**
@@ -45,7 +45,10 @@ export interface WidgetsBoardProps extends ShellPanelProps {
   stats?: WidgetStat[];
 }
 
-export type TrayPanelProps = ShellPanelProps;
+export interface TrayPanelProps extends ShellPanelProps {
+  windows?: WinState[];
+  onAppClick?: (id: string) => void;
+}
 
 export interface CommandPaletteProps extends ShellPanelProps {
   /** Chamado ao abrir via Ctrl+K/Ctrl+Espaço quando usado com `open` controlado. */
@@ -457,7 +460,7 @@ interface BatteryState {
   eta: string;
 }
 
-export function TrayPanel({ api, open, onClose, className }: TrayPanelProps) {
+export function TrayPanel({ api, open, onClose, className, windows = [], onAppClick }: TrayPanelProps) {
   const { settings } = api;
   const lastVolumeRef = useRef(settings.volume || 70);
   const [battery, setBattery] = useState<BatteryState | null>(null);
@@ -569,6 +572,34 @@ export function TrayPanel({ api, open, onClose, className }: TrayPanelProps) {
           </button>
         )}
       </div>
+
+      {windows.length > 0 && (
+        <div className="ws-background-apps">
+          <div className="ws-sect-title">Em segundo plano</div>
+          <div className="ws-background-list">
+            {[...new Map(windows.map((w) => [w.appId, w])).values()].map((w) => {
+              const app = appById(w.appId);
+              if (!app) return null;
+              const Icon = app.Icon;
+              return (
+                <button
+                  type="button"
+                  key={w.appId}
+                  className="ws-background-app"
+                  onClick={() => onAppClick?.(w.appId)}
+                  title={w.minimized ? `Restaurar ${app.name}` : `Mostrar ${app.name}`}
+                >
+                  <span className="ws-background-icon" style={{ background: app.tile }}>
+                    <Icon size={15} color={app.color} />
+                  </span>
+                  <span>{app.name}</span>
+                  <small>{w.minimized ? 'Minimizado' : 'Em execução'}</small>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="ws-tiles">
         {tiles.map(({ key, label, Icon, on }) => (

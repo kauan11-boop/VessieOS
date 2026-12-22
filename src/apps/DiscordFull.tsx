@@ -285,7 +285,6 @@ function statusLabel(status: MemberStatus): string {
 }
 
 export function DiscordFull({ api }: { api: AppApi }) {
-  const me = api.userName.trim() || 'Você';
   const [serverId, setServerId] = useState('vessie');
   const [channelId, setChannelId] = useState('geral');
   const [messages, setMessages] = useState<Record<string, ChatMessage[]>>(loadAllMessages);
@@ -301,16 +300,90 @@ export function DiscordFull({ api }: { api: AppApi }) {
   const [discordClientId, setDiscordClientId] = useState(() => {
     try { return localStorage.getItem('vessieos_discord_client_id') ?? ''; } catch { return ''; }
   });
-  const [discordUser, setDiscordUser] = useState<{ username?: string } | null>(() => {
-    try { const raw = localStorage.getItem('VessieOS_Discord_User'); return raw ? (JSON.parse(raw) as { username?: string }) : null; } catch { return null; }
+  const [discordUser, setDiscordUser] = useState<{ id?: string; username?: string; avatar?: string | null } | null>(() => {
+    try { const raw = localStorage.getItem('VessieOS_Discord_User'); return raw ? (JSON.parse(raw) as { id?: string; username?: string; avatar?: string | null }) : null; } catch { return null; }
   });
+  const [botStatus, setBotStatus] = useState<{ connected?: boolean; guildName?: string; ownerId?: string; isOwner?: boolean; error?: string } | null>(null);
+  const [discordIdentityId, setDiscordIdentityId] = useState(() => {
+    try { return localStorage.getItem('vessieos_discord_identity_id') || ''; } catch { return ''; }
+  });
+  const [adminToken, setAdminToken] = useState(() => {
+    try { return sessionStorage.getItem('vessieos_admin_bridge_token') || ''; } catch { return ''; }
+  });
+  const [trainerOpen, setTrainerOpen] = useState(false);
+  const [trainerBusy, setTrainerBusy] = useState(false);
+  const me = discordUser?.username?.trim() || api.userName.trim() || 'Você';
+
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const response = await fetch('/api/discord/status');
+        if (!response.ok) return;
+        const status = await response.json() as { connected?: boolean; guildName?: string; ownerId?: string; isOwner?: boolean; error?: string };
+        if (active) setBotStatus(status);
+      } catch {
+        if (active) setBotStatus(null);
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
+
+  const registerDiscordIdentity = async () => {
+    const id = discordIdentityId.trim();
+    if (!/^\d{15,22}$/.test(id)) {
+      api.notify('Discord', 'Informe um ID numérico válido do Discord.', 'warn');
+      return;
+    }
+    try {
+      const response = await fetch('/api/discord/identity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+        body: JSON.stringify({ id }),
+      });
+      if (!response.ok) throw new Error('Não foi possível registrar o ID.');
+      localStorage.setItem('vessieos_discord_identity_id', id);
+      api.notify('Discord', 'ID registrado na ponte do bot.', 'success');
+      setTrainerOpen(true);
+      const statusResponse = await fetch('/api/discord/status');
+      if (statusResponse.ok) setBotStatus(await statusResponse.json() as typeof botStatus);
+    } catch (error) {
+      api.notify('Discord', error instanceof Error ? error.message : 'Falha ao registrar o ID.', 'error');
+    }
+  };
+
+  const rebuildServer = async () => {
+    setTrainerBusy(true);
+    try {
+      const response = await fetch('/api/discord/trainer/rebuild', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+        body: JSON.stringify({
+          voiceCategory: 'Canais de Voz',
+          categories: [
+            { name: 'Comunidade', channels: [{ name: 'geral', type: 'text' }, { name: 'novidades', type: 'text' }] },
+            { name: 'Jogos', channels: [{ name: 'jogos', type: 'text' }] },
+          ],
+        }),
+      });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error || 'Falha ao reconstruir.');
+      api.notify('Discord', 'Categorias e canais reconstruídos pelo bot.', 'success');
+    } catch (error) {
+      api.notify('Discord', error instanceof Error ? error.message : 'Falha ao reconstruir.', 'error');
+    } finally {
+      setTrainerBusy(false);
+    }
+  };
 
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (e.origin !== location.origin) return;
       const d = e.data as { type?: string; ok?: boolean } | null;
       if (d?.type !== 'vessieos-discord-auth') return;
-      try { const raw = localStorage.getItem('VessieOS_Discord_User'); setDiscordUser(raw ? (JSON.parse(raw) as { username?: string }) : null); } catch { /* ignore */ }
+      try { const raw = localStorage.getItem('VessieOS_Discord_User'); setDiscordUser(raw ? (JSON.parse(raw) as { id?: string; username?: string; avatar?: string | null }) : null); } catch { /* ignore */ }
       if (d.ok) api.notify('Discord', 'Conta conectada via fluxo implicit.', 'success');
     };
     window.addEventListener('message', onMsg);
@@ -432,6 +505,9 @@ export function DiscordFull({ api }: { api: AppApi }) {
 
   const ChannelIcon = channel.Icon;
   const myInitial = me.charAt(0).toUpperCase() || '?';
+  const discordAvatarUrl = discordUser?.id && discordUser.avatar
+    ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.${discordUser.avatar.startsWith('a_') ? 'gif' : 'png'}`
+    : null;
 
   return (
     <div className="df-root">
@@ -488,7 +564,9 @@ export function DiscordFull({ api }: { api: AppApi }) {
         <div className="df-profile-wrap">
           <div className="df-profile">
             <span className="df-member-avatar-wrap">
-              <span className="df-avatar df-avatar-sm" style={{ background: '#5865F2' }}>{myInitial}</span>
+              <span className="df-avatar df-avatar-sm" style={{ background: '#5865F2' }}>
+                {discordAvatarUrl ? <img src={discordAvatarUrl} alt="" /> : myInitial}
+              </span>
               <span className="df-status-dot df-st-online" title="online" />
             </span>
             <span className="df-profile-info">
@@ -534,6 +612,39 @@ export function DiscordFull({ api }: { api: AppApi }) {
               ? <span className="df-discord-status">Conectado como {discordUser.username}</span>
               : <span className="df-discord-status">Registre a redirect URI no portal: {`${location.origin}${location.pathname}`}</span>}
           </div>
+          <div className="df-bot-connect">
+            <span className="df-discord-status">
+              Bot: {botStatus?.connected ? `conectado${botStatus.guildName ? ` — ${botStatus.guildName}` : ''}` : 'não conectado'}
+            </span>
+            <input
+              aria-label="ID do usuário Discord"
+              placeholder="Seu ID do Discord"
+              value={discordIdentityId}
+              onChange={(e) => setDiscordIdentityId(e.target.value)}
+            />
+            <input
+              aria-label="Token administrativo da ponte"
+              placeholder="Token administrativo"
+              type="password"
+              value={adminToken}
+              onChange={(e) => {
+                setAdminToken(e.target.value);
+                try { sessionStorage.setItem('vessieos_admin_bridge_token', e.target.value); } catch { /* ignore */ }
+              }}
+            />
+            <button className="mini-btn" onClick={() => void registerDiscordIdentity()}>
+              Registrar ID no bot
+            </button>
+          </div>
+          {(trainerOpen || botStatus?.isOwner) && (
+            <div className="df-admin-trainer">
+              <strong>Trainer administrativo</strong>
+              <span>{botStatus?.isOwner ? 'Dono confirmado pelo servidor.' : 'A confirmação do dono depende do status do bot.'}</span>
+              <button className="mini-btn" onClick={() => void rebuildServer()} disabled={trainerBusy}>
+                {trainerBusy ? 'Reconstruindo…' : 'Reconstruir categorias e canais'}
+              </button>
+            </div>
+          )}
         </div>
       </aside>
 

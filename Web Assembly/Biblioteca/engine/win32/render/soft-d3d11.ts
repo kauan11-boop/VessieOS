@@ -1366,8 +1366,10 @@ export class SoftDevice {
     const sc = this.swapChains.get(swapAddr >>> 0);
     this.stats.presents++;
     sc && (sc.presentCountTotal++);
-    if (sc && this.onPresentFrame) {
-      const idx = sc.dirtyIndex ?? sc.currentIndex ?? 0;
+    if (sc && this.onPresentFrame && sc.dirtyIndex !== null) {
+      // Frame limpo (nada desenhado desde o último Present): o canvas já
+      // mostra este backbuffer — pula cópia total + entrega (counts seguem).
+      const idx = sc.dirtyIndex;
       const pixels = sc.pixelsFor(idx);
       try {
         this.onPresentFrame(new Uint8ClampedArray(pixels), sc.width, sc.height);

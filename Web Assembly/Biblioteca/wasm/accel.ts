@@ -71,10 +71,19 @@ function loadModule(bytes: Uint8Array, exportName: string): WasmModuleWithMemory
 }
 
 function writeData(mod: WasmModuleWithMemory, data: Uint8Array): void {
-  const need = data.byteLength;
+  // +1 pelo terminador NUL explícito: o strlen WASM varre até o primeiro NUL
+  // sem limite — sem terminador, lia resíduo de chamadas anteriores (bug
+  // reproduzido: 'abcd'→'xy' retornava 4). Grow falho lança p/ o chamador
+  // cair no fallback TS por chamada, nunca crashar o guest.
+  const need = data.byteLength + 1;
   const have = mod.memory.buffer.byteLength;
-  if (have < need) mod.memory.grow(Math.ceil((need - have) / 65536));
-  new Uint8Array(mod.memory.buffer).set(data, 0);
+  if (have < need) {
+    const grown = mod.memory.grow(Math.ceil((need - have) / 65536));
+    if (grown < 0) throw new Error(`WASM memory.grow falhou (${need} bytes)`);
+  }
+  const u8 = new Uint8Array(mod.memory.buffer);
+  u8.set(data, 0);
+  u8[data.byteLength] = 0;
 }
 
 let wasmCache: WasmAccel | null = null;
@@ -94,24 +103,36 @@ export function getWasmAccel(): WasmAccel {
         const e = Math.min(data.length, end);
         const len = e - s;
         if (len < 262144) return tsMemchr(data, byte, s, e); // cópia p/ WASM não se paga abaixo disto
-        writeData(memchrMod, data.subarray(s, e)); // só a janela, não o array inteiro
-        const hit = memchrMod.fn(0, byte & 0xff, 0, len) | 0;
-        return hit < 0 ? -1 : s + hit;
+        try {
+          writeData(memchrMod, data.subarray(s, e)); // só a janela, não o array inteiro
+          const hit = memchrMod.fn(0, byte & 0xff, 0, len) | 0;
+          return hit < 0 ? -1 : s + hit;
+        } catch { return tsMemchr(data, byte, s, e); }
       },
       strlen(data, start = 0) {
-        writeData(strlenMod, data);
-        return strlenMod.fn(Math.max(0, start)) | 0;
+        try {
+          writeData(strlenMod, data);
+          const n = strlenMod.fn(Math.max(0, start)) | 0;
+          const max = Math.max(0, data.length - Math.max(0, start));
+          return Math.max(0, Math.min(n, max));
+        } catch { return tsStrlen(data, start); }
       },
       fnv1a(data) {
-        writeData(fnvMod, data);
-        return fnvMod.fn(0, data.length) >>> 0;
+        try {
+          writeData(fnvMod, data);
+          return fnvMod.fn(0, data.length) >>> 0;
+        } catch { return tsFnv1a(data); }
       },
       crc32(data) {
-        writeData(crcMod, data);
-        return crcMod.fn(0, data.length) >>> 0;
+        try {
+          writeData(crcMod, data);
+          return crcMod.fn(0, data.length) >>> 0;
+        } catch { return tsCrc32(data); }
       },
     };
-  } catch {
+  } catch (err) {
+    // Telemetria efetiva: falha de init logada 1× (não silenciosa eterna).
+    console.warn('[wasm-accel] instanciação WASM falhou — fallback TS:', err instanceof Error ? err.message : String(err));
     wasmCache = tsAccel;
   }
   return wasmCache;
@@ -120,8 +141,15 @@ export function getWasmAccel(): WasmAccel {
 const encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
 function encodeUtf8(s: string): Uint8Array {
   if (encoder) return encoder.encode(s);
+  // Fallback UTF-8 real (sem TextEncoder): codepoints, nunca truncar p/ Latin-1.
   const out: number[] = [];
-  for (let i = 0; i < s.length; i++) out.push(s.charCodeAt(i) & 0xff);
+  for (const ch of s) {
+    const cp = ch.codePointAt(0) ?? 0xfffd;
+    if (cp < 0x80) out.push(cp);
+    else if (cp < 0x800) out.push(0xc0 | (cp >> 6), 0x80 | (cp & 63));
+    else if (cp < 0x10000) out.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));
+    else out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));
+  }
   return new Uint8Array(out);
 }
 

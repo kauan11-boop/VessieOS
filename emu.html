@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:* https:; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta name="theme-color" content="#14101f" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <title>VessieOS Emulator Frame</title>
+    <style>
+      /* Frame isolado do emulador: entrada própria, sem React/CSS do OS (BOOT-12). */
+      html, body { margin: 0; padding: 0; background: #05080a; height: 100%; }
+      #screen { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #05080a; object-fit: contain; }
+      #screen:focus-visible { outline: 2px solid #60a5fa; outline-offset: -2px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="screen" width="640" height="400"></canvas>
+    <script type="module" src="/src/frame/emulator-main.ts"></script>
+  </body>
+</html>

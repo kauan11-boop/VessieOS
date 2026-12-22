@@ -17,8 +17,13 @@ export default defineConfig({
   preview: { headers: isolationHeaders },
   build: {
     rollupOptions: {
-      // Entrada ÚNICA: index.html (modo ?emu=1 é o frame do emulador).
-      input: { main: 'index.html' },
+      // OS em index.html; frame do emulador em emu.html próprio (sem React/CSS
+      // do OS no caminho frio do iframe — BOOT-12). ?emu=1 em index.html segue
+      // como compatibilidade de entrada direta.
+      input: { main: 'index.html', emu: 'emu.html' },
+      // BOOT-12/SITE-37: split só via dynamic import no frame (manualChunks
+      // criou ciclo emu-pe<->emu-retro — medido e removido; orçamento a frio
+      // do chunk público medido no relatório da rodada).
     },
   },
 });

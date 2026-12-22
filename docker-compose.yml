@@ -1,0 +1,59 @@
+services:
+  vessieos:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: vessieos:local
+    ports:
+      - "${VESSIEOS_PORT:-8080}:80"
+    restart: unless-stopped
+    depends_on:
+      - discord-bot
+      - ai
+      - mcp-gateway
+
+  discord-bot:
+    build:
+      context: ./services/discord-bot
+    environment:
+      DISCORD_BOT_TOKEN: "${DISCORD_BOT_TOKEN:-}"
+      DISCORD_GUILD_ID: "${DISCORD_GUILD_ID:-}"
+      DISCORD_OWNER_ID: "${DISCORD_OWNER_ID:-}"
+      AI_URL: "http://ai:3002/health"
+      STATE_DIR: "/app/state"
+      ADMIN_BRIDGE_TOKEN: "${ADMIN_BRIDGE_TOKEN:-}"
+    expose:
+      - "3001"
+    volumes:
+      - bot_state:/app/state
+    restart: unless-stopped
+
+  ai:
+    build:
+      context: ./services/ai
+    environment:
+      AI_MODEL: "${AI_MODEL:-Xenova/flan-t5-small}"
+    expose:
+      - "3002"
+    volumes:
+      - ai_models:/models
+      - ai_cache:/root/.cache
+    restart: unless-stopped
+
+  mcp-gateway:
+    build:
+      context: ./services/mcp-gateway
+    environment:
+      MCP_STATE_DIR: "/app/state"
+      MCP_TOKEN: "${MCP_TOKEN:-}"
+    expose:
+      - "3003"
+    volumes:
+      - mcp_state:/app/state
+    restart: unless-stopped
+
+volumes:
+  bot_state:
+  ai_models:
+  ai_cache:
+  mcp_state:

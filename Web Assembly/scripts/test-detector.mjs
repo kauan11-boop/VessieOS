@@ -33,7 +33,7 @@ fs.copyFileSync(path.join(tmpDir, 'runtime-manager.js'), rmCjsPath);
 fs.writeFileSync(rmCjsPath, fs.readFileSync(rmCjsPath, 'utf8').replaceAll('require("./detector")', 'require("./detector.cjs")'));
 const { selecionarBackend } = req(rmCjsPath);
 
-function makePe({ machine, magic, entryRva = 0x1000, subsystem = 2, isDll = false, size = 512 }) {
+function makePe({ machine, magic, entryRva = 0x1000, subsystem = 2, isDll = false, size = 512, clrRva = 0 }) {
   const b = new Uint8Array(size);
   const dv = new DataView(b.buffer);
   b[0] = 0x4d; b[1] = 0x5a;
@@ -44,6 +44,11 @@ function makePe({ machine, magic, entryRva = 0x1000, subsystem = 2, isDll = fals
   dv.setUint16(0x98, magic, true);
   dv.setUint32(0x98 + 16, entryRva, true);
   dv.setUint16(0x98 + 68, subsystem, true);
+  if (clrRva) {
+    const dirBase = 0x98 + (magic === 0x20b ? 112 : 96);
+    dv.setUint32(dirBase + 14 * 8, clrRva, true);
+    dv.setUint32(dirBase + 14 * 8 + 4, 72, true);
+  }
   return b;
 }
 function makeNe() {
@@ -88,7 +93,9 @@ if (fs.existsSync(exeReal)) {
 // machine×magic (caracterização: detector roteia, loader rejeita depois) e
 // e_lfanew além do head lido (caracterização: vira DOS-MZ).
 caso('PE32+ sem extensao', makePe({ machine: 0x8664, magic: 0x20b }), '', { format: 'PE32+', arch: 'x64', backend: 'pe' });
-caso('mismatch I386+PE32+', makePe({ machine: 0x014c, magic: 0x20b }), 'x.exe', { format: 'PE32+', arch: 'x86', backend: 'pe' });
+caso('mismatch I386+PE32+ (rejeita na seleção)', makePe({ machine: 0x014c, magic: 0x20b }), 'x.exe', { format: 'PE32+', arch: 'x86', backend: 'unsupported' });
+caso('mismatch AMD64+PE32 (rejeita na seleção)', makePe({ machine: 0x8664, magic: 0x10b }), 'x.exe', { format: 'PE32', arch: 'x64', backend: 'unsupported' });
+caso('.NET CLR (rejeita na seleção)', makePe({ machine: 0x014c, magic: 0x10b, clrRva: 0x2000 }), 'app.exe', { format: 'PE32', arch: 'x86', backend: 'unsupported' });
 {
   const trunc = new Uint8Array(128);
   trunc[0] = 0x4d; trunc[1] = 0x5a;
@@ -105,8 +112,10 @@ function casoSel(nome, head, hint, esperado) {
 }
 casoSel('sel PE32+', makePe({ machine: 0x8664, magic: 0x20b }), 'a.exe', { backendId: 'pe-x64', hostKind: 'pe' });
 casoSel('sel PE32', makePe({ machine: 0x014c, magic: 0x10b }), 'a.exe', { backendId: 'pe-x86', hostKind: 'pe' });
-casoSel('sel NE retro', makeNe(), 'w.exe', { backendId: 'retro-dos', hostKind: 'retro' });
+casoSel('sel NE retro-win16', makeNe(), 'w.exe', { backendId: 'retro-win16', hostKind: 'retro' });
 casoSel('sel ARM64 unsupported', makePe({ machine: 0xaa64, magic: 0x20b }), 'a.exe', { backendId: 'unsupported', hostKind: null });
+casoSel('sel DLL sem hostKind', makePe({ machine: 0x8664, magic: 0x20b, isDll: true }), 'lib.dll', { backendId: 'unsupported', hostKind: null });
+casoSel('sel CLR sem hostKind', makePe({ machine: 0x014c, magic: 0x10b, clrRva: 0x2000 }), 'app.exe', { backendId: 'unsupported', hostKind: null });
 
 const falhas = casos.filter((c) => !c.ok);
 if (falhas.length) {

@@ -65,6 +65,8 @@
 .exx-diag summary { display: flex; align-items: center; gap: 7px; min-height: 36px; color: #e8ecf5; font-size: .82rem; font-weight: 700; cursor: pointer; }
 .exx-diag dl { margin-top: 9px; }
 .exx-deps-actions { padding-top: 4px; }
+.exx-ai-trigger { align-items: flex-start; }
+.exx-ai-trigger dd { max-width: 190px; white-space: normal; line-height: 1.35; }
 .exx-deps { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .exx-dep-row { display: flex; align-items: center; gap: 8px; font-size: .74rem; color: #dbe4f5; flex-wrap: wrap; }
 .exx-dep-row b { font-family: Consolas,monospace; font-weight: 500; }

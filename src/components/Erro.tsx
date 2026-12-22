@@ -20,12 +20,12 @@ type Phase =
   | { kind: 'ok'; msg: string }
   | { kind: 'err'; msg: string };
 
-async function fetchDiscordUser(token: string): Promise<{ username?: string; discriminator?: string }> {
+async function fetchDiscordUser(token: string): Promise<{ id?: string; username?: string; discriminator?: string; avatar?: string | null }> {
   const res = await fetch('https://discord.com/api/users/@me', {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error(`Discord recusou o token (HTTP ${res.status}).`);
-  return (await res.json()) as { username?: string; discriminator?: string };
+  return (await res.json()) as { id?: string; username?: string; discriminator?: string; avatar?: string | null };
 }
 
 export function Erro() {

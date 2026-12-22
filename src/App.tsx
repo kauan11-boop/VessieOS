@@ -183,6 +183,13 @@ export default function App() {
     else toggleMin(appId);
   }, [windows, activeId, openApp, focusWin, toggleMin]);
 
+  const trayAppClick = useCallback((appId: string) => {
+    const win = windows.find((w) => w.appId === appId);
+    if (!win) { openApp(appId); return; }
+    focusWin(appId);
+    setWindows((ws) => ws.map((w) => w.appId === appId ? { ...w, minimized: false } : w));
+  }, [windows, openApp, focusWin]);
+
   const updateSettings = useCallback((patch: Partial<OSSettings>) => {
     setSettings((s) => ({ ...s, ...patch }));
   }, []);
@@ -303,7 +310,7 @@ export default function App() {
 
       <WidgetsBoard api={api} open={widgetsOpen} onClose={() => setWidgetsOpen(false)} />
 
-      <TrayPanel api={api} open={trayOpen} onClose={() => setTrayOpen(false)} />
+      <TrayPanel api={api} open={trayOpen} onClose={() => setTrayOpen(false)} windows={windows} onAppClick={trayAppClick} />
 
       <SearchPanel api={api} open={searchOpen} recent={recent} onClose={() => setSearchOpen(false)} />
 

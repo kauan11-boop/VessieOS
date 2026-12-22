@@ -68,8 +68,12 @@ export class EmulatorEngine {
   readonly comandos: RegistroDeComandos;
   /** Gerenciador de farm de bots (comandos `farm.*`/`mensagens.*` quando os comandos padrão estão ativos). */
   readonly farm: FarmManager;
-  /** Sessão do núcleo RetroTick integrado, sem interface (comandos `retrotick.*`). */
-  readonly retrotick: SessaoRetroTick;
+  /**
+   * Sessão do núcleo RetroTick integrado (comandos `retrotick.*`).
+   * Null quando os comandos padrão estão desligados e ninguém injetou uma
+   * sessão — o frame PE não constrói o núcleo DOS à toa (FASE 1).
+   */
+  readonly retrotick: SessaoRetroTick | null;
   private logHandler: EmulatorLogHandler | null = null;
 
   loaded: LoadPeResult | null = null;
@@ -81,6 +85,13 @@ export class EmulatorEngine {
   maxStepsPerRun: number;
   /** Teto de relógio por run() em ms (0 = sem teto). */
   maxRunMs: number;
+  /**
+   * Gate de sono da thread principal (performance.now ms), fixado pelo HLE
+   * Sleep do runtime. run() devolve step_limit sem executar steps enquanto
+   * o gate estiver no futuro — dormir de verdade dentro da fatia, não só
+   * entre fatias do host (BOOT-20).
+   */
+  sleepUntilMs = 0;
 
   /** Contadores de orquestração dos despachos HLE (diagnóstico/host). */
   hleCalls = 0;
@@ -95,9 +106,10 @@ export class EmulatorEngine {
       options.registrarComandosPadrao === false
         ? new RegistroDeComandos()
         : criarComandosPadrao(this.banco, { criarClienteSteam: options.criarClienteSteam });
-    this.retrotick = options.retrotick ?? new SessaoRetroTick();
+    this.retrotick = options.retrotick ?? null;
     if (options.registrarComandosPadrao !== false) {
       registrarComandosFarm(this.comandos, this.farm);
+      this.retrotick ??= new SessaoRetroTick();
       registrarComandosRetroTick(this.comandos, this.retrotick);
     }
     this.recovery = options.recovery ? new RecoveryMemory() : null;
@@ -328,6 +340,7 @@ export class EmulatorEngine {
     const deadlineMs = this.maxRunMs > 0 ? performance.now() + this.maxRunMs : Number.POSITIVE_INFINITY;
     while (iterations < maxIterations) {
       this.recovery?.observe(hasSteps ? cpu.steps : iterations, ripAtual());
+      if (performance.now() < this.sleepUntilMs) return { kind: 'step_limit' };
       if (performance.now() >= deadlineMs) return { kind: 'step_limit' };
       if (hasSteps ? cpu.steps - startSteps >= limit : iterations >= limit) {
         return { kind: 'step_limit' };

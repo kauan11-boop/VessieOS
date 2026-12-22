@@ -21,6 +21,8 @@ import { registerGdiHandlers } from './handlers/gdi';
 import { registerUser32Handlers } from './handlers/user32';
 import { registerDxgiHandlers } from './handlers/dxgi';
 import { registerD3d11Handlers } from './handlers/d3d11';
+import { registerD3d9Handlers } from './handlers/d3d9';
+import { registerD3d12Handlers } from './handlers/d3d12';
 import { registerAudioHandlers } from './handlers/audio';
 import { registerThreadHandlers } from './handlers/threads';
 import { ThreadScheduler } from './thread-scheduler';
@@ -129,6 +131,12 @@ export class Win32Runtime {
   lastErrorCode = 0;
   /** Scheduler cooperativo de threads guest (criado no install). */
   threadScheduler: ThreadScheduler | null = null;
+  /**
+   * Bloqueio real da thread principal (performance.now ms): Sleep/GetMessage
+   * vazio fixam o futuro; o laço do frame honra não executando fatias até lá
+   * (guest ocioso ≈ 0% de CPU em vez de girar em setTimeout(0)).
+   */
+  sleepUntilMs = 0;
   /** Estado do threadpool (handlers/threadpool.ts), criado no install. */
   threadpoolState: ThreadpoolHandlersState | null = null;
   /** Stats do renderer soft-D3D11 (frame posta via emu:perf p/ diagnóstico). */
@@ -255,6 +263,9 @@ export class Win32Runtime {
       const name = typeof f.name === 'string' && f.name ? f.name : f.key;
       this.vfs.set(f.key, bytes);
       this.vfsNames.set(f.key, name);
+      // Restore→save: restaurados entram no dirty p/ o snapshot seguinte
+      // preservá-los (sem isto, sair sem tocar no save apagava os saves).
+      this.guestVfsDirty.add(f.key);
       const base = this.basename(this.normalizeVfsPath(f.key));
       if (base && base !== f.key) {
         this.vfs.set(base, bytes);
@@ -391,6 +402,8 @@ export class Win32Runtime {
       allocBytes: (size, align) => this.allocBytes(size, align),
       onPresentFrame, softDevice,
     }));
+    wire('d3d9', () => registerD3d9Handlers(this.engine.hle, { log: logOpts.log }));
+    wire('d3d12', () => registerD3d12Handlers(this.engine.hle, { log: logOpts.log }));
     wire('audio', () => registerAudioHandlers(this.engine.hle, {
       log: logOpts.log,
       allocThunk: (nome, h) => this.allocCallbackThunk(nome, h),
@@ -1365,7 +1378,10 @@ export class Win32Runtime {
     const hwProfile = detectarHardware();
 
     e.registerHle('KERNEL32.DLL', 'ExitProcess', (ctx) => {
-      const code = ctx.getArgI32(0);
+      const regsE = (ctx.cpu as { regs?: unknown })?.regs;
+      const code = (Array.isArray(regsE) && typeof regsE[1] === 'bigint')
+        ? Number(regsE[1] & 0xffffffffn) | 0
+        : ctx.getArgI32(0);
       self.processExitCode = code;
       self.processExited = true;
       ctx.cpu.halted = true;
@@ -1819,7 +1835,26 @@ export class Win32Runtime {
     e.registerHle('KERNEL32.DLL', 'GetTickCount64', (ctx) => { ctx.setReturn(Date.now()); ctx.retStdcall(0); });
     e.registerHle('KERNEL32.DLL', 'Sleep', (ctx) => {
       self.threadpoolState?.pollTimers();
-      self.threadScheduler?.runPending(self.engine, hwProfile.sliceSteps, { maxThreads: 2 });
+      // x64: 1º argumento em RCX (getArg x86 leria [rsp+4] = lixo no x64).
+      const regsS = (ctx.cpu as { regs?: unknown })?.regs;
+      const ms = (Array.isArray(regsS) && typeof regsS[1] === 'bigint')
+        ? Number(regsS[1] & 0xffffffffn) >>> 0
+        : ctx.getArg(0) >>> 0;
+      if (ms !== 0) {
+        // Dorme de verdade (parede): fixa o gate até o despertar; threads
+        // guest ganham uma fatia limitada por TEMPO durante o sono (BOOT-20/25).
+        self.sleepUntilMs = ms === 0xffffffff
+          ? Number.POSITIVE_INFINITY
+          : performance.now() + ms;
+        self.engine.sleepUntilMs = self.sleepUntilMs;
+        self.threadScheduler?.runPending(self.engine, hwProfile.sliceSteps, {
+          maxThreads: 2,
+          sliceMs: Math.min(Math.max(ms === 0xffffffff ? 16 : ms, 1), 16),
+        });
+      } else {
+        // Sleep(0): cede — threads pendentes rodam uma fatia curta.
+        self.threadScheduler?.runPending(self.engine, hwProfile.sliceSteps, { maxThreads: 2, sliceMs: 4 });
+      }
       ctx.setReturn(0); ctx.retStdcall(4);
     });
     noopStdcall('TlsAlloc', 0, 0);

@@ -31,6 +31,29 @@ npm run preview    # serve o dist/ localmente
 
 > **Integração dos 20 subagents (legado → React):** cada domínio do legado vanilla foi portado para componentes React tipados — versões `*Full` em `src/apps/` (Explorador, Terminal, Vessie IA/LM Studio, Discord, Game Hub+coletor, Emulador EXE (runtime real parcial), Configurações, Gerenciador de Tarefas, Browser, VessieLang Studio, VessieScript, Produtividade, Lojas, apps sistêmicos, Runtime .vl) registradas em `src/apps/index.tsx`; kernel em `src/os/` (`vfs.ts`, `vlInterpreter.ts`, `vessieScript.ts`, `coreServices.ts`, `appBridge.ts`, `runtimeInfo.ts`); widgets/palette/tray em `src/components/WidgetsSearch.tsx` (Ctrl+K); CSS restante do legado em `src/styles/ported/` (importado via `desktop-main.css`). Limitações honestas (atualização rodada 2): `.exe` executa parcialmente no Vessie PC Runtime (ver matriz de compatibilidade), OAuth do Discord usa fluxo implicit opcional (chat local), exemplos VessieLang J3/G5/FULL não rodam no interpretador B1, e Explorador/Terminal compartilham a mesma árvore (`os/sharedFs.ts`); o `vfs.ts` do kernel segue sem consumidor. Headers `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: credentialless` estão no `vite.config.ts` (dev/preview) para `crossOriginIsolated`/SharedArrayBuffer em jogos WASM/WebGPU — em hospedagem estática de produção, configure os mesmos headers no servidor; jogos em iframe próprio também têm ponte `postMessage` (`vessie:hello/info/save/load/notify/open-app/fullscreen/exit`) com o sistema operacional.
 
+### Executar com Docker
+
+Com Docker Desktop instalado e em execução:
+
+```bash
+docker compose up --build -d
+```
+
+O site fica disponível em `http://localhost:8080`. Para trocar a porta:
+
+```powershell
+$env:VESSIEOS_PORT="3000"
+docker compose up --build -d
+```
+
+Para parar:
+
+```bash
+docker compose down
+```
+
+O `Dockerfile` faz o build de produção do Vite e o publica com nginx. Os cabeçalhos COOP/COEP e o cache de assets estão em `nginx.conf`.
+
 ### Publicar no GitHub Pages
 
 1. Faça push do repositório para o GitHub

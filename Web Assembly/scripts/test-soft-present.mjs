@@ -41,7 +41,11 @@ if (frames.length === 1) {
     }
   }
 }
-if (dev.stats.presents !== 1) falhas.push(`stats.presents=${dev.stats.presents}`);
+// Present limpo (nada desenhado desde o último): conta, mas NÃO recopia/entrega.
+const hr2 = dev.presentSwapChain(SC);
+if (hr2 !== 0) falhas.push(`present limpo hr=${hr2} (esperado S_OK=0)`);
+if (frames.length !== 1) falhas.push(`present limpo entregou frame de novo (frames=${frames.length}, esperado 1)`);
+if (dev.stats.presents !== 2) falhas.push(`stats.presents=${dev.stats.presents} (esperado 2)`);
 if (dev.stats.clears !== 1) falhas.push(`stats.clears=${dev.stats.clears}`);
 
 if (falhas.length) {
@@ -49,4 +53,4 @@ if (falhas.length) {
   for (const f of falhas) console.log(' -', f);
   process.exit(1);
 }
-console.log(`PASS test-soft-present: frame 4x2 todo vermelho entregue ao sink (presents=${dev.stats.presents}, clears=${dev.stats.clears})`);
+console.log(`PASS test-soft-present: frame 4x2 todo vermelho entregue ao sink 1x, present limpo sem recópia (presents=${dev.stats.presents}, clears=${dev.stats.clears})`);

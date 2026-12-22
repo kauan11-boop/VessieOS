@@ -48,6 +48,10 @@ export interface User32RuntimeLike {
   callGuestFunctionSync?(target: number, args: number[], maxSteps?: number): number;
   /** Estado de teclado do host (frame preenche) p/ GetAsyncKeyState/TranslateMessage. */
   readonly keysDown?: Set<number>;
+  /** Gate de sono da thread principal (performance.now ms) — GetMessage vazio bloqueia nele. */
+  sleepUntilMs?: number;
+  /** Engine (gate espelhado p/ o run() parar dentro da fatia). */
+  readonly engine?: { sleepUntilMs: number };
 }
 
 /** Formatos aceitos: HleRegistry puro, engine (registerHle) ou objeto com `.hle`. */
@@ -460,7 +464,17 @@ export function registerUser32Handlers(registry: RegistroUser32Handlers, runtime
         }
       }
     }
-    if (runtime.messages.length === 0) return 0;
+    if (runtime.messages.length === 0) {
+      if (!remover) return 0; // PeekMessage: não-bloqueante, correto.
+      // BOOT-23: GetMessage sem mensagens BLOQUEIA. No modelo cooperativo o
+      // bloqueio é o gate de sono (16ms) + WM_NULL entregue ao pump — o laço
+      // do frame não executa fatias até o gate expirar (guest ocioso ≈ 0%),
+      // em vez de girar sintetizando WM_PAINT ou sair com falso WM_QUIT.
+      runtime.sleepUntilMs = Math.max(runtime.sleepUntilMs ?? 0, performance.now() + 16);
+      if (runtime.engine) runtime.engine.sleepUntilMs = Math.max(runtime.engine.sleepUntilMs ?? 0, runtime.sleepUntilMs);
+      escreverMsg(ctx, lpMsg, { hwnd: 0, message: 0, wParam: 0, lParam: 0, time: Date.now() >>> 0, pt: { x: 0, y: 0 } });
+      return 1;
+    }
     const msg = remover ? runtime.messages.shift()! : runtime.messages[0];
     escreverMsg(ctx, lpMsg, msg);
     return msg.message === WM_QUIT ? 0 : 1;

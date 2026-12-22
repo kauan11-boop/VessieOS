@@ -42,7 +42,7 @@ import {
  * (120 no context, como no RetroTick), cada slot apontando para um thunk
  * despachável cujo handler executa o método (CreateTexture2D slot 5,
  * CreateRenderTargetView slot 9, CreateBuffer slot 3, Map/Unmap slots
- * 14/15 do context, Present slot 13 do swapchain...) com os args x64 do
+ * 14/15 do context, Present slot 8 do swapchain...) com os args x64 do
  * ctx chamador, grava o retorno em RAX e retorna (ret manual +
  * `deferReturn()`). Sem esses opts, mantém-se o legado: ponteiros
  * sintéticos (< 2^32) não-despacháveis via vtable (o guest não deve
@@ -593,11 +593,12 @@ export function registerD3d11Handlers(registry: RegistroD3d11Handlers, opts: Opc
       const stackBytes = ((argCounts[i] ?? 1) * 4) | 0;
       const wrapped: HandlerD3d11 = (mctx) => {
         try {
-          const v = (base ? base(mctx) : S_OK) >>> 0;
+          // Slot não mapeado = E_NOINTERFACE honesto (nunca S_OK fabricado).
+          const v = (base ? base(mctx) : 0x80004002) >>> 0;
           definirRetorno(mctx, v, stackBytes);
         } catch (erro) {
-          log('error', `[D3D11] ${nome} falhou (${erro instanceof Error ? erro.message : String(erro)}); retorno S_OK`);
-          try { definirRetorno(mctx, S_OK, stackBytes); } catch { /* nada mais a fazer */ }
+          log('error', `[D3D11] ${nome} falhou (${erro instanceof Error ? erro.message : String(erro)}); retorno E_FAIL`);
+          try { definirRetorno(mctx, 0x80004005, stackBytes); } catch { /* nada mais a fazer */ }
         }
       };
       // Fallback visível no HleRegistry quando não há allocThunk (testes).
@@ -944,18 +945,10 @@ export function registerD3d11Handlers(registry: RegistroD3d11Handlers, opts: Opc
       });
     }
     const h = handlersIUnknown(sc);
-    h[7] = (mctx) => { preencherSwapDesc(mctx, lerArg(mctx, 1), false, sc); return S_OK; }; // GetDesc
-    h[8] = (mctx) => {
-      sc.swapBufferCount = lerArg(mctx, 1) || sc.swapBufferCount;
-      sc.swapWidth = lerArg(mctx, 2) || sc.swapWidth;
-      sc.swapHeight = lerArg(mctx, 3) || sc.swapHeight;
-      sc.swapFormat = lerArg(mctx, 4);
-      sc.backBufferAddrs.clear();
-      if (soft) soft.resizeSwapChain(sc.addr, sc.swapWidth, sc.swapHeight, sc.swapFormat, sc.swapBufferCount);
-      return S_OK;
-    }; // ResizeBuffers
-    h[11] = (mctx) => { const p = lerArg(mctx, 1); if (p) zerarMemoria(mctx, p, 36); return S_OK; }; // GetFrameStatistics
-    h[12] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverU32Seguro(mctx, p, sc.presentCount); return S_OK; }; // GetLastPresentCount
+    // Ordem REAL (dxgi.h/dxgi1_2.h) — mesma tabela de dxgi.ts:641-684.
+    // Antes esta tabela estava deslocada (Present=13): o Present real do
+    // guest (slot 8) caía em ResizeBuffers e nunca apresentava nada.
+    h[7] = (mctx) => { const pp = lerArg(mctx, 1); if (pp) escreverPtrSeguro(mctx, pp, sc.deviceAddr); return S_OK; }; // GetDevice
     const presentFn: MetodoD3d11 = (mctx) => {
       sc.presentCount++;
       const n = sc.presentCount;
@@ -967,8 +960,8 @@ export function registerD3d11Handlers(registry: RegistroD3d11Handlers, opts: Opc
       }
       return S_OK;
     };
-    h[13] = presentFn; // Present
-    h[14] = (mctx) => { // GetBuffer(this, index, riid, ppSurface)
+    h[8] = presentFn; // Present
+    h[9] = (mctx) => { // GetBuffer(this, index, riid, ppSurface)
       const idx = lerArg(mctx, 1);
       const pp = lerArg(mctx, 3);
       if (!pp) return E_INVALIDARG;
@@ -983,12 +976,32 @@ export function registerD3d11Handlers(registry: RegistroD3d11Handlers, opts: Opc
       escreverPtrSeguro(mctx, pp, bbAddr);
       return S_OK;
     };
-    h[15] = (mctx) => { sc.swapFullscreen = lerArg(mctx, 1) ? 1 : 0; return S_OK; }; // SetFullscreenState
-    h[16] = (mctx) => { const pf = lerArg(mctx, 1); if (pf) escreverU32Seguro(mctx, pf, sc.swapFullscreen || 0); return S_OK; }; // GetFullscreenState (target 0: sem output neste módulo)
-    h[17] = (mctx) => { preencherSwapDesc(mctx, lerArg(mctx, 1), true, sc); return S_OK; }; // GetDesc1
-    h[22] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverU32Seguro(mctx, p, 3); return S_OK; }; // GetMaximumFrameLatency
-    h[24] = presentFn; // Present1
-    instalarVtable(ctx, sc, 'DXGISwapChain', 25, h, { 0: 3, 1: 1, 2: 1, 7: 2, 8: 6, 11: 2, 12: 2, 13: 3, 14: 4, 15: 3, 16: 3, 17: 2, 22: 2, 24: 4 });
+    h[10] = (mctx) => { sc.swapFullscreen = lerArg(mctx, 1) ? 1 : 0; return S_OK; }; // SetFullscreenState
+    h[11] = (mctx) => { // GetFullscreenState(this, pFullscreen, pTarget)
+      const pf = lerArg(mctx, 1); if (pf) escreverU32Seguro(mctx, pf, sc.swapFullscreen || 0);
+      const pt = lerArg(mctx, 2); if (pt) escreverPtrSeguro(mctx, pt, 0);
+      return S_OK;
+    };
+    h[12] = (mctx) => { preencherSwapDesc(mctx, lerArg(mctx, 1), false, sc); return S_OK; }; // GetDesc
+    h[13] = (mctx) => { // ResizeBuffers(this, count, w, h, format, flags)
+      sc.swapBufferCount = lerArg(mctx, 1) || sc.swapBufferCount;
+      sc.swapWidth = lerArg(mctx, 2) || sc.swapWidth;
+      sc.swapHeight = lerArg(mctx, 3) || sc.swapHeight;
+      sc.swapFormat = lerArg(mctx, 4);
+      sc.backBufferAddrs.clear();
+      if (soft) soft.resizeSwapChain(sc.addr, sc.swapWidth, sc.swapHeight, sc.swapFormat, sc.swapBufferCount);
+      return S_OK;
+    };
+    h[14] = () => S_OK; // ResizeTarget (stub declarado)
+    h[15] = (mctx) => { const pp = lerArg(mctx, 1); if (pp) escreverPtrSeguro(mctx, pp, 0); return 0x80004002; }; // GetContainingOutput -> E_NOINTERFACE honesto
+    h[16] = (mctx) => { const p = lerArg(mctx, 1); if (p) zerarMemoria(mctx, p, 36); return S_OK; }; // GetFrameStatistics
+    h[17] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverU32Seguro(mctx, p, sc.presentCount); return S_OK; }; // GetLastPresentCount
+    h[18] = (mctx) => { preencherSwapDesc(mctx, lerArg(mctx, 1), true, sc); return S_OK; }; // GetDesc1
+    h[19] = (mctx) => { const p = lerArg(mctx, 1); if (p) { escreverU32Seguro(mctx, p, 60); escreverU32Seguro(mctx, (p + 4) >>> 0, 1); escreverU32Seguro(mctx, (p + 16) >>> 0, 1); } return S_OK; }; // GetFullscreenDesc (mínimo)
+    h[20] = (mctx) => { const p = lerArg(mctx, 1); if (p) escreverPtrSeguro(mctx, p, 0); return S_OK; }; // GetHwnd (sem hwnd associado)
+    h[21] = (mctx) => { const pp = lerArg(mctx, 2); if (pp) escreverPtrSeguro(mctx, pp, 0); return 0x80004002; }; // GetCoreWindow -> E_NOINTERFACE honesto
+    h[22] = presentFn; // Present1
+    instalarVtable(ctx, sc, 'DXGISwapChain', 25, h, { 0: 3, 1: 1, 2: 1, 7: 2, 8: 3, 9: 4, 10: 3, 11: 3, 12: 2, 13: 6, 14: 2, 15: 2, 16: 2, 17: 2, 18: 2, 19: 2, 20: 2, 21: 3, 22: 4 });
     return registrarFake(sc);
   }
 

@@ -31,15 +31,26 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
-      - name: Verificar tipos, testar e compilar
+      - name: Verificar tipos e testar
         run: |
           npm run typecheck
           npm test
-          npm run build
+
+      - name: Construir imagem Docker de produção
+        run: docker build --tag "vessieos-pages:${GITHUB_SHA}" .
+
+      - name: Extrair artefato estático produzido pelo Docker
+        run: |
+          container_id="$(docker create "vessieos-pages:${GITHUB_SHA}")"
+          rm -rf dist
+          mkdir -p dist
+          docker cp "${container_id}:/usr/share/nginx/html/." ./dist/
+          docker rm "${container_id}"
 
       - name: Verificar artefato (assets de runtime presentes)
         run: |
           test -s dist/index.html
+          test -s dist/emu.html
           test -s dist/wasm/manifest.json
           for f in dist/wasm/*.wasm; do test -s "$f"; done
           ls dist/assets/

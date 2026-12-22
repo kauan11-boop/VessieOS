@@ -54,6 +54,27 @@ body[data-tbpos="top"] .ws-tray--fixed { bottom: auto; top: calc(var(--th, 52px)
 }
 .ws-tray-head h3 { font-size: 1.02rem; font-weight: 600; }
 
+.ws-background-apps { margin-bottom: 14px; }
+.ws-background-list { display: grid; gap: 6px; margin-top: 8px; }
+.ws-background-app {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 5px 8px;
+  border: 1px solid var(--hairline, rgba(255,255,255,.055));
+  border-radius: 10px;
+  background: rgba(255,255,255,.035);
+  color: var(--text-2, #c9cdd8);
+  text-align: left;
+  font-size: .78rem;
+}
+.ws-background-app:hover { background: rgba(255,255,255,.09); color: #fff; }
+.ws-background-app small { color: var(--dim, #9aa0b0); font-size: .66rem; }
+.ws-background-icon { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; }
+
 .ws-sect-title {
   display: inline-flex; align-items: center; gap: 7px;
   font-size: .8rem; font-weight: 600; color: var(--text-2, #c9cdd8);

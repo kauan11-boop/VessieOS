@@ -154,17 +154,15 @@ export type RegistroDxgiHandlers =
   | { hle: HleRegistry };
 
 /**
- * Slots da vtable mínima modelada (mesma numeração do RetroTick).
- * Despachados pelo guest quando `allocThunk`/`allocBytes` são injetados;
- * só no modelo JS no modo legado. Slots não listados dentro do tamanho
- * alocado respondem S_OK genérico.
+ * Slots das vtables efetivamente instaladas neste módulo (ordem real dos
+ * headers dxgi/d3d11). Slots não mapeados respondem E_NOINTERFACE.
  */
 export const DXGI_VTABLE_MINIMA = {
-  factory: { QueryInterface: 0, AddRef: 1, Release: 2, EnumAdapters: 7, CreateSwapChain: 13, EnumAdapters1: 14 },
+  factory: { QueryInterface: 0, AddRef: 1, Release: 2, EnumAdapters: 7, CreateSwapChain: 10, EnumAdapters1: 12 },
   adapter: { QueryInterface: 0, AddRef: 1, Release: 2, EnumOutputs: 7, GetDesc: 8, GetDesc1: 10 },
   output: { QueryInterface: 0, AddRef: 1, Release: 2, GetDesc: 7 },
-  swapChain: { QueryInterface: 0, AddRef: 1, Release: 2, GetDesc: 7, ResizeBuffers: 8, Present: 13, GetBuffer: 14, GetDesc1: 17, Present1: 24 },
-  backBuffer: { QueryInterface: 0, AddRef: 1, Release: 2, GetDevice: 6, GetDesc: 8 },
+  swapChain: { QueryInterface: 0, AddRef: 1, Release: 2, GetDevice: 7, Present: 8, GetBuffer: 9, GetDesc: 12, ResizeBuffers: 13, GetDesc1: 18, Present1: 22 },
+  backBuffer: { QueryInterface: 0, AddRef: 1, Release: 2, GetDevice: 3, GetDesc: 10 },
 } as const;
 
 /** Chaves canônicas registradas por este módulo (para verificação do integrador/testes). */
@@ -394,11 +392,12 @@ export function registerDxgiHandlers(registry: RegistroDxgiHandlers, opts: Opcoe
       const stackBytes = ((argCounts[i] ?? 1) * 4) | 0;
       const wrapped: DxgiHandler = (mctx) => {
         try {
-          const v = (base ? base(mctx) : S_OK) >>> 0;
+          // Slot não mapeado = E_NOINTERFACE honesto (nunca S_OK fabricado).
+          const v = (base ? base(mctx) : 0x80004002) >>> 0;
           definirRetorno(mctx, v, stackBytes);
         } catch (erro) {
-          log('error', `[DXGI] ${nome} falhou (${erro instanceof Error ? erro.message : String(erro)}); retorno S_OK`);
-          try { definirRetorno(mctx, S_OK, stackBytes); } catch { /* nada mais a fazer */ }
+          log('error', `[DXGI] ${nome} falhou (${erro instanceof Error ? erro.message : String(erro)}); retorno E_FAIL`);
+          try { definirRetorno(mctx, 0x80004005, stackBytes); } catch { /* nada mais a fazer */ }
         }
       };
       // Fallback visível no HleRegistry quando não há allocThunk (testes).

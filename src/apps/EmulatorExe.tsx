@@ -16,7 +16,7 @@ import '../styles/emulator-exe.css';
 /**
  * Emulador + EXE-Runner sobre a Biblioteca de Emulação Vessie.
  *
- * Ao executar, abre automaticamente TRÊS janelas do sistema:
+ * Ao executar, abre a janela do Jogo; Console/Memória são sob demanda:
  *  - Jogo (canvas HTML5 em janela própria),
  *  - Console (log + comandos run/step/stop/regs/mem),
  *  - Memória (dump hexadecimal das seções/carregamento).
@@ -38,7 +38,7 @@ const MAX_WALK = 400;
 /** Detecção estrutural (Prompt Master §4) a partir do header real do arquivo. */
 async function detOf(file: File): Promise<Detection | undefined> {
   try {
-    const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
+    const head = new Uint8Array(await file.slice(0, 8192).arrayBuffer());
     return detectarExecutavel(head, file.name);
   } catch { return undefined; }
 }
@@ -74,7 +74,8 @@ export function EmulatorExe({ api }: { api: AppApi }) {
   const [folderName, setFolderName] = useState('');
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [selPath, setSelPath] = useState<string | null>(null);
-  const [logs, setLogs] = useState<LogLine[]>([]);
+  // Reconstrói a sessão mesmo montando tarde: o host guarda o log central.
+  const [logs, setLogs] = useState<LogLine[]>(() => emulatorHost.logs.map((l) => ({ level: l.level, msg: l.msg })));
   const [procState, setProcState] = useState<'idle' | 'loading' | 'loaded' | 'running' | 'stopped'>('idle');
   const [loadStage, setLoadStage] = useState('');
   const [procName, setProcName] = useState('');
@@ -91,6 +92,11 @@ export function EmulatorExe({ api }: { api: AppApi }) {
   const [fps, setFps] = useState<number | null>(null);
   const [deps, setDeps] = useState<Array<{ dll: string; funcs: number | null; status: 'presente' | 'sistema' | 'ausente'; delay: boolean }> | null>(null);
   const [depsBusy, setDepsBusy] = useState(false);
+  const [aiAdvice, setAiAdvice] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const aiTriggerRef = useRef<number | null>(null);
+  const perfRef = useRef<Record<string, unknown> | null>(null);
+  const fpsRef = useRef<number | null>(null);
   const perfPrevRef = useRef<{ presents: number; at: number } | null>(null);
   const runStartedRef = useRef<number | null>(null);
   const launchSeqRef = useRef(0);
@@ -117,6 +123,39 @@ export function EmulatorExe({ api }: { api: AppApi }) {
     } catch { /* ignore */ }
   }, []);
 
+  useEffect(() => { perfRef.current = perf; }, [perf]);
+  useEffect(() => { fpsRef.current = fps; }, [fps]);
+
+  useEffect(() => {
+    if (procState !== 'running') return;
+    const requestAdvice = async () => {
+      if (!perfRef.current) return;
+      setAiBusy(true);
+      try {
+        const prompt = `Analise estes dados agregados de emulação e proponha no máximo 3 ajustes seguros de performance. Não altere código. FPS=${fpsRef.current ?? 'desconhecido'}; estatísticas=${JSON.stringify(perfRef.current).slice(0, 1200)}`;
+        const response = await fetch('/api/ai/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt, maxTokens: 180 }),
+        });
+        if (response.ok) {
+          const data = await response.json() as { text?: string };
+          if (data.text) setAiAdvice(data.text);
+        }
+      } catch {
+        setAiAdvice('IA não disponível — mantendo a telemetria local.');
+      } finally {
+        setAiBusy(false);
+      }
+    };
+    aiTriggerRef.current = window.setTimeout(() => void requestAdvice(), 5000);
+    const interval = window.setInterval(() => void requestAdvice(), 15000);
+    return () => {
+      if (aiTriggerRef.current !== null) window.clearTimeout(aiTriggerRef.current);
+      window.clearInterval(interval);
+    };
+  }, [procState]);
+
   // Autoscroll só quando o usuário já está perto do fim (não rouba a leitura).
   useEffect(() => {
     const el = logBoxRef.current?.closest('.exx-stage') as HTMLElement | null;
@@ -135,7 +174,7 @@ export function EmulatorExe({ api }: { api: AppApi }) {
   useEffect(() => { setDeps(null); }, [selPath]);
 
   const pushLog = (level: string, msg: string) =>
-    setLogs((l) => [...l.slice(-299), { level, msg }]);
+    setLogs((l) => [...l.slice(-999), { level, msg }]);
   const recordAttempt = (name: string, kind: string, result: string) =>
     setAttempts((prev) => {
       const next = [{ name, kind, at: Date.now(), result }, ...prev].slice(0, 50);
@@ -161,6 +200,11 @@ export function EmulatorExe({ api }: { api: AppApi }) {
         pushLog(String(p.level ?? 'info'), String(p.msg));
         if (/carregando/i.test(String(p.msg))) setLoadStage(String(p.msg));
       }
+    } else if (ev.type === 'emu:stage') {
+      const p = ev.payload as { label?: string };
+      if (p.label) setLoadStage(String(p.label));
+    } else if (ev.type === 'emu:session') {
+      setLogs([]); // BOOT-49: sessão nova não herda linhas da anterior na UI
     } else if (ev.type === 'emu:perf') {
       const p = ev.payload as { stats?: Record<string, unknown> | null };
       setPerf(p.stats ?? null);
@@ -246,9 +290,14 @@ export function EmulatorExe({ api }: { api: AppApi }) {
   const selectedHidden = !!selected && !visibleFiles.includes(selected);
 
   const pickAndSelect = (out: PickedFile[]): string | null => {
-    const exe = out.find((f) => f.det?.backend === 'pe' && !f.det.isDll)
-      ?? out.find((f) => f.det?.backend === 'retro')
-      ?? null;
+    // BOOT-11: nunca auto-selecionar CrashHandler/uninstaller como se fosse o jogo.
+    const aux =
+      /(crashhandler|crashpad_handler|unins\d*|uninstall|setup|install)/i;
+    const candidates = [
+      ...out.filter((f) => f.det?.backend === 'pe' && !f.det.isDll),
+      ...out.filter((f) => f.det?.backend === 'retro'),
+    ];
+    const exe = candidates.find((f) => !aux.test(f.name)) ?? candidates[0] ?? null;
     return exe?.path ?? null;
   };
 
@@ -341,7 +390,7 @@ export function EmulatorExe({ api }: { api: AppApi }) {
       if (launchSeq !== launchSeqRef.current) return;
       // Pré-check de backend ANTES de ler os secundários: formato não suportado
       // falha em ms, não depois de baixar a pasta inteira.
-      const headBytes = new Uint8Array(bytes.slice(0, 4096));
+      const headBytes = new Uint8Array(bytes.slice(0, 8192));
       const selection = selecionarBackend(headBytes, sel.name);
       for (const d of selection.diagnostics) pushLog('info', `[DETECT] ${d}`);
       if (!selection.hostKind) {
@@ -385,13 +434,13 @@ export function EmulatorExe({ api }: { api: AppApi }) {
       if (skipped) pushLog('warn', `${skipped} arquivo(s) pulado(s): teto por arquivo ${fmtSize(tetoArquivo)} / total secundário ${fmtSize(tetoSecundarios)} deste hardware.`);
       if (launchSeq !== launchSeqRef.current) return;
       emulatorHost.beginSession();
+      // Modo Virtual PC: só a janela do jogo abre sozinha. Console/Memória
+      // são ferramentas de diagnóstico sob demanda (Iniciar → Emulador…).
       api.openApp('emugame');
-      api.openApp('emuconsole');
-      api.openApp('emumem');
       emulatorHost.load(selection.hostKind, bytes, sel.path, secondary);
       setProcState('loading');
       setLoadStage(`Carregando… ${sel.name} enviado — aguardando a engine no frame…`);
-      pushLog('info', `Janelas abertas: Jogo (canvas) + Console + Memória. ${secondary.length} arquivo(s) secundário(s) da pasta enviados com o executável.`);
+      pushLog('info', `Janela do jogo aberta. ${secondary.length} arquivo(s) secundário(s) da pasta enviados com o executável. Console e Memória ficam no Iniciar quando você precisar.`);
       api.notify('Emulador', `${sel.name} carregando em janela própria.`, 'success');
     } catch (err) {
       const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
@@ -572,7 +621,7 @@ export function EmulatorExe({ api }: { api: AppApi }) {
       <header className="exx-head">
         <div>
           <h3>Emulador + EXE-Runner</h3>
-          <p>Biblioteca de Emulação Vessie — PE32 na engine x86/Win32, DOS/NE no núcleo RetroTick. Executar abre Jogo + Console + Memória, com a engine isolada em iframe.</p>
+          <p>Biblioteca de Emulação Vessie — PE32 na engine x86/Win32, DOS/NE no núcleo RetroTick. Executar abre a janela do jogo, com a engine isolada em iframe.</p>
         </div>
         <span className="exx-flex" />
         <button className="primary-btn" onClick={() => void pickFolder()}><FolderOpen size={15} /> Selecionar pasta do jogo</button>
@@ -627,7 +676,7 @@ export function EmulatorExe({ api }: { api: AppApi }) {
           <div className="exx-actions">
             <button className="primary-btn" disabled={!selected || !!selected.det?.isDll || procState === 'running' || procState === 'loading'} title={selected?.det?.isDll ? 'DLL é dependência, não executável standalone' : undefined} onClick={() => void launch()}><Play size={14} /> {procState === 'loading' ? 'Carregando…' : 'Executar'}</button>
             <button className="mini-btn" disabled={procState !== 'running' && procState !== 'loading'} onClick={() => stopAll()}><Square size={13} /> Parar</button>
-            <button className="mini-btn" onClick={() => { setLogs([]); }}><RefreshCw size={13} /> Limpar log</button>
+            <button className="mini-btn" onClick={() => { setLogs([]); emulatorHost.logs = []; }}><RefreshCw size={13} /> Limpar log</button>
           </div>
           <div className="exx-proc">
             <div className="exx-proc-head"><Cpu size={14} /> Processo</div>
@@ -664,6 +713,10 @@ export function EmulatorExe({ api }: { api: AppApi }) {
               <div><dt>Tempo de execução</dt><dd>{fmtDuration(liveDuration)}</dd></div>
               <div><dt>FPS aproximado</dt><dd>{fps === null ? '—' : `${fps} (de Present)`}</dd></div>
               <div><dt>Detalhe</dt><dd title={selected?.det?.detail}>{selected?.det?.detail ?? '—'}</dd></div>
+              <div className="exx-ai-trigger">
+                <dt>IA de otimização</dt>
+                <dd>{aiBusy ? 'Analisando telemetria…' : (aiAdvice || 'O trigger analisa automaticamente quando a emulação está ativa.')}</dd>
+              </div>
               <div className="exx-deps-actions">
                 <button className="mini-btn" disabled={!selected || depsBusy} onClick={() => void inspectDeps()}>
                   <Gauge size={13} /> {depsBusy ? 'Inspecionando…' : 'Inspecionar dependências do executável'}
@@ -722,6 +775,7 @@ export function EmulatorGameApp({ api }: { api: AppApi }) {
   const [token, setToken] = useState(() => emulatorHost.token);
   const [loadStage, setLoadStage] = useState(() =>
     emulatorHost.loading ? `Carregando… ${emulatorHost.loadName}` : '');
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => emulatorHost.on((ev) => {
     if (ev.type === 'emu:session') {
       setToken(String((ev.payload as { token?: string } | undefined)?.token ?? ''));
@@ -730,7 +784,7 @@ export function EmulatorGameApp({ api }: { api: AppApi }) {
   useEffect(() => {
     if (frameRef.current) emulatorHost.attach(frameRef.current);
     return () => emulatorHost.detach();
-  }, [token]);
+  }, [token, reloadKey]); // BOOT-02: reload troca o documento → re-anexa e re-pinga
   useEffect(() => emulatorHost.on((ev) => {
     if (ev.type === 'emu:logs') {
       const p = ev.payload as { lines?: Array<{ msg?: string }> };
@@ -739,6 +793,9 @@ export function EmulatorGameApp({ api }: { api: AppApi }) {
     } else if (ev.type === 'emu:log') {
       const p = ev.payload as { msg?: string };
       if (p.msg && /carregando/i.test(String(p.msg))) setLoadStage(String(p.msg));
+    } else if (ev.type === 'emu:stage') {
+      const p = ev.payload as { label?: string };
+      if (p.label) setLoadStage(String(p.label));
     } else if (ev.type === 'emu:loaded' || ev.type === 'emu:state') {
       setLoadStage('');
     }
@@ -748,7 +805,6 @@ export function EmulatorGameApp({ api }: { api: AppApi }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [gameSize, setGameSize] = useState('');
   const [frameError, setFrameError] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     const el = wrapRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -779,7 +835,7 @@ export function EmulatorGameApp({ api }: { api: AppApi }) {
         ref={frameRef}
         className="exx-game-frame"
         title="Jogo emulado"
-        src={`${import.meta.env.BASE_URL}index.html?emu=1&k=${encodeURIComponent(token)}`}
+        src={`${import.meta.env.BASE_URL}emu.html?emu=1&k=${encodeURIComponent(token)}`}
         sandbox="allow-scripts allow-same-origin"
         allow="fullscreen"
         referrerPolicy="no-referrer"
@@ -822,11 +878,11 @@ export function EmulatorConsoleApp({ api }: { api: AppApi }) {
       if (ev.type === 'emu:logs') {
         const p = ev.payload as { lines?: Array<{ level?: string; msg?: string }> };
         if (Array.isArray(p.lines) && p.lines.length) {
-          setLines((l) => [...l, ...p.lines!.filter((x) => x?.msg).map((x) => ({ level: String(x.level ?? 'info'), msg: String(x.msg) }))].slice(-300));
+          setLines((l) => [...l, ...p.lines!.filter((x) => x?.msg).map((x) => ({ level: String(x.level ?? 'info'), msg: String(x.msg) }))].slice(-1000));
         }
       } else if (ev.type === 'emu:log') {
         const p = ev.payload as { level?: string; msg?: string };
-        if (p.msg) setLines((l) => [...l.slice(-299), { level: String(p.level ?? 'info'), msg: String(p.msg) }]);
+        if (p.msg) setLines((l) => [...l.slice(-999), { level: String(p.level ?? 'info'), msg: String(p.msg) }]);
       } else if (ev.type === 'emu:loaded') {
         const p = ev.payload as { name?: string; kind?: string };
         setLines((l) => [...l, { level: 'ok', msg: `Carregado: ${p.name ?? ''} (${p.kind ?? ''})` }]);

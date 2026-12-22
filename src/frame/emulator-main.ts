@@ -13,10 +13,12 @@
  * Protocolo (frame → pai): emu:ready | emu:log | emu:loaded | emu:regs |
  * emu:state | emu:mem | emu:retro-state
  */
-import { EmulatorEngine } from '../../Web Assembly/Biblioteca/engine/emulator';
-import { Win32Runtime } from '../../Web Assembly/Biblioteca/engine/win32';
+// BOOT-12/SITE-37: engines carregam sob demanda (dynamic import no load) —
+// o chunk público do frame não arrasta PE+RetroTick juntos a frio.
+import type { EmulatorEngine } from '../../Web Assembly/Biblioteca/engine/emulator';
+import type { Win32Runtime } from '../../Web Assembly/Biblioteca/engine/win32';
 import type { Win32Host, Win32Surface, Win32Window } from '../../Web Assembly/Biblioteca/engine/win32/types';
-import { SessaoRetroTick } from '../../Web Assembly/Biblioteca/engine/comandos/retrotick';
+import type { SessaoRetroTick } from '../../Web Assembly/Biblioteca/engine/comandos/retrotick';
 import { detectarHardware } from '../../Web Assembly/Biblioteca/hw';
 
 const token = new URLSearchParams(location.search).get('k') ?? '';
@@ -39,8 +41,8 @@ let loadingStage: string | null = null;
 let frameHost: CanvasWin32Host | null = null;
 /** Invalidado por stop()/nova carga: uma carga tardia não posta emu:loaded depois do timeout. */
 let loadSeq = 0;
-/** Mesmo teto do watchdog no pai (sessao.ts): 120s. */
-const LOAD_TIMEOUT_MS = 120_000;
+/** A análise síncrona do PE acima disto só vira aviso — sucesso nunca é rejeitado por relógio. */
+const LOAD_SLOW_MS = 20_000;
 /** Fatia síncrona da CPU por macrotarefa — pequena para a aba/pai respirarem entre fatias. */
 const hwProfile = detectarHardware();
 const SLICE_STEPS = hwProfile.sliceSteps;
@@ -50,8 +52,11 @@ const CHUNK_MIN = 256;
 const REGS_INTERVAL_MS = 100;
 const yieldToHost = (): Promise<void> => new Promise<void>((r) => setTimeout(r, 0));
 
-function setStage(text: string | null): void {
+function setStage(text: string | null, stageCode = 'loading'): void {
   loadingStage = text;
+  // Estágio estruturado ao pai: o watchdog de silêncio (sessao.ts) nomeia o
+  // estágio exato em avisos/encerramento, em vez de um timeout genérico.
+  post('emu:stage', { stage: text ? stageCode : 'ready', label: text ?? '' });
   if (mode === 'pe' || text) drawConsole();
 }
 
@@ -62,7 +67,7 @@ let lastConsoleDrawAt = 0;
 function log(level: string, msg: string): void {
   const safeMsg = String(msg).slice(0, 8192);
   consoleLines.push(`[${level}] ${safeMsg}`);
-  if (consoleLines.length > 300) consoleLines.splice(0, consoleLines.length - 300);
+  if (consoleLines.length > 1000) consoleLines.splice(0, consoleLines.length - 1000);
   post('emu:log', { level, msg: safeMsg });
   if (mode === 'pe') {
     const now = performance.now();
@@ -392,10 +397,23 @@ export function getFrameHost(): CanvasWin32Host {
   return frameHost;
 }
 
-/** Persistência do VFS do guest (§6): snapshot delta em localStorage por executável. */
+/** Fingerprint do exe principal (nome+tamanhos+amostra) p/ a chave de save do guest. */
+let exeFingerprint = '';
+function fingerprintExe(bytes: ArrayBuffer, name: string): string {
+  const u8 = new Uint8Array(bytes);
+  const n = Math.min(u8.length, 65536);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < n; i++) {
+    h ^= u8[i];
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${name.toLowerCase()}:${u8.length}:${(h >>> 0).toString(16)}`;
+}
+
+/** Persistência do VFS do guest (§6): snapshot delta em localStorage por executável (hash, não só basename). */
 function guestVfsStorageKey(): string {
-  const base = (runtime?.loadedFileName || 'program.exe').toLowerCase().replace(/[^\w.\-]+/g, '_');
-  return `vessieos_guestvfs_v1:${base}`;
+  const fp = exeFingerprint || (runtime?.loadedFileName || 'program.exe').toLowerCase();
+  return `vessieos_guestvfs_v2:${fp.replace(/[^\w.\-:]+/g, '_')}`;
 }
 function saveGuestVfs(): void {
   if (!runtime || mode !== 'pe') return;
@@ -502,36 +520,41 @@ function montarSecundariosPe(
 
 async function loadPe(bytes: ArrayBuffer, name: string, secondary: { name: string; bytes: ArrayBuffer }[]): Promise<void> {
   const seq = ++loadSeq;
+  exeFingerprint = fingerprintExe(bytes, name);
   mode = 'pe';
   getFrameHost().reset(); // sessão anterior: libera offscreens e volta o #screen ao console
-  setStage(`Carregando… ${name}`);
+  setStage(`Carregando… ${name}`, 'preparing');
   await yieldToHost();
   if (seq !== loadSeq) return;
   // registrarComandosPadrao:false — a UI nunca chama banco/farm/comandos da engine
   // (só custo de construção por carga); a sessão retro tem SessaoRetroTick própria.
+  const { EmulatorEngine } = await import('../../Web Assembly/Biblioteca/engine/emulator');
+  if (seq !== loadSeq) return;
+  // Download do chunk Win32 em paralelo ao parse síncrono do PE (sem waterfall).
+  const win32Import = import('../../Web Assembly/Biblioteca/engine/win32');
   engine = new EmulatorEngine({ maxStepsPerRun: SLICE_STEPS, recovery: true, maxRunMs: SLICE_MS * 2, registrarComandosPadrao: false });
   engine.onLog((level, msg) => log(String(level), msg));
   sessao = null;
-  setStage(`Carregando… analisando PE ${name}`);
+  setStage(`Carregando… analisando PE ${name}`, 'parsing-headers');
   await yieldToHost();
   if (seq !== loadSeq) return;
   const startedAt = performance.now();
-  // loadPE é síncrono: o teto aqui é por tempo decorrido (o watchdog do pai, em
-  // outra thread, é o que dispara a tempo se o frame travar de vez).
+  // loadPE é síncrono (parse+mapa+imports): durante ele o frame não posta
+  // nada — quem vigia travamento é o watchdog de SILÊNCIO no pai (sessao.ts),
+  // que conhece este estágio. Sucesso nunca é rejeitado por relógio decorrido.
   const loaded = engine.loadPE(bytes, name) as unknown as {
     entryPointVa?: number; imageBase?: number;
     image?: { entryPoint?: number; imageBase?: number; mappedSections?: unknown[] };
   };
   if (seq !== loadSeq) return;
-  if (performance.now() - startedAt > LOAD_TIMEOUT_MS) {
-    const msg = `Tempo limite de carregamento (${Math.round(LOAD_TIMEOUT_MS / 1000)}s) ao analisar ${name} na engine PE — executável grande demais ou travado ao carregar.`;
-    setStage(null);
-    log('error', msg);
-    post('emu:state', { state: 'stopped', reason: msg });
-    return;
+  const parseMs = performance.now() - startedAt;
+  if (parseMs > LOAD_SLOW_MS) {
+    log('warn', `Análise síncrona de ${name} levou ${Math.round(parseMs / 1000)}s, mas concluída — seguindo para o runtime.`);
   }
-  setStage(`Carregando… ${name}: instalando runtime Win32${secondary.length ? ` + montando ${secondary.length} arquivo(s) da pasta` : ''}`);
+  setStage(`Carregando… ${name}: instalando runtime Win32${secondary.length ? ` + montando ${secondary.length} arquivo(s) da pasta` : ''}`, 'installing-runtime');
   await yieldToHost();
+  if (seq !== loadSeq) return;
+  const { Win32Runtime } = await win32Import;
   if (seq !== loadSeq) return;
   runtime = new Win32Runtime(engine, getFrameHost());
   // Secundários montados no VFS antes do install/run: CreateFile do guest enxerga
@@ -563,6 +586,8 @@ async function loadRetro(bytes: ArrayBuffer, name: string, secondary: { name: st
   if (seq !== loadSeq) return;
   engine = null; runtime = null;
   try { sessao?.parar(); } catch { /* sessão anterior: não deixar o guest velho agendado */ }
+  const { SessaoRetroTick } = await import('../../Web Assembly/Biblioteca/engine/comandos/retrotick');
+  if (seq !== loadSeq) return;
   sessao = new SessaoRetroTick();
   // Arquivos extras da pasta: SessaoRetroTick.carregar() não tem parâmetro para
   // eles, mas o Emulator exposto por obterEmulator() tem `additionalFiles`
@@ -596,7 +621,18 @@ async function loadRetro(bytes: ArrayBuffer, name: string, secondary: { name: st
   running = true;
   const loop = () => {
     if (!running || !sessao) return;
-    const r = sessao.tick(120);
+    if (document.hidden) { timer = window.setTimeout(loop, 250); return; }
+    let r: ReturnType<SessaoRetroTick['tick']>;
+    try {
+      r = sessao.tick(120);
+    } catch (err) {
+      // Tick posterior ao primeiro também vira estado terminal nomeado.
+      running = false;
+      const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+      log('error', `[RETRO] tick falhou: ${msg}`);
+      post('emu:state', { state: 'stopped', reason: msg });
+      return;
+    }
     post('emu:retro-state', { estado: r.estado, ticks: r.ticks });
     if (r.estado.halted) {
       running = false;
@@ -613,12 +649,35 @@ function runPeLoop(): void {
   running = true;
   let lastRegsAt = 0;
   let lastPerfAt = 0;
+  let lastSleepBeat = 0;
   let chunkSteps = Math.min(2_000, SLICE_STEPS); // aprendido entre fatias pela vazão medida
   const loop = () => {
     if (!running || !engine) return;
+    // BOOT-17: aba oculta pausa (timers estrangulam; não girar à toa).
+    if (document.hidden) { timer = window.setTimeout(loop, 250); return; }
+    // BOOT-20/23: gate de sono (Sleep/GetMessage) — nenhuma fatia até expirar.
+    const sleepUntil = runtime?.sleepUntilMs ?? 0;
+    const nowGate = performance.now();
+    if (sleepUntil > nowGate) {
+      if (!Number.isFinite(sleepUntil)) {
+        // Sleep(INFINITE) na principal: threads guest seguem em fatias curtas.
+        try { runtime?.threadScheduler?.runPending(engine, SLICE_STEPS, { maxThreads: 2, sliceMs: SLICE_MS }); } catch { /* scheduler reporta */ }
+        timer = window.setTimeout(loop, 50);
+      } else {
+        // Guest dormindo é saudável: heartbeat p/ o pai não matar por silêncio.
+        if (nowGate - lastSleepBeat >= 2000) {
+          lastSleepBeat = nowGate;
+          post('emu:heartbeat', { state: 'sleeping' });
+        }
+        timer = window.setTimeout(loop, Math.min(50, Math.max(1, sleepUntil - nowGate)));
+      }
+      return;
+    }
+    try {
+    const sliceStart = performance.now();
     // Fatia por orçamento de TEMPO (com teto de steps): sub-chamadas de
     // run(chunk) até o deadline; chunk recalibra pela vazão steps/ms.
-    const deadline = performance.now() + SLICE_MS;
+    const deadline = sliceStart + SLICE_MS;
     let executed = 0;
     let reason: { kind: string; message?: string; eip?: number } = { kind: 'running' };
     do {
@@ -658,7 +717,20 @@ function runPeLoop(): void {
       });
       return;
     }
-    timer = window.setTimeout(loop, 0);
+    // BOOT-16: ritmo por parede — descansa o restante do orçamento da fatia
+    // (antes: setTimeout 0 = núcleo a 100% mesmo com guest ocioso).
+    const elapsed = performance.now() - sliceStart;
+    const restMs = Math.max(0, Math.min(50, SLICE_MS - elapsed));
+    timer = window.setTimeout(loop, restMs);
+    } catch (err) {
+      // BOOT-10: erro em qualquer fatia (não só na 1ª) vira terminal nomeado.
+      running = false;
+      timer = undefined;
+      const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+      log('error', `[PE] loop falhou: ${msg}`);
+      saveGuestVfs();
+      post('emu:state', { state: 'stopped', reason: msg });
+    }
   };
   loop();
 }
@@ -832,6 +904,10 @@ window.addEventListener('message', (e: MessageEvent) => {
         case 'emu:mem-read':
           post('emu:mem', { reqId: d.reqId ?? 0, addr: d.addr ?? 0, bytes: readMem(d.addr ?? 0, Math.min(4096, d.len ?? 256)) });
           break;
+        case 'emu:ping':
+          // Retry de prontidão: attach/reloadKey do pai re-pergunta até responder.
+          post('emu:ready', { caps: { wasm: typeof WebAssembly === 'object', sab: typeof SharedArrayBuffer !== 'undefined' } });
+          break;
       }
     } catch (err) {
       const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
@@ -844,6 +920,26 @@ window.addEventListener('message', (e: MessageEvent) => {
     }
   })();
 });
+
+// FASE 1: erro global do frame sempre vira estado terminal nomeado ao pai —
+// nunca overlay/console congelados em silêncio.
+let frameFatalReported = false;
+function reportFrameFatal(source: string, err: unknown): void {
+  if (frameFatalReported) return;
+  frameFatalReported = true;
+  const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+  try { log('error', `[FRAME] ${source}: ${msg}`); } catch { /* log indisponível */ }
+  running = false;
+  if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
+  try { saveGuestVfs(); } catch { /* save best-effort */ }
+  post('emu:state', { state: 'stopped', reason: `[FRAME] ${source}: ${msg}` });
+}
+window.addEventListener('error', (e) => reportFrameFatal('erro não tratado', e.error ?? e.message));
+window.addEventListener('unhandledrejection', (e) => reportFrameFatal('promise rejeitada', e.reason));
+// Heartbeat em loaded/parado-step: o pai distingue frame vivo de travado.
+window.setInterval(() => {
+  if (mode === 'pe' && engine && !running) post('emu:heartbeat', { state: 'loaded' });
+}, 2000);
 
 drawConsole();
 if (canvasAusente) log('error', '#screen ausente — frame em modo headless (canvas offscreen, sem vídeo).');
