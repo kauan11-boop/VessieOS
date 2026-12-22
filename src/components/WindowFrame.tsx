@@ -35,9 +35,11 @@ export function WindowFrame({ win, active, onFocus, onClose, onToggleMin, onTogg
         const ny = Math.min(Math.max(d.oy + ev.clientY - d.sy, 0), window.innerHeight - 90);
         onMove(win.appId, nx, ny, win.w, win.h);
       } else {
-        const nw = Math.max(300, d.ow + ev.clientX - d.sx);
-        const nh = Math.max(200, d.oh + ev.clientY - d.sy);
-        onMove(win.appId, win.x, win.y, nw, nh);
+        const minWidth = Math.min(300, Math.max(240, window.innerWidth - 16));
+        const minHeight = Math.min(200, Math.max(160, window.innerHeight - 70));
+        const nw = Math.max(minWidth, d.ow + ev.clientX - d.sx);
+        const nh = Math.max(minHeight, d.oh + ev.clientY - d.sy);
+        onMove(win.appId, win.x, win.y, Math.min(nw, window.innerWidth - win.x - 8), Math.min(nh, window.innerHeight - win.y - 60));
       }
     };
     const up = () => {

@@ -20,6 +20,13 @@ import { initPlugins } from './hook/plugins/runtime';
 type Phase = 'boot' | 'login' | 'desktop' | 'sleep' | 'off';
 
 const LS_KEY = 'vessieos_react_v1';
+const REFERENCE_WIDTH = 1280;
+const REFERENCE_HEIGHT = 720;
+
+function resolutionScale(viewportWidth = window.innerWidth, viewportHeight = window.innerHeight): number {
+  const scale = Math.min(viewportWidth / REFERENCE_WIDTH, viewportHeight / REFERENCE_HEIGHT);
+  return Math.max(0.65, Math.min(1.5, scale));
+}
 
 interface Persisted {
   settings: OSSettings;
@@ -29,8 +36,8 @@ interface Persisted {
 
 const DEFAULT_SETTINGS: OSSettings = {
   userName: 'Visitante',
-  wallpaper: WALLPAPERS[0].url,
-  accent: '#60a5fa',
+  wallpaper: WALLPAPERS.find((wallpaper) => wallpaper.url.startsWith('https://'))?.url ?? WALLPAPERS[0].url,
+  accent: '#0078d4',
   taskbarPos: 'bottom',
   taskbarH: 52,
   taskbarLocked: false,
@@ -50,8 +57,17 @@ function loadPersisted(): Persisted {
     const r = localStorage.getItem(LS_KEY);
     if (r) {
       const p = JSON.parse(r) as Persisted;
+      const savedSettings = p.settings ?? DEFAULT_SETTINGS;
+      const savedWallpaper = typeof savedSettings.wallpaper === 'string' ? savedSettings.wallpaper : '';
+      const oldEmbeddedWallpaper = savedWallpaper.startsWith('data:image/svg+xml');
       return {
-        settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) },
+        settings: {
+          ...DEFAULT_SETTINGS,
+          ...savedSettings,
+          wallpaper: oldEmbeddedWallpaper ? DEFAULT_SETTINGS.wallpaper : (savedWallpaper || DEFAULT_SETTINGS.wallpaper),
+          accent: savedSettings.accent === '#60a5fa' ? DEFAULT_SETTINGS.accent : (savedSettings.accent ?? DEFAULT_SETTINGS.accent),
+          dark: savedSettings.dark === false ? false : true,
+        },
         pinned: Array.isArray(p.pinned) ? p.pinned : DEFAULT_PINNED,
         recent: Array.isArray(p.recent) ? p.recent : DEFAULT_RECENT,
       };
@@ -96,8 +112,10 @@ export default function App() {
     catch { /* ignore */ }
     document.documentElement.style.setProperty('--a', settings.accent);
     document.documentElement.style.setProperty('--color-accent', settings.accent);
+    document.documentElement.dataset.theme = settings.dark ? 'dark' : 'light';
     document.body.dataset.tbpos = settings.taskbarPos;
     document.documentElement.style.setProperty('--th', `${Math.max(48, Math.min(120, settings.taskbarH))}px`);
+    document.documentElement.style.setProperty('--resolution-scale', resolutionScale().toFixed(3));
   }, [settings, pinned, recent]);
 
   const notify = useCallback((title: string, body: string, kind: OSNotification['kind'] = 'info') => {
@@ -119,8 +137,9 @@ export default function App() {
         return ws.map((w) => w.appId === appId ? { ...w, minimized: false, z } : w);
       }
       const vw = window.innerWidth, vh = window.innerHeight;
-      const w = Math.min(def.w, vw - 24);
-      const h = Math.min(def.h, vh - 90);
+      const scale = resolutionScale(vw, vh);
+      const w = Math.max(280, Math.min(def.w * scale, vw - 24));
+      const h = Math.max(200, Math.min(def.h * scale, vh - 90));
       const cascade = (ws.length % 5) * 28;
       return [...ws, { appId, x: Math.max(8, (vw - w) / 2 + cascade - 40), y: Math.max(8, (vh - h) / 2 - 20 + cascade), w, h, z, minimized: false, maximized: false }];
     });
@@ -156,17 +175,25 @@ export default function App() {
 
   // Janelas responsivas: ao redimensionar a viewport, prende cada janela na área útil.
   useEffect(() => {
+    let previousWidth = window.innerWidth;
+    let previousHeight = window.innerHeight;
     const onResize = () => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
+      const sx = vw / Math.max(1, previousWidth);
+      const sy = vh / Math.max(1, previousHeight);
+      const scale = Math.min(sx, sy);
       setWindows((ws) => ws.map((w) => {
         if (w.maximized) return w;
-        const nw = Math.max(280, Math.min(w.w, vw - 16));
-        const nh = Math.max(200, Math.min(w.h, vh - 70));
-        const nx = Math.min(Math.max(8, w.x), Math.max(8, vw - nw - 8));
-        const ny = Math.min(Math.max(8, w.y), Math.max(8, vh - nh - 60));
+        const nw = Math.max(280, Math.min(w.w * scale, vw - 16));
+        const nh = Math.max(200, Math.min(w.h * scale, vh - 70));
+        const nx = Math.min(Math.max(8, w.x * sx), Math.max(8, vw - nw - 8));
+        const ny = Math.min(Math.max(8, w.y * sy), Math.max(8, vh - nh - 60));
         return (nw === w.w && nh === w.h && nx === w.x && ny === w.y) ? w : { ...w, x: nx, y: ny, w: nw, h: nh };
       }));
+      previousWidth = vw;
+      previousHeight = vh;
+      document.documentElement.style.setProperty('--resolution-scale', resolutionScale(vw, vh).toFixed(3));
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);

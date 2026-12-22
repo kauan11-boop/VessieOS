@@ -29,13 +29,26 @@ export class AppErrorBoundary extends Component<Props, State> {
 
   private retry = () => this.setState({ error: null });
 
+  private reloadForChunk = () => {
+    window.location.reload();
+  };
+
   render(): ReactNode {
     if (this.state.error) {
+      const message = this.state.error.message || 'Erro inesperado.';
+      const staleChunk = /failed to fetch dynamically imported module|importing a module script failed|chunkloaderror|loading chunk .* failed/i.test(message);
       return (
         <div className="app-error" role="alert" style={{ padding: 20, display: 'grid', gap: 10, justifyItems: 'start' }}>
           <strong>O app {this.props.name ?? ''} encontrou um erro.</strong>
-          <span style={{ opacity: 0.75, fontSize: 13 }}>{this.state.error.message || 'Erro inesperado.'}</span>
-          <button className="mini-btn" onClick={this.retry}>Tentar novamente</button>
+          <span style={{ opacity: 0.75, fontSize: 13 }}>{message}</span>
+          {staleChunk ? (
+            <>
+              <span style={{ opacity: 0.75, fontSize: 13 }}>A versão desta aba pode estar desatualizada. Recarregue o site para buscar os arquivos atuais.</span>
+              <button className="mini-btn" onClick={this.reloadForChunk}>Recarregar site</button>
+            </>
+          ) : (
+            <button className="mini-btn" onClick={this.retry}>Tentar novamente</button>
+          )}
         </div>
       );
     }

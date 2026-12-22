@@ -82,7 +82,7 @@ function fakeFrame(captured) {
   const main = new ArrayBuffer(32);
   host.load('retro', main, 'dos.com', []);
   check('fila: carga não sai antes do ready (ping de retry pode sair)', captured.every((c) => c.msg.type !== 'emu:load-retro'));
-  host.onMessage({ source: frame.contentWindow, data: { token: host.token, type: 'emu:ready', payload: {} } });
+  host.onMessage({ source: frame.contentWindow, origin: 'http://localhost', data: { token: host.token, type: 'emu:ready', payload: {} } });
   const m = captured.find((c) => c.msg.type === 'emu:load-retro');
   check('fila: flush envia emu:load-retro', !!m);
   check('fila: bytes no payload após flush (P0)', !!m && m.msg.bytes === main);

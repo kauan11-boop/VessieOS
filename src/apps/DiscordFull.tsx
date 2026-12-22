@@ -4,39 +4,38 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppApi } from '../types';
+import { backendApiUrl } from '../os/backendConfig';
 import '../styles/discord-full.css';
 
-/**
- * DiscordFull — Discord local do VessieOS (versão completa).
- *
- * Portado de JS/apps/discord/discord.js + view.html, com honestidade sobre
- * os sistemas online legados (systems/online/*, systems/discord/integration.js,
- * systems/social/network.js):
- * - O chat legado já era local (localStorage + sincronização entre abas) e só
- *   espelhava para um Discord real via webhook opcional digitada pelo usuário.
- * - OAuth authorization_code (troca de `code`) exige backend: o `client_secret`
- *   nunca pode viver no navegador. Por isso a conexão opcional usa o fluxo
- *   implicit (token, sem segredo) com callback na página Erro do index único;
- *   o perfil do chat continua a conta local (`api.userName`).
- */
+/** Discord-style community chat with WebSocket relay and per-channel browser history. */
 
 interface ChatMessage {
   id: string;
   author: string;
+  authorId?: string;
   content: string;
   ts: number;
   mine?: boolean;
   bot?: boolean;
 }
 
-type MemberStatus = 'online' | 'idle' | 'dnd' | 'offline';
+interface RemoteChannel { id: string; name: string; topic: string; type?: string }
+interface CommunityCatalog {
+  source?: string;
+  servers?: Array<{ id: string; name: string; initials?: string; color?: string; memberCount?: number }>;
+  channels?: RemoteChannel[];
+  categories?: Array<{ id: string; name: string; channels: RemoteChannel[] }>;
+  memberCount?: number | null;
+}
+
+function dmRoomFor(a: string, b: string): string {
+  const [x, y] = [a, b].sort();
+  return `dm-${x}-${y}`;
+}
 
 interface Member {
+  id: string;
   name: string;
-  color: string;
-  status: MemberStatus;
-  activity?: string;
-  bot?: boolean;
 }
 
 interface ServerDef {
@@ -67,56 +66,6 @@ const CHANNELS: ChannelDef[] = [
   { id: 'novidades', name: 'novidades', topic: 'Lançamentos e atualizações do VessieOS', Icon: Megaphone },
   { id: 'jogos', name: 'jogos', topic: 'Partidas, Game Hub e joguinhos', Icon: Gamepad2 },
 ];
-
-const MEMBERS: Record<string, Member[]> = {
-  vessie: [
-    { name: 'Vessie', color: '#7c5cff', status: 'online', activity: 'ajudando no VessieOS', bot: true },
-    { name: 'Maya', color: '#db2777', status: 'online', activity: 'jogando Vessie Clicker' },
-    { name: 'Rafa', color: '#0ea5e9', status: 'idle', activity: 'ouvindo música' },
-    { name: 'Kenji', color: '#16a34a', status: 'online', activity: 'no Game Hub' },
-    { name: 'Luna', color: '#9333ea', status: 'offline' },
-    { name: 'Tom', color: '#64748b', status: 'dnd', activity: 'não perturbe' },
-  ],
-  dev: [
-    { name: 'Vessie', color: '#7c5cff', status: 'online', activity: 'ajudando no VessieOS', bot: true },
-    { name: 'Íris', color: '#0891b2', status: 'online', activity: 'codando em React' },
-    { name: 'Breno', color: '#dc2626', status: 'idle', activity: 'revisando um PR' },
-    { name: 'Sora', color: '#65a30d', status: 'offline' },
-  ],
-  hub: [
-    { name: 'Vessie', color: '#7c5cff', status: 'online', activity: 'ajudando no VessieOS', bot: true },
-    { name: 'Maya', color: '#db2777', status: 'online', activity: 'jogando Vessie Clicker' },
-    { name: 'Kenji', color: '#16a34a', status: 'online', activity: 'formando equipe' },
-    { name: 'Rafa', color: '#0ea5e9', status: 'idle', activity: 'ouvindo música' },
-    { name: 'Luna', color: '#9333ea', status: 'offline' },
-  ],
-};
-
-interface SeedMsg { author: string; content: string; minutesAgo: number; bot?: boolean }
-
-const SEEDS: Record<string, SeedMsg[]> = {
-  'vessie:geral': [
-    { author: 'Vessie', content: 'Bem-vindo ao servidor do VessieOS! 💜 Este chat é local: as mensagens ficam só neste navegador.', minutesAgo: 65, bot: true },
-    { author: 'Maya', content: 'Oi, gente! Alguém já abriu o Discord novo? Ficou com três colunas igual ao original 😄', minutesAgo: 41 },
-    { author: 'Rafa', content: 'Abri sim. O #jogos tá cheio de ideia boa hoje, viu', minutesAgo: 12 },
-  ],
-  'vessie:novidades': [
-    { author: 'Vessie', content: 'Novidade: reconstruímos o VessieOS em React 19 + Vite + TypeScript. O legado em JS vanilla ficou arquivado nas pastas JS/ e systems/.', minutesAgo: 180, bot: true },
-    { author: 'Kenji', content: 'E cada canal agora guarda as próprias mensagens no localStorage. Troca de canal pra ver 👀', minutesAgo: 95 },
-  ],
-  'vessie:jogos': [
-    { author: 'Maya', content: 'Partida de Vessie Clicker às 20h, quem topa?', minutesAgo: 30 },
-    { author: 'Kenji', content: 'Topo! Depois a gente emenda no Game Hub pra testar os joguinhos novos 🎮', minutesAgo: 9 },
-  ],
-  'dev:geral': [
-    { author: 'Íris', content: 'Bom dia, devs! Hoje é dia de portar mais um app do legado pro React ☕', minutesAgo: 50 },
-    { author: 'Breno', content: 'Bora. Começando pelo Discord completo, com canais persistidos.', minutesAgo: 20 },
-  ],
-  'hub:geral': [
-    { author: 'Kenji', content: 'Galera do Game Hub: fila pra partida amistosa aberta 🎮', minutesAgo: 25 },
-    { author: 'Maya', content: 'Entro na próxima rodada!', minutesAgo: 7 },
-  ],
-};
 
 const EMOJIS = ['😊', '😂', '❤️', '🔥', '🎉', '💜', '✨', '👀', '🚀', '🎮', '😎', '🍕'];
 
@@ -154,7 +103,6 @@ function sanitize(parsed: unknown): ChatMessage[] | null {
 
 function loadAllMessages(): Record<string, ChatMessage[]> {
   const all: Record<string, ChatMessage[]> = {};
-  const now = Date.now();
   for (const s of SERVERS) {
     for (const c of CHANNELS) {
       const key = keyOf(s.id, c.id);
@@ -163,125 +111,46 @@ function loadAllMessages(): Record<string, ChatMessage[]> {
         const raw = localStorage.getItem(storageKey(s.id, c.id));
         if (raw != null) msgs = sanitize(JSON.parse(raw) as unknown);
       } catch { msgs = null; }
-      if (!msgs) {
-        msgs = (SEEDS[key] ?? []).map((m) => ({
-          id: uid(),
-          author: m.author,
-          content: m.content,
-          ts: now - m.minutesAgo * 60_000,
-          bot: m.bot === true,
-        }));
-      }
-      all[key] = msgs;
+      all[key] = msgs ?? [];
     }
   }
   return all;
 }
 
-function persistAll(messages: Record<string, ChatMessage[]>): void {
-  for (const s of SERVERS) {
-    for (const c of CHANNELS) {
-      try {
-        localStorage.setItem(storageKey(s.id, c.id), JSON.stringify(messages[keyOf(s.id, c.id)] ?? []));
-      } catch { /* armazenamento cheio/indisponível: o chat segue em memória */ }
-    }
-  }
+function persistChannel(key: string, messages: ChatMessage[]): void {
+  const [serverId, channelId] = key.split(':');
+  const storageId = serverId && channelId ? storageKey(serverId, channelId) : `${STORAGE_PREFIX}${key.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  try { localStorage.setItem(storageId, JSON.stringify(messages.slice(-500))); }
+  catch { /* armazenamento indisponível: o chat segue em memória */ }
 }
 
-function memberOf(serverId: string, name: string): Member | undefined {
-  return (MEMBERS[serverId] ?? []).find((m) => m.name === name);
+function mergeMessages(incoming: ChatMessage[], selfId: string, selfName: string): ChatMessage[] {
+  return incoming.map((m) => ({ ...m, mine: m.authorId ? m.authorId === selfId : m.author === selfName }));
 }
 
-function avatarColor(serverId: string, msg: ChatMessage): string {
+function readChatSession(): { token: string; expiresAt: number } {
+  try {
+    const token = sessionStorage.getItem('vessieos_discord_chat_session') ?? '';
+    const expiresAt = Number(sessionStorage.getItem('vessieos_discord_chat_session_expires') || 0);
+    return expiresAt > Date.now() ? { token, expiresAt } : { token: '', expiresAt: 0 };
+  } catch { return { token: '', expiresAt: 0 }; }
+}
+
+function memberOf(members: Member[], name: string): Member | undefined {
+  return members.find((member) => member.name === name);
+}
+
+function avatarColor(members: Member[], msg: ChatMessage): string {
   if (msg.mine) return '#5865F2';
-  const known = memberOf(serverId, msg.author);
-  if (known) return known.color;
-  let h = 0;
-  for (const ch of msg.author) h = (h * 31 + ch.codePointAt(0)!) | 0;
-  return AVATAR_COLORS[Math.abs(h) % AVATAR_COLORS.length]!;
-}
-
-function stripAccents(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-}
-
-function pick(pool: string[]): string {
-  return pool[Math.floor(Math.random() * pool.length)]!;
-}
-
-function fill(template: string, userName: string): string {
-  return template.split('{user}').join(userName);
-}
-
-/** Resposta automática local, por palavra-chave + repertório do canal. */
-function replyFor(channel: ChannelDef, text: string, userName: string): string {
-  const t = stripAccents(text);
-  if (/\b(oi|ola|eae|salve|opa)\b/.test(t)) {
-    return pick([
-      `Oii, {user}! 👋 Tudo bem?`,
-      `Oi, {user}! Chegou no #{canal} — fala aí 😄`,
-      `Eae, {user}! Bem-vindo(a) ao papo.`,
-    ]).replace('{canal}', channel.name);
+  const known = memberOf(members, msg.author);
+  if (known) {
+    let hash = 0;
+    for (const char of known.id) hash = (hash * 31 + char.codePointAt(0)!) | 0;
+    return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]!;
   }
-  if (/obrigad/.test(t)) return pick(['De nada, {user}! 💜', 'Imagina, {user} — foi um prazer!', 'Por nada! 😊']);
-  if (/\b(tchau|ate logo|vou sair|fui)\b/.test(t)) return pick(['Tchau, {user}! 👋 Até logo!', 'Até mais, {user}! Não some 😄']);
-  if (/ajuda|como (faco|funciona|usa|uso)|o que (e|é) isso/.test(t)) {
-    return `Posso ajudar, {user}! Este é um Discord local: mande uma mensagem nos canais #geral, #novidades ou #jogos que alguém responde na hora. As conversas ficam salvas só neste navegador.`;
-  }
-  if (/online|oauth|login real|discord real|backend|entrar com discord/.test(t)) {
-    return 'Boa pergunta, {user}: o OAuth real do Discord exigia um backend para trocar o código e guardar o client_secret com segurança (nunca no navegador). Por isso este chat roda 100% local — sem login falso e sem nada saindo desta máquina.';
-  }
-  if (/\bjog/.test(t) || /game hub|partida|clicker/.test(t)) {
-    return pick([
-      'Falou em jogo, falou comigo 🎮 Bora pro #jogos!',
-      'Joguinho é com a gente, {user}! Abre o Game Hub pelo Menu Iniciar.',
-      'Boa, {user}! Depois dessa, uma partida de Vessie Clicker pra comemorar?',
-    ]);
-  }
-  if (/novidade|atualiza|versao|lanç|react/.test(t)) {
-    return pick([
-      'A novidade do momento é o VessieOS 2.0 em React 19 + Vite + TypeScript 🚀',
-      'Tudo que é novo no VessieOS vai parar no #novidades, {user}!',
-      'O legado ficou arquivado e os apps estão sendo portados um a um — este Discord é um deles ✨',
-    ]);
-  }
-  if (t.trim().endsWith('?')) {
-    return pick([
-      'Boa pergunta, {user}! 🤔 Eu diria que sim — e o pessoal do canal costuma confirmar rapidinho.',
-      'Hmm, deixa eu pensar… Acho que a resposta curta é: depende, {user}. Conta mais!',
-      'Interessante! No VessieOS local, o caminho mais rápido é testar e ver na hora — manda ver, {user}!',
-    ]);
-  }
-  const pools: Record<string, string[]> = {
-    geral: [
-      'Boa, {user}! Concordo demais 😄',
-      'Chegou bem, {user}! Aqui é o papo geral mesmo — conta mais aí.',
-      'Hahaha, clássico! 😂',
-      'Isso aí, {user}! O #geral é o lugar certo pra isso.',
-      'Recebido, {user} 💜',
-    ],
-    novidades: [
-      'Anotado, {user}! Novidade boa a gente espalha rapidinho por aqui 📣',
-      'Boa notícia, {user}! Depois conta no #geral o que achou.',
-      'O pessoal daqui adora uma novidade. Valeu por compartilhar, {user}!',
-    ],
-    jogos: [
-      'Partiu partida, {user} 🎮',
-      'Boa chamada, {user}! Quem mais topa?',
-      'GG antecipado, {user} 😎 Bora pro jogo!',
-      'Depois dessa eu já quero entrar no Game Hub, {user}.',
-    ],
-  };
-  return pick(pools[channel.id] ?? pools.geral!);
-}
-
-function statusLabel(status: MemberStatus): string {
-  switch (status) {
-    case 'online': return 'online';
-    case 'idle': return 'ausente';
-    case 'dnd': return 'não perturbe';
-    case 'offline': return 'offline';
-  }
+  let hash = 0;
+  for (const char of msg.author) hash = (hash * 31 + char.codePointAt(0)!) | 0;
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]!;
 }
 
 export function DiscordFull({ api }: { api: AppApi }) {
@@ -292,33 +161,75 @@ export function DiscordFull({ api }: { api: AppApi }) {
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [showMembers, setShowMembers] = useState(true);
   const [muted, setMuted] = useState(false);
-  const [typing, setTyping] = useState<{ key: string; author: string } | null>(null);
-  // Conexão opcional com conta Discord real via fluxo implicit (response_type=token):
-  // NÃO usa client_secret (nunca no navegador) — o callback é a página Erro do
-  // index único (components/Erro.tsx), que valida e persiste o token. O chat
-  // continua local; conectar só vincula a identidade.
+  const [members, setMembers] = useState<Member[]>([]);
+  const [liveConnected, setLiveConnected] = useState(false);
+  const [socketAttempt, setSocketAttempt] = useState(0);
+  const socketRef = useRef<WebSocket | null>(null);
+  const [botStatus, setBotStatus] = useState<{ connected?: boolean; guildName?: string; ownerId?: string; isOwner?: boolean; error?: string } | null>(null);
   const [discordClientId, setDiscordClientId] = useState(() => {
     try { return localStorage.getItem('vessieos_discord_client_id') ?? ''; } catch { return ''; }
   });
   const [discordUser, setDiscordUser] = useState<{ id?: string; username?: string; avatar?: string | null } | null>(() => {
-    try { const raw = localStorage.getItem('VessieOS_Discord_User'); return raw ? (JSON.parse(raw) as { id?: string; username?: string; avatar?: string | null }) : null; } catch { return null; }
+    try { const raw = localStorage.getItem('VessieOS_Discord_User'); return raw ? JSON.parse(raw) as { id?: string; username?: string; avatar?: string | null } : null; } catch { return null; }
   });
-  const [botStatus, setBotStatus] = useState<{ connected?: boolean; guildName?: string; ownerId?: string; isOwner?: boolean; error?: string } | null>(null);
-  const [discordIdentityId, setDiscordIdentityId] = useState(() => {
-    try { return localStorage.getItem('vessieos_discord_identity_id') || ''; } catch { return ''; }
-  });
-  const [adminToken, setAdminToken] = useState(() => {
-    try { return sessionStorage.getItem('vessieos_admin_bridge_token') || ''; } catch { return ''; }
-  });
-  const [trainerOpen, setTrainerOpen] = useState(false);
-  const [trainerBusy, setTrainerBusy] = useState(false);
+  const discordUserRef = useRef(discordUser);
+  const [catalog, setCatalog] = useState<CommunityCatalog | null>(null);
+  const [dmRoom, setDmRoom] = useState<string | null>(null);
+  const [dmPeer, setDmPeer] = useState('');
+  const [typingUser, setTypingUser] = useState('');
+  const [sessionToken, setSessionToken] = useState(() => readChatSession().token);
+  const sessionExpiresAtRef = useRef(readChatSession().expiresAt);
+  const sessionRequestRef = useRef(false);
+  const authWindowRef = useRef<Window | null>(null);
   const me = discordUser?.username?.trim() || api.userName.trim() || 'Você';
 
   useEffect(() => {
     let active = true;
+    const handleAuth = (authResult: { type?: string; ok?: boolean; accessToken?: string } | null) => {
+      if (authResult?.type !== 'vessieos-discord-auth' || !authResult.ok) return;
+      try {
+        const raw = localStorage.getItem('VessieOS_Discord_User');
+        const parsedUser = raw ? JSON.parse(raw) as { id?: string; username?: string; avatar?: string | null } : null;
+        discordUserRef.current = parsedUser;
+        setDiscordUser(parsedUser);
+        const accessToken = authResult.accessToken || '';
+        if (accessToken && !sessionRequestRef.current) {
+          sessionRequestRef.current = true;
+          void fetch(backendApiUrl('/api/discord/session'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ accessToken }),
+          }).then(async (response) => {
+            if (!response.ok) throw new Error('Discord não validou a sessão.');
+            const session = await response.json() as { sessionToken: string; expiresAt: number; user: { id: string; username: string } };
+            sessionStorage.setItem('vessieos_discord_chat_session', session.sessionToken);
+            sessionStorage.setItem('vessieos_discord_chat_session_expires', String(session.expiresAt));
+            sessionExpiresAtRef.current = session.expiresAt;
+            setSessionToken(session.sessionToken);
+            const verifiedUser = { id: session.user.id, username: session.user.username };
+            discordUserRef.current = verifiedUser;
+            setDiscordUser(verifiedUser);
+            api.notify('Discord', `Sessão autenticada como ${session.user.username}.`, 'success');
+          }).catch((error: unknown) => api.notify('Discord', error instanceof Error ? error.message : 'Falha ao autenticar.', 'error'))
+            .finally(() => { sessionRequestRef.current = false; });
+        }
+      } catch { setDiscordUser(null); }
+    };
+    const onAuth = (event: MessageEvent) => {
+      if (event.origin !== location.origin || event.source !== authWindowRef.current) return;
+      authWindowRef.current = null;
+      handleAuth(event.data as { type?: string; ok?: boolean; accessToken?: string } | null);
+    };
+    window.addEventListener('message', onAuth);
     const refresh = async () => {
       try {
-        const response = await fetch('/api/discord/status');
+        if (!sessionToken || sessionExpiresAtRef.current <= Date.now()) {
+          sessionStorage.removeItem('vessieos_discord_chat_session');
+          sessionStorage.removeItem('vessieos_discord_chat_session_expires');
+          sessionExpiresAtRef.current = 0;
+          setSessionToken('');
+        }
+        const response = await fetch(backendApiUrl('/api/discord/status'));
         if (!response.ok) return;
         const status = await response.json() as { connected?: boolean; guildName?: string; ownerId?: string; isOwner?: boolean; error?: string };
         if (active) setBotStatus(status);
@@ -328,97 +239,163 @@ export function DiscordFull({ api }: { api: AppApi }) {
     };
     void refresh();
     const timer = window.setInterval(refresh, 5000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, []);
-
-  const registerDiscordIdentity = async () => {
-    const id = discordIdentityId.trim();
-    if (!/^\d{15,22}$/.test(id)) {
-      api.notify('Discord', 'Informe um ID numérico válido do Discord.', 'warn');
-      return;
-    }
-    try {
-      const response = await fetch('/api/discord/identity', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
-        body: JSON.stringify({ id }),
-      });
-      if (!response.ok) throw new Error('Não foi possível registrar o ID.');
-      localStorage.setItem('vessieos_discord_identity_id', id);
-      api.notify('Discord', 'ID registrado na ponte do bot.', 'success');
-      setTrainerOpen(true);
-      const statusResponse = await fetch('/api/discord/status');
-      if (statusResponse.ok) setBotStatus(await statusResponse.json() as typeof botStatus);
-    } catch (error) {
-      api.notify('Discord', error instanceof Error ? error.message : 'Falha ao registrar o ID.', 'error');
-    }
-  };
-
-  const rebuildServer = async () => {
-    setTrainerBusy(true);
-    try {
-      const response = await fetch('/api/discord/trainer/rebuild', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
-        body: JSON.stringify({
-          voiceCategory: 'Canais de Voz',
-          categories: [
-            { name: 'Comunidade', channels: [{ name: 'geral', type: 'text' }, { name: 'novidades', type: 'text' }] },
-            { name: 'Jogos', channels: [{ name: 'jogos', type: 'text' }] },
-          ],
-        }),
-      });
-      const data = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(data.error || 'Falha ao reconstruir.');
-      api.notify('Discord', 'Categorias e canais reconstruídos pelo bot.', 'success');
-    } catch (error) {
-      api.notify('Discord', error instanceof Error ? error.message : 'Falha ao reconstruir.', 'error');
-    } finally {
-      setTrainerBusy(false);
-    }
-  };
-
-  useEffect(() => {
-    const onMsg = (e: MessageEvent) => {
-      if (e.origin !== location.origin) return;
-      const d = e.data as { type?: string; ok?: boolean } | null;
-      if (d?.type !== 'vessieos-discord-auth') return;
-      try { const raw = localStorage.getItem('VessieOS_Discord_User'); setDiscordUser(raw ? (JSON.parse(raw) as { id?: string; username?: string; avatar?: string | null }) : null); } catch { /* ignore */ }
-      if (d.ok) api.notify('Discord', 'Conta conectada via fluxo implicit.', 'success');
-    };
-    window.addEventListener('message', onMsg);
-    return () => window.removeEventListener('message', onMsg);
-  }, [api]);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('message', onAuth); };
+  }, [api, sessionToken]);
 
   const connectDiscord = () => {
-    const id = discordClientId.trim();
-    try { localStorage.setItem('vessieos_discord_client_id', id); } catch { /* ignore */ }
-    if (!id) {
-      api.notify('Discord', 'Informe o App ID (client_id) do seu app no Discord Developer Portal.', 'warn');
-      return;
-    }
+    const appId = discordClientId.trim();
+    if (!appId) { api.notify('Discord', 'Informe o App ID do aplicativo Discord.', 'warn'); return; }
+    try { localStorage.setItem('vessieos_discord_client_id', appId); } catch { /* ignore */ }
     const redirect = `${location.origin}${location.pathname}`;
-    const url = `https://discord.com/oauth2/authorize?response_type=token&scope=identify&redirect_uri=${encodeURIComponent(redirect)}&client_id=${encodeURIComponent(id)}`;
-    window.open(url, '_blank', 'noopener');
+    const url = `https://discord.com/oauth2/authorize?response_type=token&scope=identify&redirect_uri=${encodeURIComponent(redirect)}&client_id=${encodeURIComponent(appId)}`;
+    const popup = window.open(url, '_blank');
+    if (popup) authWindowRef.current = popup;
+    else api.notify('Discord', 'Permita pop-ups para concluir o login do Discord.', 'warn');
   };
 
-  const timersRef = useRef<number[]>([]);
   const messagesRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const server = SERVERS.find((s) => s.id === serverId) ?? SERVERS[0]!;
-  const channel = CHANNELS.find((c) => c.id === channelId) ?? CHANNELS[0]!;
-  const currentKey = keyOf(serverId, channelId);
+  const remoteServers = catalog?.servers?.length ? catalog.servers : null;
+  const remoteChannels: ChannelDef[] = (() => {
+    if (!catalog) return [];
+    const flat = catalog.categories?.flatMap((cat) => cat.channels) ?? catalog.channels ?? [];
+    return flat.filter((c) => c.type !== 'voice').map((c) => ({ id: String(c.id), name: c.name, topic: c.topic || '', Icon: Hash }));
+  })();
+  const effectiveServers: ServerDef[] = remoteServers
+    ? remoteServers.map((s) => ({ id: s.id, name: s.name, initials: s.initials || s.name.slice(0, 2).toUpperCase(), color: s.color || '#5865F2' }))
+    : SERVERS;
+  const effectiveChannels: ChannelDef[] = serverId === 'guild' && remoteChannels.length ? remoteChannels : CHANNELS;
+  const server = effectiveServers.find((s) => s.id === serverId) ?? effectiveServers[0]!;
+  const channel = effectiveChannels.find((c) => c.id === channelId) ?? effectiveChannels[0]!;
+  const currentKey = dmRoom ?? keyOf(serverId, channelId);
   const currentMessages = messages[currentKey] ?? [];
-  const typingHere = typing && typing.key === currentKey ? typing : null;
+  const selfMember: Member = { id: discordUser?.id || '', name: me };
+  const visibleMembers = !selfMember.id || members.some((member) => member.id === selfMember.id) ? members : [selfMember, ...members];
 
-  const members = MEMBERS[serverId] ?? [];
-  const others = members.filter((m) => m.name !== me);
-  const onlineOthers = others.filter((m) => m.status !== 'offline');
-  const offlineOthers = others.filter((m) => m.status === 'offline');
+  // Persiste somente os canais alterados e limita o histórico local ao mais recente.
+  const previousMessagesRef = useRef(messages);
+  useEffect(() => {
+    const previous = previousMessagesRef.current;
+    for (const [key, channelMessages] of Object.entries(messages)) {
+      if (channelMessages !== previous[key]) persistChannel(key, channelMessages);
+    }
+    previousMessagesRef.current = messages;
+  }, [messages]);
 
-  // Persiste cada canal na sua própria chave do localStorage.
-  useEffect(() => { persistAll(messages); }, [messages]);
+  // Sync do catalogo (guild real) + historico persistente do servidor.
+  useEffect(() => {
+    if (!sessionToken) { setCatalog(null); return; }
+    let active = true;
+    void fetch(backendApiUrl('/api/discord/community'), { headers: { 'X-Chat-Session': sessionToken } })
+      .then(async (r) => (r.ok ? (await r.json()) as CommunityCatalog : null))
+      .then((data) => { if (active && data) setCatalog(data); })
+      .catch(() => { /* catalogo virtual continua */ });
+    return () => { active = false; };
+  }, [sessionToken]);
+
+  useEffect(() => {
+    if (catalog?.source === 'discord-guild' && serverId !== 'guild') {
+      setServerId('guild');
+      const first = remoteChannels[0];
+      if (first) setChannelId(first.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalog]);
+
+  useEffect(() => {
+    if (!sessionToken) return;
+    let active = true;
+    const selfId = discordUserRef.current?.id || '';
+    void fetch(backendApiUrl(`/api/discord/history?room=${encodeURIComponent(currentKey)}&limit=200`), { headers: { 'X-Chat-Session': sessionToken } })
+      .then(async (r) => (r.ok ? (await r.json()) as { messages?: ChatMessage[] } : null))
+      .then((data) => {
+        if (!active || !data?.messages?.length) return;
+        const remote = mergeMessages(data.messages, selfId, me);
+        setMessages((previous) => {
+          const byId = new Map((previous[currentKey] ?? []).map((m) => [m.id, m]));
+          for (const m of remote) byId.set(m.id, m);
+          return { ...previous, [currentKey]: [...byId.values()].sort((a, b) => a.ts - b.ts).slice(-500) };
+        });
+      })
+      .catch(() => { /* historico local continua */ });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionToken, currentKey]);
+
+  useEffect(() => {
+    if (!sessionToken) {
+      setLiveConnected(false);
+      setMembers([]);
+      return;
+    }
+    let retryTimer = 0;
+    let disposed = false;
+    const endpoint = new URL(backendApiUrl('/api/discord/live'), location.href);
+    endpoint.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(endpoint);
+    socketRef.current = socket;
+    socket.onopen = () => {
+      setLiveConnected(false);
+      if (sessionToken) socket.send(JSON.stringify({ type: 'authenticate', sessionToken }));
+    };
+    socket.onmessage = (event) => {
+      try {
+        const data = JSON.parse(String(event.data)) as { type?: string; members?: Member[]; message?: ChatMessage; messages?: ChatMessage[]; room?: string; user?: Member & { name?: string } };
+        if (data.type === 'authenticated' && data.user) {
+          const authenticatedMember = data.user;
+          setLiveConnected(true);
+          setMembers((previous) => previous.some((member) => member.id === authenticatedMember.id) ? previous : [...previous, authenticatedMember]);
+          socket.send(JSON.stringify({ type: 'join', room: currentKey }));
+        }
+        if (data.type === 'history' && Array.isArray(data.messages) && data.room) {
+          const room = data.room;
+          const remote = mergeMessages(data.messages, discordUserRef.current?.id || '', me);
+          setMessages((previous) => {
+            const byId = new Map((previous[room] ?? []).map((m) => [m.id, m]));
+            for (const m of remote) byId.set(m.id, m);
+            return { ...previous, [room]: [...byId.values()].sort((a, b) => a.ts - b.ts).slice(-500) };
+          });
+        }
+        if (data.type === 'typing' && data.user?.name) {
+          setTypingUser(data.user.name);
+          window.setTimeout(() => setTypingUser(''), 2500);
+        }
+        if (data.type === 'community-changed') {
+          void fetch(backendApiUrl('/api/discord/community'), { headers: { 'X-Chat-Session': sessionToken } })
+            .then(async (r) => (r.ok ? (await r.json()) as CommunityCatalog : null))
+            .then((cat) => { if (cat) setCatalog(cat); })
+            .catch(() => { /* ignora */ });
+        }
+        if (data.type === 'presence' && Array.isArray(data.members)) setMembers(data.members);
+        if (data.type === 'message' && data.message && typeof data.message.id === 'string') {
+          const incoming = { ...data.message, mine: false };
+          setMessages((previous) => {
+            const roomMessages = previous[currentKey] ?? [];
+            if (roomMessages.some((item) => item.id === incoming.id)) return previous;
+            return { ...previous, [currentKey]: [...roomMessages, incoming].slice(-500) };
+          });
+        }
+      } catch { /* ignora frames inválidos */ }
+    };
+    socket.onclose = (event) => {
+      setLiveConnected(false);
+      setMembers([]);
+      if (event.code === 1008) {
+        sessionStorage.removeItem('vessieos_discord_chat_session');
+        sessionStorage.removeItem('vessieos_discord_chat_session_expires');
+        sessionExpiresAtRef.current = 0;
+        setSessionToken('');
+      } else if (!disposed) retryTimer = window.setTimeout(() => setSocketAttempt((attempt) => attempt + 1), 3000);
+    };
+    socket.onerror = () => socket.close();
+    return () => {
+      disposed = true;
+      window.clearTimeout(retryTimer);
+      socketRef.current = null;
+      socket.close();
+    };
+  }, [currentKey, me, sessionToken, socketAttempt]);
 
   // Sincroniza entre abas/janelas abertas (como no legado, via evento storage).
   useEffect(() => {
@@ -429,48 +406,43 @@ export function DiscordFull({ api }: { api: AppApi }) {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  // Limpa os temporizadores da resposta automática ao desmontar.
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => { for (const t of timers) window.clearTimeout(t); };
-  }, []);
-
   useEffect(() => {
     const el = messagesRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [currentKey, currentMessages.length, typingHere]);
-
-  const appendTo = (key: string, msg: ChatMessage) => {
-    setMessages((prev) => ({ ...prev, [key]: [...(prev[key] ?? []), msg] }));
-  };
+  }, [currentKey, currentMessages.length]);
 
   const send = (e: React.FormEvent) => {
     e.preventDefault();
     const text = input.trim();
     if (!text) return;
 
-    const key = currentKey;
-    const ch = channel;
-    appendTo(key, { id: uid(), author: me, content: text, ts: Date.now(), mine: true });
+    const id = uid();
+    const message: ChatMessage = { id, author: me, content: text, ts: Date.now(), mine: true };
+    setMessages((previous) => ({ ...previous, [currentKey]: [...(previous[currentKey] ?? []), message].slice(-500) }));
     setInput('');
+    const socket = socketRef.current;
+    if (liveConnected && socket?.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: 'message', id, content: text }));
+    } else {
+      api.notify('Chat', 'Servidor ao vivo desconectado; mensagem salva apenas neste navegador.', 'warn');
+    }
+  };
 
-    const responders = (MEMBERS[serverId] ?? []).filter((m) => m.status !== 'offline' && m.name !== me);
-    const replyAuthor = responders.length ? responders[Math.floor(Math.random() * responders.length)]! : null;
-    if (!replyAuthor) return;
+  const lastTypingRef = useRef(0);
+  const notifyTyping = () => {
+    const now = Date.now();
+    if (now - lastTypingRef.current < 2000) return;
+    lastTypingRef.current = now;
+    const socket = socketRef.current;
+    if (liveConnected && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'typing' }));
+  };
 
-    setTyping({ key, author: replyAuthor.name });
-    const delay = 900 + Math.random() * 900;
-    const timer = window.setTimeout(() => {
-      appendTo(key, {
-        id: uid(),
-        author: replyAuthor.name,
-        content: fill(replyFor(ch, text, me), me),
-        ts: Date.now(),
-        bot: replyAuthor.bot === true,
-      });
-      setTyping((cur) => (cur && cur.key === key && cur.author === replyAuthor.name ? null : cur));
-    }, delay);
-    timersRef.current.push(timer);
+  const openDm = (member: Member) => {
+    const selfId = discordUser?.id || '';
+    if (!selfId || !member.id || member.id === selfId) return;
+    setDmPeer(member.name);
+    setDmRoom(dmRoomFor(selfId, member.id));
+    api.notify('Mensagem direta', `Conversa privada com ${member.name}.`, 'info');
   };
 
   const insertEmoji = (emoji: string) => {
@@ -480,40 +452,33 @@ export function DiscordFull({ api }: { api: AppApi }) {
 
   const openSettingsNote = () => {
     api.notify(
-      'Discord local',
-      'Seu perfil é a conta local do VessieOS. O OAuth real exigia backend (client_secret), por isso não há login com Discord aqui.',
+      'Conta Discord',
+      discordUser?.username ? `Sessão autenticada como ${discordUser.username}.` : 'Conecte sua conta Discord para entrar no chat ao vivo.',
       'info',
     );
   };
 
-  const renderMemberRow = (name: string, color: string, status: MemberStatus, activity?: string, bot?: boolean, mineRow = false) => (
-    <li key={name} className="df-member">
+  const renderMemberRow = (member: Member, mineRow = false) => (
+    <li key={member.id} className="df-member" title={mineRow ? undefined : 'Clique para enviar mensagem direta'} style={mineRow ? undefined : { cursor: 'pointer' }} onClick={() => openDm(member)}>
       <span className="df-member-avatar-wrap">
-        <span className="df-avatar df-avatar-sm" style={{ background: color }}>{name.charAt(0).toUpperCase() || '?'}</span>
-        <span className={`df-status-dot df-st-${status}`} title={statusLabel(status)} />
+        <span className="df-avatar df-avatar-sm" style={{ background: avatarColor(visibleMembers, { id: member.id, author: member.name, content: '', ts: 0 }) }}>{member.name.charAt(0).toUpperCase() || '?'}</span>
+        <span className="df-status-dot df-st-online" title="online" />
       </span>
       <span className="df-member-info">
-        <span className="df-member-name">
-          {name}
-          {bot && <span className="df-bot-badge">BOT</span>}
-          {mineRow && <span className="df-you-badge">você</span>}
-        </span>
-        <span className="df-member-activity">{activity ?? statusLabel(status)}</span>
+        <span className="df-member-name">{member.name}{mineRow && <span className="df-you-badge">você</span>}</span>
+        <span className="df-member-activity">{mineRow ? (muted ? 'microfone mudo' : 'neste canal') : 'conectado'}</span>
       </span>
     </li>
   );
 
   const ChannelIcon = channel.Icon;
   const myInitial = me.charAt(0).toUpperCase() || '?';
-  const discordAvatarUrl = discordUser?.id && discordUser.avatar
-    ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.${discordUser.avatar.startsWith('a_') ? 'gif' : 'png'}`
-    : null;
 
   return (
     <div className="df-root">
       {/* Coluna 1 — servidores */}
       <nav className="df-servers" aria-label="Servidores">
-        {SERVERS.map((s) => (
+        {effectiveServers.map((s) => (
           <button
             key={s.id}
             type="button"
@@ -522,7 +487,7 @@ export function DiscordFull({ api }: { api: AppApi }) {
             title={s.name}
             aria-label={`Servidor ${s.name}`}
             aria-current={s.id === serverId ? 'true' : undefined}
-            onClick={() => setServerId(s.id)}
+            onClick={() => { setServerId(s.id); setDmRoom(null); if (s.id === 'guild' && remoteChannels[0]) setChannelId(remoteChannels[0].id); }}
           >
             {s.initials}
           </button>
@@ -538,7 +503,7 @@ export function DiscordFull({ api }: { api: AppApi }) {
         <div className="df-channels">
           <p className="df-section-label">Canais de texto</p>
           <ul className="df-channel-list">
-            {CHANNELS.map((c) => {
+            {effectiveChannels.map((c) => {
               const count = (messages[keyOf(serverId, c.id)] ?? []).length;
               const Icon = c.Icon;
               const active = c.id === channelId;
@@ -548,7 +513,7 @@ export function DiscordFull({ api }: { api: AppApi }) {
                     type="button"
                     className={`df-channel-btn${active ? ' on' : ''}`}
                     aria-current={active ? 'page' : undefined}
-                    onClick={() => setChannelId(c.id)}
+                    onClick={() => { setChannelId(c.id); setDmRoom(null); }}
                   >
                     <Icon size={16} className="df-channel-icon" />
                     <span className="df-channel-name">{c.name}</span>
@@ -558,14 +523,15 @@ export function DiscordFull({ api }: { api: AppApi }) {
               );
             })}
           </ul>
-          <p className="df-channels-hint">Cada canal guarda as próprias mensagens neste navegador (localStorage).</p>
+          <p className="df-channels-hint">{catalog?.source === 'discord-guild' ? `Servidor real do Discord${catalog.memberCount ? ` · ${catalog.memberCount} membros` : ''} — histórico sincronizado do servidor.` : 'Histórico sincronizado no servidor; cópia local neste navegador.'}</p>
+          {dmRoom && <button type="button" className="mini-btn" onClick={() => setDmRoom(null)}>Voltar aos canais</button>}
         </div>
 
         <div className="df-profile-wrap">
           <div className="df-profile">
             <span className="df-member-avatar-wrap">
               <span className="df-avatar df-avatar-sm" style={{ background: '#5865F2' }}>
-                {discordAvatarUrl ? <img src={discordAvatarUrl} alt="" /> : myInitial}
+                {myInitial}
               </span>
               <span className="df-status-dot df-st-online" title="online" />
             </span>
@@ -595,68 +561,27 @@ export function DiscordFull({ api }: { api: AppApi }) {
           </div>
           <p className="df-oauth-note">
             <Info size={11} aria-hidden />
-            <span>
-              Fluxo implicit (sem <code>client_secret</code> no navegador): conectar vincula sua
-              conta Discord; o chat abaixo continua 100% local.
-            </span>
+            <span>O relay distribui mensagens ao vivo; o histórico fica salvo no navegador. O perfil do chat não é autenticado pelo Discord.</span>
           </p>
           <div className="df-discord-connect">
-            <input
-              aria-label="App ID do Discord (client_id)"
-              placeholder="App ID do Discord (client_id)"
-              value={discordClientId}
-              onChange={(e) => setDiscordClientId(e.target.value)}
-            />
-            <button className="mini-btn" onClick={connectDiscord}>Conectar com Discord</button>
-            {discordUser?.username
-              ? <span className="df-discord-status">Conectado como {discordUser.username}</span>
-              : <span className="df-discord-status">Registre a redirect URI no portal: {`${location.origin}${location.pathname}`}</span>}
+            <input aria-label="App ID do Discord" placeholder="App ID do Discord" value={discordClientId} onChange={(event) => setDiscordClientId(event.target.value)} />
+            <button className="mini-btn" type="button" onClick={connectDiscord}>Entrar com Discord</button>
+            <span className="df-discord-status">{discordUser?.username ? `Conectado como ${discordUser.username}` : 'Autenticação Discord necessária para conversar.'}</span>
           </div>
-          <div className="df-bot-connect">
-            <span className="df-discord-status">
-              Bot: {botStatus?.connected ? `conectado${botStatus.guildName ? ` — ${botStatus.guildName}` : ''}` : 'não conectado'}
-            </span>
-            <input
-              aria-label="ID do usuário Discord"
-              placeholder="Seu ID do Discord"
-              value={discordIdentityId}
-              onChange={(e) => setDiscordIdentityId(e.target.value)}
-            />
-            <input
-              aria-label="Token administrativo da ponte"
-              placeholder="Token administrativo"
-              type="password"
-              value={adminToken}
-              onChange={(e) => {
-                setAdminToken(e.target.value);
-                try { sessionStorage.setItem('vessieos_admin_bridge_token', e.target.value); } catch { /* ignore */ }
-              }}
-            />
-            <button className="mini-btn" onClick={() => void registerDiscordIdentity()}>
-              Registrar ID no bot
-            </button>
-          </div>
-          {(trainerOpen || botStatus?.isOwner) && (
-            <div className="df-admin-trainer">
-              <strong>Trainer administrativo</strong>
-              <span>{botStatus?.isOwner ? 'Dono confirmado pelo servidor.' : 'A confirmação do dono depende do status do bot.'}</span>
-              <button className="mini-btn" onClick={() => void rebuildServer()} disabled={trainerBusy}>
-                {trainerBusy ? 'Reconstruindo…' : 'Reconstruir categorias e canais'}
-              </button>
-            </div>
-          )}
+          <p className="df-discord-status">Mensagens ao vivo: {liveConnected ? 'sessão autenticada' : 'desconectado'}.</p>
+          <p className="df-discord-status">Integração com bot Discord: {botStatus?.connected ? `conectada${botStatus.guildName ? ` — ${botStatus.guildName}` : ''}` : 'desconectada'}.</p>
         </div>
       </aside>
 
       {/* Coluna 3 — chat (mensagens + membros) */}
-      <section className="df-chat-col" aria-label={`Chat #${channel.name}`}>
+      <section className="df-chat-col" aria-label={`Chat ${dmRoom ? `com ${dmPeer}` : `#${channel.name}`}`}>
         <header className="df-chat-head">
           <ChannelIcon size={20} className="df-head-icon" />
-          <strong className="df-head-channel">{channel.name}</strong>
-          <span className="df-topic">{channel.topic}</span>
+          <strong className="df-head-channel">{dmRoom ? dmPeer : channel.name}</strong>
+          <span className="df-topic">{dmRoom ? 'Mensagem direta' : typingUser ? `${typingUser} está digitando…` : channel.topic}</span>
           <span className="df-head-spacer" />
-          <span className="df-local-pill" title="Sem ponte com um Discord real configurada">
-            <span className="df-local-dot" />Local
+          <span className="df-local-pill" title={liveConnected ? 'Sessão autenticada no relay' : 'Entre com Discord para abrir sessão do relay'}>
+            <span className={`df-local-dot${liveConnected ? ' df-live-dot' : ''}`} />{liveConnected ? 'Autenticado' : 'Entre'}
           </span>
           <button
             type="button"
@@ -679,22 +604,21 @@ export function DiscordFull({ api }: { api: AppApi }) {
                   <h3>Bem-vindo ao #{channel.name}!</h3>
                   <p>
                     Este é o começo do canal #{channel.name} em {server.name}. Envie a primeira
-                    mensagem — alguém responde na hora.
+                    mensagem para iniciar a conversa neste canal.
                   </p>
                 </div>
               ) : (
                 currentMessages.map((msg) => {
-                  const known = memberOf(serverId, msg.author);
+                  const known = memberOf(visibleMembers, msg.author);
                   return (
                     <div key={msg.id} className={`df-msg${msg.mine ? ' df-mine' : ''}`}>
-                      <span className="df-avatar" style={{ background: avatarColor(serverId, msg) }}>
+                      <span className="df-avatar" style={{ background: avatarColor(visibleMembers, msg) }}>
                         {msg.author.charAt(0).toUpperCase() || '?'}
                       </span>
                       <div className="df-msg-main">
                         <div className="df-msg-head">
-                          <span className="df-msg-author" style={{ color: msg.mine ? '#9db0ff' : known?.color ?? '#dbdee1' }}>
+                          <span className="df-msg-author" style={{ color: msg.mine ? '#9db0ff' : known ? avatarColor(visibleMembers, { ...msg, mine: false, author: known.name }) : '#dbdee1' }}>
                             {msg.author}
-                            {(msg.bot || known?.bot) && <span className="df-bot-badge">BOT</span>}
                           </span>
                           <time
                             className="df-msg-time"
@@ -711,13 +635,6 @@ export function DiscordFull({ api }: { api: AppApi }) {
                 })
               )}
             </div>
-
-            {typingHere && (
-              <p className="df-typing-line" aria-live="polite">
-                <span className="df-typing-dots" aria-hidden><i /><i /><i /></span>
-                {typingHere.author} está digitando…
-              </p>
-            )}
 
             <form className="df-input-wrap" onSubmit={send}>
               {emojiOpen && (
@@ -744,13 +661,13 @@ export function DiscordFull({ api }: { api: AppApi }) {
                   ref={inputRef}
                   className="df-input"
                   value={input}
-                  onChange={(e) => setInput(e.target.value)}
+                  onChange={(e) => { setInput(e.target.value); notifyTyping(); }}
                   placeholder={`Conversar em #${channel.name}`}
                   aria-label={`Mensagem em #${channel.name}`}
                   maxLength={2000}
                   spellCheck={false}
                 />
-                <button type="submit" className="df-send-btn" aria-label="Enviar mensagem" disabled={!input.trim()}>
+                <button type="submit" className="df-send-btn" aria-label="Enviar mensagem" disabled={!input.trim() || !liveConnected}>
                   <Send size={15} />
                 </button>
               </div>
@@ -758,23 +675,10 @@ export function DiscordFull({ api }: { api: AppApi }) {
           </div>
 
           {showMembers && (
-            <aside className="df-members" aria-label="Membros">
-              <p className="df-section-label">Online — {onlineOthers.length + 1}</p>
-              <ul className="df-member-list">
-                {renderMemberRow(me, '#5865F2', 'online', muted ? 'microfone mudo' : 'neste servidor (local)', false, true)}
-                {onlineOthers.map((m) => renderMemberRow(m.name, m.color, m.status, m.activity, m.bot))}
-              </ul>
-              {offlineOthers.length > 0 && (
-                <>
-                  <p className="df-section-label df-section-offline">Offline — {offlineOthers.length}</p>
-                  <ul className="df-member-list df-offline-list">
-                    {offlineOthers.map((m) => renderMemberRow(m.name, m.color, m.status, m.activity, m.bot))}
-                  </ul>
-                </>
-              )}
-              <p className="df-members-note">
-                <Headphones size={11} aria-hidden /> Voz é só visual aqui: este Discord não abre canais de voz.
-              </p>
+            <aside className="df-members" aria-label="Membros conectados">
+              <p className="df-section-label">Conectados — {visibleMembers.length}</p>
+              <ul className="df-member-list">{visibleMembers.map((member) => renderMemberRow(member, Boolean(selfMember.id && member.id === selfMember.id)))}</ul>
+              <p className="df-members-note"><Headphones size={11} aria-hidden /> Presença de usuários conectados ao canal.</p>
             </aside>
           )}
         </div>

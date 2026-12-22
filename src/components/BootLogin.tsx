@@ -57,10 +57,11 @@ export function BootScreen({ onComplete }: { onComplete: () => void }) {
 
   useEffect(() => {
     let cancelled = false;
+    let completionTimeout: number | undefined;
     const finish = () => {
       if (cancelled || finished.current) return;
       finished.current = true;
-      setTimeout(onComplete, 350);
+      completionTimeout = window.setTimeout(onComplete, 350);
     };
     (async () => {
       const started = performance.now();
@@ -81,7 +82,10 @@ export function BootScreen({ onComplete }: { onComplete: () => void }) {
       if (elapsed < 2900 && !skipRef.current) await new Promise((r) => setTimeout(r, 2900 - elapsed));
       finish();
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (completionTimeout !== undefined) window.clearTimeout(completionTimeout);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

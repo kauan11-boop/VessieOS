@@ -29,8 +29,8 @@ const FAV_KEY = 'vessieos_react_browser_full_fav_v1';
 const HIST_KEY = 'vessieos_react_browser_full_hist_v1';
 
 const HOME_URL = 'https://www.google.com/webhp?igu=1'; // home do modo "chrome" no legado
-const SANDBOX = 'allow-forms allow-scripts allow-same-origin allow-popups allow-top-navigation-by-user-activation';
-const ALLOW = 'fullscreen *; autoplay *; clipboard-read *; clipboard-write *; webgpu *; gamepad *; keyboard-map *; xr-spatial-tracking *';
+const SANDBOX = 'allow-forms allow-scripts allow-popups allow-pointer-lock';
+const ALLOW = 'fullscreen; autoplay; gamepad; keyboard-map';
 const HIST_MAX = 120;
 
 const SHORTCUTS: { name: string; url: string; Icon: typeof Search }[] = [

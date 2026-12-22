@@ -6,3 +6,8 @@ dist
 docs
 *.log
 .DS_Store
+.env
+.env.*
+!.env.example
+services/*/node_modules
+services/*/.cache

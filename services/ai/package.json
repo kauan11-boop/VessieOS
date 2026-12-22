@@ -4,7 +4,6 @@
   "type": "module",
   "scripts": { "start": "node index.js" },
   "dependencies": {
-    "@huggingface/transformers": "^3.7.6",
     "express": "^4.21.2"
   }
 }

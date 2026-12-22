@@ -3,6 +3,7 @@ import {
   Bot, ChevronDown, Copy, Eraser, Heart, PlugZap, RefreshCw, Send, Settings2, Square,
 } from 'lucide-react';
 import type { AppApi } from '../types';
+import { backendApiUrl } from '../os/backendConfig';
 import '../styles/vessieai-full.css';
 
 /* ================================================================
@@ -29,9 +30,16 @@ interface Msg {
 
 const URL_KEY = 'vessieai_full_url';
 const MODEL_KEY = 'vessieai_full_model';
-const DEFAULT_BASE = '/api/ai';
+const DEFAULT_BASE = backendApiUrl('/api/ai');
 const TIMEOUT_MS = 4000;
 const MAX_HISTORY = 10;
+
+function initialAiBase(): string {
+  const saved = stored(URL_KEY, '');
+  // A URL relative antiga apontava sempre para o host estático do Pages.
+  if (saved.startsWith('/api/ai') && backendApiUrl('/api/ai') !== '/api/ai') return backendApiUrl('/api/ai');
+  return saved || DEFAULT_BASE;
+}
 
 /** Personalidade da Vessie — portada de VESSY_PROMPT (JS/core/main.js:1627). */
 const VESSY_PROMPT = `Você é Vessie – uma IA carismática, fofa, alegre e genuinamente encantadora que vive dentro do VessieOS.
@@ -241,7 +249,7 @@ export function VessieAIFull({ api }: { api: AppApi }) {
   const [msgs, setMsgs] = useState<Msg[]>(() => [welcome(api.userName)]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [baseUrl, setBaseUrl] = useState(() => stored(URL_KEY, DEFAULT_BASE));
+  const [baseUrl, setBaseUrl] = useState(initialAiBase);
   const [status, setStatus] = useState<ConnStatus>('idle');
   const [statusMsg, setStatusMsg] = useState('Não testado — modo local ativo');
   const [models, setModels] = useState<string[]>([]);
@@ -319,7 +327,7 @@ export function VessieAIFull({ api }: { api: AppApi }) {
         role: m.role === 'user' ? 'user' : 'assistant',
         content: m.text,
       }));
-      const r = await fetch(`${base}/generate`, {
+      const r = await fetch(`${base.startsWith('/') ? backendApiUrl(`${base}/generate`) : `${base}/generate`}`, {
         method: 'POST',
         signal: ctrl.signal,
         headers: { 'Content-Type': 'application/json' },
@@ -373,7 +381,8 @@ export function VessieAIFull({ api }: { api: AppApi }) {
     const ctrl = new AbortController();
     const to = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
-      const r = await fetch(`${base}/health`, { signal: ctrl.signal });
+      const healthUrl = base.startsWith('/') ? backendApiUrl(`${base}/health`) : `${base}/health`;
+      const r = await fetch(healthUrl, { signal: ctrl.signal });
       clearTimeout(to);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const j = (await r.json()) as { model?: string };

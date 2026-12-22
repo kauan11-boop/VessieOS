@@ -77,8 +77,8 @@ input, textarea, select { font: inherit; color: var(--text); }
 .desktop { position: absolute; inset: 0; }
 .desktop-wallpaper { position: absolute; inset: 0; background-size: cover; background-position: center; background-color: #1a1c24; filter: brightness(.8) saturate(1.08) contrast(1.03); }
 .icons-area { position: absolute; inset: 0 0 var(--th) 0; pointer-events: none; padding: 14px; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; gap: 4px 6px; }
-body[data-tbpos="left"] .icons-area { left: 60px; bottom: 0; }
-body[data-tbpos="right"] .icons-area { right: 60px; bottom: 0; }
+body[data-tbpos="left"] .icons-area { left: var(--th); right: 0; bottom: 0; }
+body[data-tbpos="right"] .icons-area { left: 0; right: var(--th); bottom: 0; }
 .desk-icon { width: 84px; display: flex; flex-direction: column; align-items: center; gap: 7px; pointer-events: auto; padding: 8px 4px; border-radius: 10px; }
 .desk-icon:hover { background: rgba(255, 255, 255, .08); }
 .desk-icon.sel { background: rgba(96, 165, 250, .22); outline: 1px solid rgba(96, 165, 250, .5); }
@@ -95,8 +95,8 @@ body[data-tbpos="right"] .icons-area { right: 60px; bottom: 0; }
 /* ---------- Janelas ---------- */
 .windows-layer { position: absolute; inset: 0 0 var(--th) 0; pointer-events: none; }
 body[data-tbpos="top"] .windows-layer { inset: var(--th) 0 0 0; }
-body[data-tbpos="left"] .windows-layer { left: 60px; bottom: 0; }
-body[data-tbpos="right"] .windows-layer { right: 60px; bottom: 0; }
+body[data-tbpos="left"] .windows-layer { left: var(--th); right: 0; top: 0; bottom: 0; }
+body[data-tbpos="right"] .windows-layer { left: 0; right: var(--th); top: 0; bottom: 0; }
 .window { position: absolute; display: flex; flex-direction: column; min-width: 300px; min-height: 200px; border-radius: 14px; background: rgba(15, 17, 25, .94); border: 1px solid rgba(255, 255, 255, .1); box-shadow: var(--shadow-win); overflow: hidden; pointer-events: auto; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); animation: win-in .18s var(--ease); }
 @keyframes win-in { from { opacity: 0; transform: scale(.97) translateY(8px); } }
 .window.minimized { visibility: hidden; opacity: 0; pointer-events: none; }
@@ -201,6 +201,8 @@ body[data-tbpos="right"] .windows-layer { right: 60px; bottom: 0; }
 .sm-recent-item .ri { width: 23px; height: 23px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; }
 .sm-cat-title { font-size: .72rem; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); font-weight: 600; margin: 16px 2px 8px; }
 .sm-app { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 8px; border-radius: 10px; color: var(--text-2); font-size: .85rem; cursor: pointer; }
+.sm-app-launch { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; text-align: left; color: inherit; }
+.sm-app-launch > span:last-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sm-app:hover { background: rgba(255, 255, 255, .06); color: var(--text); }
 .sm-app .ai { width: 32px; height: 32px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .sm-app > span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -395,7 +397,8 @@ button.set-row.on { border-color: rgba(96, 165, 250, .4); background: rgba(96, 1
 /* Word */
 .app-word { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .word-toolbar input { width: 190px; padding: 8px 12px; border-radius: 9px; background: rgba(255, 255, 255, .05); border: 1px solid var(--hairline); outline: none; }
-.word-page { flex: 1; overflow-y: auto; margin: 4px 18px 18px; padding: 34px 44px; background: #f4f5f7; color: #1c1e24; border-radius: 6px; outline: none; line-height: 1.7; font-size: .98rem; box-shadow: 0 14px 40px rgba(0, 0, 0, .4); }
+.word-page { flex: 1; overflow-y: auto; margin: 4px 18px 18px; padding: 34px 44px; background: #1c1c1c; color: #f5f7fa; border: 1px solid #383838; border-radius: 3px; outline: none; line-height: 1.7; font-size: .98rem; box-shadow: 0 14px 40px rgba(0, 0, 0, .4); }
+html[data-theme="light"] .word-page { background: #fff; color: #1c1e24; border-color: #d1d1d1; }
 .word-page:empty::before { content: attr(data-ph); color: #9aa0ad; }
 
 /* Câmera */

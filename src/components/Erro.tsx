@@ -8,7 +8,7 @@ import '../styles/erro.css';
  * Modos:
  * - Callback OAuth (Discord implicit): a URL traz #access_token (ou ?code= /
  *   ?error=). Valida o token buscando o usuário, persiste nas MESMAS chaves
- *   do legado (VessieOS_Discord_Token/_User), avisa o opener via postMessage
+ *   do legado (VessieOS_Discord_User), avisa o opener via postMessage
  *   ('vessieos-discord-auth') e fecha/redireciona — comportamento do antigo
  *   callback.html, sem depender de systems/online/*.
  * - Erro genérico: ?erro=<mensagem> (ou fallback) mostra a mensagem com
@@ -34,10 +34,12 @@ export function Erro() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const hashParams = new URLSearchParams(location.hash.replace(/^#/, '?'));
-    const finish = (ok: boolean, text: string) => {
+    const finish = (ok: boolean, text: string, accessToken?: string) => {
       setPhase({ kind: ok ? 'ok' : 'err', msg: text });
       if (window.opener && !window.opener.closed) {
-        try { window.opener.postMessage({ type: 'vessieos-discord-auth', ok }, window.location.origin); } catch { /* opener sem permissão */ }
+        try {
+          window.opener.postMessage({ type: 'vessieos-discord-auth', ok, accessToken }, window.location.origin);
+        } catch { /* opener sem permissão */ }
         window.setTimeout(() => window.close(), 1200);
       } else if (ok) {
         window.setTimeout(() => { window.location.href = './index.html'; }, 1500);
@@ -50,11 +52,11 @@ export function Erro() {
         if (token) {
           const user = await fetchDiscordUser(token);
           try {
-            localStorage.setItem('VessieOS_Discord_Token', token);
             localStorage.setItem('VessieOS_Discord_User', JSON.stringify(user));
           } catch { /* quota/privacidade: segue só com a sessão visual */ }
+          history.replaceState(null, '', `${location.pathname}${location.search}`);
           setPhase({ kind: 'working', msg: `Conectado como ${user.username ?? 'usuário'}#${user.discriminator || '0'}.` });
-          finish(true, 'Discord conectado com sucesso!');
+          finish(true, 'Discord conectado com sucesso!', token);
           return;
         }
         if (params.get('code') || hashParams.get('code')) {

@@ -48,7 +48,26 @@ export function StartMenu({ open, userName, pinned, recent, onTogglePin, onOpenA
   const launch = (id: string) => { onOpenApp(id); onClose(); };
 
   return (
-    <div ref={smRef} id="sm" className={open ? 'open' : ''} role="dialog" aria-modal="false" aria-label="Menu Iniciar" {...(!open ? { inert: true } : {})}>
+    <div ref={smRef} id="sm" className={open ? 'open' : ''} data-design="windows10" role="dialog" aria-modal="false" aria-label="Menu Iniciar" {...(!open ? { inert: true } : {})}>
+      <nav className="sm-rail" aria-label="Navegação do Menu Iniciar">
+        <button className="sm-rail-menu" onClick={() => setView(view === 'pinned' ? 'all' : 'pinned')} aria-label={view === 'pinned' ? 'Mostrar todos os aplicativos' : 'Mostrar aplicativos fixados'}>
+          <ChevronRight size={18} />
+        </button>
+        <div className="sm-rail-spacer" />
+        <button className="sm-rail-user" onClick={onUserClick} aria-label={`Conta de usuário: ${userName}`} title={userName}>
+          <span className="sm-uav"><Heart size={15} fill="#fff" color="#fff" /></span>
+        </button>
+        <div className="sm-pw-wrap">
+          <button className="sm-pw" onClick={() => setPowerOpen((v) => !v)} aria-label="Opções de energia" title="Opções de energia"><PowerOff size={16} /></button>
+          {powerOpen && (
+            <div className="sm-pw-menu open">
+              <button onClick={() => onPower('sleep')}><Moon size={14} /> Suspender</button>
+              <button onClick={() => onPower('restart')}><RotateCcw size={14} /> Reiniciar</button>
+              <button onClick={() => onPower('shutdown')}><PowerOff size={14} /> Desligar</button>
+            </div>
+          )}
+        </div>
+      </nav>
       <div className="sm-top">
         <label className="sm-srch">
           <Search size={16} className="sm-srch-icon" />
@@ -127,10 +146,11 @@ export function StartMenu({ open, userName, pinned, recent, onTogglePin, onOpenA
                       const Icon = a.Icon;
                       const isPinned = pinned.includes(a.id);
                       return (
-                        <div key={a.id} className="sm-app" onClick={() => launch(a.id)} role="button" tabIndex={0}
-                          onKeyDown={(e) => e.key === 'Enter' && launch(a.id)}>
-                          <span className="ai" style={{ background: a.tile }}><Icon size={16} color={a.color} /></span>
-                          <span>{a.name}</span>
+                        <div key={a.id} className="sm-app">
+                          <button className="sm-app-launch" onClick={() => launch(a.id)}>
+                            <span className="ai" style={{ background: a.tile }}><Icon size={16} color={a.color} /></span>
+                            <span>{a.name}</span>
+                          </button>
                           <button className={`sm-pin-btn${isPinned ? ' pinned' : ''}`}
                             title={isPinned ? 'Desafixar' : 'Fixar em Fixados'}
                             onClick={(e) => { e.stopPropagation(); onTogglePin(a.id); }}
@@ -148,22 +168,6 @@ export function StartMenu({ open, userName, pinned, recent, onTogglePin, onOpenA
         )}
       </div>
 
-      <div className="sm-ft">
-        <button className="sm-usr" onClick={onUserClick} aria-label={`Conta de usuário: ${userName}`}>
-          <span className="sm-uav"><Heart size={15} fill="#fff" color="#fff" /></span>
-          <span>{userName}</span>
-        </button>
-        <div className="sm-pw-wrap">
-          <button className="sm-pw" onClick={() => setPowerOpen((v) => !v)} aria-label="Opções de energia" title="Opções de energia"><PowerOff size={16} /></button>
-          {powerOpen && (
-            <div className="sm-pw-menu open">
-              <button onClick={() => onPower('sleep')}><Moon size={14} /> Suspender</button>
-              <button onClick={() => onPower('restart')}><RotateCcw size={14} /> Reiniciar</button>
-              <button onClick={() => onPower('shutdown')}><PowerOff size={14} /> Desligar</button>
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

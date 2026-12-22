@@ -113,11 +113,17 @@ export function VessieGPUApp({ api }: { api: AppApi }) {
   const [fps, setFps] = useState(0);
   const [heapMb, setHeapMb] = useState<number | null>(null);
   const installTimer = useRef<number | undefined>(undefined);
+  const checkDriversTimeout = useRef<number | undefined>(undefined);
+  const reinstallFinishTimeout = useRef<number | undefined>(undefined);
 
   useEffect(() => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ } }, [prefs]);
   const contentRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { if (contentRef.current) contentRef.current.scrollTop = 0; }, [page]);
-  useEffect(() => () => { if (installTimer.current) clearInterval(installTimer.current); }, []);
+  useEffect(() => () => {
+    if (installTimer.current) clearInterval(installTimer.current);
+    if (checkDriversTimeout.current) clearTimeout(checkDriversTimeout.current);
+    if (reinstallFinishTimeout.current) clearTimeout(reinstallFinishTimeout.current);
+  }, []);
   // FPS real da aba (aba Desempenho)
   useEffect(() => {
     if (sisTabLabel() !== 'desempenho') return;
@@ -157,7 +163,13 @@ export function VessieGPUApp({ api }: { api: AppApi }) {
   };
   const checkDrivers = () => {
     setChecking(true);
-    setTimeout(() => { setChecking(false); patchPrefs({ lastCheck: 'agora mesmo' }); api.notify('VessieGPU', 'Nenhuma atualização de driver disponível.', 'success'); }, 1200);
+    if (checkDriversTimeout.current) clearTimeout(checkDriversTimeout.current);
+    checkDriversTimeout.current = window.setTimeout(() => {
+      checkDriversTimeout.current = undefined;
+      setChecking(false);
+      patchPrefs({ lastCheck: 'agora mesmo' });
+      api.notify('VessieGPU', 'Nenhuma atualização de driver disponível.', 'success');
+    }, 1200);
   };
   const reinstall = () => {
     if (installTimer.current) return;
@@ -168,7 +180,11 @@ export function VessieGPUApp({ api }: { api: AppApi }) {
         if (n >= 100) {
           if (installTimer.current) clearInterval(installTimer.current);
           installTimer.current = undefined;
-          setTimeout(() => { setInstallPct(null); api.notify('VessieGPU', 'Driver reinstalado (simulação).', 'success'); }, 350);
+          reinstallFinishTimeout.current = window.setTimeout(() => {
+            reinstallFinishTimeout.current = undefined;
+            setInstallPct(null);
+            api.notify('VessieGPU', 'Driver reinstalado (simulação).', 'success');
+          }, 350);
         }
         return Math.floor(n);
       });

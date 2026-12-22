@@ -1,3 +1,9 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "2m"
+    max-file: "2"
+
 services:
   vessieos:
     build:
@@ -5,55 +11,141 @@ services:
       dockerfile: Dockerfile
     image: vessieos:local
     ports:
-      - "${VESSIEOS_PORT:-8080}:80"
+      - "${VESSIEOS_BIND:-127.0.0.1}:${VESSIEOS_PORT:-8081}:8080"
     restart: unless-stopped
-    depends_on:
-      - discord-bot
-      - ai
-      - mcp-gateway
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    tmpfs:
+      - /var/cache/nginx:rw,noexec,nosuid,size=8m,mode=1777
+      - /tmp:rw,noexec,nosuid,size=8m
+      - /var/run:rw,noexec,nosuid,size=1m
+    # RAM brutal: nginx alpine idle ~8-12MB. Teto duro 64MB (memswap = mem).
+    mem_limit: 64m
+    memswap_limit: 64m
+    cpus: 0.35
+    pids_limit: 64
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
 
   discord-bot:
+    profiles: ["backend"]
     build:
       context: ./services/discord-bot
     environment:
+      CORS_ORIGINS: "${CORS_ORIGINS:-https://kauan11-boop.github.io,http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080}"
       DISCORD_BOT_TOKEN: "${DISCORD_BOT_TOKEN:-}"
       DISCORD_GUILD_ID: "${DISCORD_GUILD_ID:-}"
       DISCORD_OWNER_ID: "${DISCORD_OWNER_ID:-}"
       AI_URL: "http://ai:3002/health"
       STATE_DIR: "/app/state"
       ADMIN_BRIDGE_TOKEN: "${ADMIN_BRIDGE_TOKEN:-}"
+      NODE_OPTIONS: "--max-old-space-size=96"
     expose:
       - "3001"
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=8m
+    # discord.js sem cache de membros: idle medido ~50MB -> teto 128MB.
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.35
+    pids_limit: 96
+    logging: *default-logging
     volumes:
       - bot_state:/app/state
     restart: unless-stopped
 
   ai:
+    profiles: ["backend"]
     build:
       context: ./services/ai
     environment:
+      CORS_ORIGINS: "${CORS_ORIGINS:-https://kauan11-boop.github.io,http://localhost:5173,http://127.0.0.1:5173}"
+      # Modelo local OFF por padrao: era o maior consumo (imagem 1,38GB, limite 2g).
+      # /optimize (recomendacoes deterministicas) funciona sem modelo.
+      AI_ENABLED: "${AI_ENABLED:-0}"
       AI_MODEL: "${AI_MODEL:-Xenova/flan-t5-small}"
+      HF_HOME: "/models"
+      NODE_OPTIONS: "--max-old-space-size=48"
     expose:
       - "3002"
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    # Modo light ~25MB. Se AI_ENABLED=1, suba para 768m ciente do custo.
+    mem_limit: 64m
+    memswap_limit: 64m
+    cpus: 0.25
+    pids_limit: 64
+    logging: *default-logging
     volumes:
       - ai_models:/models
-      - ai_cache:/root/.cache
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
 
   mcp-gateway:
+    profiles: ["backend"]
     build:
       context: ./services/mcp-gateway
     environment:
+      CORS_ORIGINS: "${CORS_ORIGINS:-https://kauan11-boop.github.io,http://localhost:5173,http://127.0.0.1:5173}"
       MCP_STATE_DIR: "/app/state"
       MCP_TOKEN: "${MCP_TOKEN:-}"
+      NODE_OPTIONS: "--max-old-space-size=32"
     expose:
       - "3003"
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=8m
+    mem_limit: 48m
+    memswap_limit: 48m
+    cpus: 0.25
+    pids_limit: 64
+    logging: *default-logging
     volumes:
       - mcp_state:/app/state
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
 
 volumes:
   bot_state:
   ai_models:
-  ai_cache:
   mcp_state:

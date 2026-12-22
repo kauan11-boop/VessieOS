@@ -455,7 +455,7 @@ export function GenericSystemApp({ api, appId }: { api: AppApi; appId: string })
         <div className="kpi-grid">
           {[
             ['CPU', `${38 + Math.round(Math.random() * 20)}%`], ['Memória', '4,2 GB'], ['Processos', '27'],
-            ['Uptime', 'web'], ['Tema', api.settings.dark ? 'Escuro' : 'Escuro'], ['Usuário', api.userName],
+            ['Uptime', 'web'], ['Tema', api.settings.dark ? 'Escuro' : 'Claro'], ['Usuário', api.userName],
           ].map(([k, v]) => <div key={k} className="kpi"><small>{k}</small><strong>{v}</strong></div>)}
         </div>
         <div className="row-btns">

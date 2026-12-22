@@ -3,14 +3,11 @@ import { Search, Wifi, WifiOff, Volume2, VolumeX, BatteryMedium, Bell, BellOff, 
 import type { OSSettings, WinState } from '../types';
 import { appById } from '../data/apps';
 
-/** Logo Windows 11: quatro painéis azuis. */
+/** Logo de quatro quadrantes no estilo clássico do Windows. */
 function WindowsLogo() {
   return (
     <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="2.5" y="2.5" width="8.6" height="8.6" rx="1" fill="#00adef" />
-      <rect x="12.9" y="2.5" width="8.6" height="8.6" rx="1" fill="#00adef" opacity=".82" />
-      <rect x="2.5" y="12.9" width="8.6" height="8.6" rx="1" fill="#00adef" opacity=".9" />
-      <rect x="12.9" y="12.9" width="8.6" height="8.6" rx="1" fill="#00adef" opacity=".68" />
+      <path d="M2 4.5 10.7 3v8.2H2V4.5Zm10.1-1.7L22 1v10.2h-9.9V2.8ZM2 12.8h8.7V21L2 19.5v-6.7Zm10.1 0H22V23l-9.9-1.8v-8.4Z" fill="currentColor" />
     </svg>
   );
 }
@@ -46,9 +43,8 @@ interface Props {
 }
 
 /**
- * Taskbar estilo Windows 11 (referência): clara/acrílica, grupo centrado com
- * Iniciar + Pesquisa + fixados/abertos, bandeja à direita (chevron, rede,
- * som, bateria, relógio em duas linhas, sino).
+ * Taskbar escura inspirada no Windows 10: grupo Iniciar/pesquisa/apps à
+ * esquerda e bandeja do sistema à direita.
  */
 export function Taskbar({ settings, windows, activeId, taskbarPinned, startOpen, notifOpen, onStartToggle, onSearchClick, onAppClick, onBellToggle, onClockClick, clockActive, gameIcon, onChevronToggle, trayActive }: Props) {
   const now = useNow(1000);

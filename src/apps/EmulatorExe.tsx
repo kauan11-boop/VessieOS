@@ -4,6 +4,7 @@ import {
   TerminalSquare, MemoryStick, Upload, Maximize, Search, Download, Copy, Gauge,
 } from 'lucide-react';
 import type { AppApi } from '../types';
+import { backendApiUrl } from '../os/backendConfig';
 import { escolherPasta } from '../../Web Assembly/Biblioteca/pasta';
 import { emulatorHost } from '../../Web Assembly/Biblioteca/sessao';
 import { detectarHardware } from '../../Web Assembly/Biblioteca/hw';
@@ -95,6 +96,7 @@ export function EmulatorExe({ api }: { api: AppApi }) {
   const [aiAdvice, setAiAdvice] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const aiTriggerRef = useRef<number | null>(null);
+  const aiRequestRef = useRef<AbortController | null>(null);
   const perfRef = useRef<Record<string, unknown> | null>(null);
   const fpsRef = useRef<number | null>(null);
   const perfPrevRef = useRef<{ presents: number; at: number } | null>(null);
@@ -128,31 +130,37 @@ export function EmulatorExe({ api }: { api: AppApi }) {
 
   useEffect(() => {
     if (procState !== 'running') return;
+    let stopped = false;
     const requestAdvice = async () => {
-      if (!perfRef.current) return;
+      if (!perfRef.current || stopped || aiRequestRef.current) return;
+      const controller = new AbortController();
+      aiRequestRef.current = controller;
       setAiBusy(true);
       try {
-        const prompt = `Analise estes dados agregados de emulação e proponha no máximo 3 ajustes seguros de performance. Não altere código. FPS=${fpsRef.current ?? 'desconhecido'}; estatísticas=${JSON.stringify(perfRef.current).slice(0, 1200)}`;
-        const response = await fetch('/api/ai/generate', {
+        const response = await fetch(backendApiUrl('/api/ai/analyze'), {
           method: 'POST',
+          signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt, maxTokens: 180 }),
+          body: JSON.stringify({ fps: fpsRef.current, metrics: perfRef.current }),
         });
-        if (response.ok) {
-          const data = await response.json() as { text?: string };
-          if (data.text) setAiAdvice(data.text);
-        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json() as { text?: string };
+        if (!stopped && data.text) setAiAdvice(data.text);
       } catch {
-        setAiAdvice('IA não disponível — mantendo a telemetria local.');
+        if (!stopped && !controller.signal.aborted) setAiAdvice('IA indisponível — mantendo telemetria local.');
       } finally {
-        setAiBusy(false);
+        if (aiRequestRef.current === controller) aiRequestRef.current = null;
+        if (!stopped) setAiBusy(false);
       }
     };
     aiTriggerRef.current = window.setTimeout(() => void requestAdvice(), 5000);
     const interval = window.setInterval(() => void requestAdvice(), 15000);
     return () => {
+      stopped = true;
       if (aiTriggerRef.current !== null) window.clearTimeout(aiTriggerRef.current);
       window.clearInterval(interval);
+      aiRequestRef.current?.abort();
+      aiRequestRef.current = null;
     };
   }, [procState]);
 

@@ -64,15 +64,11 @@ export const CAT_LABEL: Record<string, string> = {
   learn: 'Aprendizado',
 };
 
-const BLOOM_SVG = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='bg' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#7fb2e5'/><stop offset='.45' stop-color='#2f7fd0'/><stop offset='1' stop-color='#0a3d91'/></linearGradient><linearGradient id='r1' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#0b5cb8'/><stop offset='1' stop-color='#083a75'/></linearGradient><linearGradient id='r2' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#3d9be9'/><stop offset='1' stop-color='#0b5cb8'/></linearGradient><linearGradient id='r3' x1='1' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#7cc4ff'/><stop offset='1' stop-color='#1b6fd0'/></linearGradient></defs><rect width='1600' height='1000' fill='url(#bg)'/><path d='M-100 640 C 300 380, 620 760, 980 520 C 1260 340, 1500 420, 1750 300 L1750 1100 L-100 1100 Z' fill='url(#r1)' opacity='.85'/><path d='M-100 760 C 340 520, 700 880, 1080 640 C 1330 490, 1540 560, 1750 460 L1750 1100 L-100 1100 Z' fill='url(#r2)' opacity='.8'/><path d='M-100 420 C 260 220, 560 480, 880 300 C 1180 140, 1480 240, 1750 120 L1750 -100 L-100 -100 Z' fill='url(#r3)' opacity='.55'/><path d='M240 1080 C 420 720, 760 780, 980 540 C 1180 330, 1470 360, 1760 200 L1760 1080 Z' fill='#06275e' opacity='.55'/><path d='M-100 880 C 380 680, 760 980, 1140 760 C 1400 610, 1580 680, 1750 600 L1750 1100 L-100 1100 Z' fill='#041d47' opacity='.6'/><ellipse cx='1180' cy='300' rx='420' ry='190' fill='#bfe3ff' opacity='.18'/><ellipse cx='420' cy='760' rx='380' ry='160' fill='#06275e' opacity='.25'/></svg>`;
-export const BLOOM_WALLPAPER = 'data:image/svg+xml;utf8,' + encodeURIComponent(BLOOM_SVG);
-
 export const WALLPAPERS: { name: string; url: string }[] = [
-  { name: 'Bloom Azul', url: BLOOM_WALLPAPER },
-  { name: 'Estrada no Desfiladeiro', url: 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=2400&q=80' },
-  { name: 'Lago ao Entardecer', url: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=2400&q=80' },
-  { name: 'Montanhas', url: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=2400&q=80' },
-  { name: 'Costa', url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2400&q=80' },
-  { name: 'Vale Verde', url: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=2400&q=80' },
-  { name: 'Deserto', url: 'https://images.unsplash.com/photo-1473580044384-7ba9967e16a0?auto=format&fit=crop&w=2400&q=80' },
+  { name: 'Estrada no Desfiladeiro', url: 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=1920&q=75' },
+  { name: 'Lago ao Entardecer', url: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1920&q=75' },
+  { name: 'Montanhas', url: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1920&q=75' },
+  { name: 'Costa', url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1920&q=75' },
+  { name: 'Vale Verde', url: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1920&q=75' },
+  { name: 'Deserto', url: 'https://images.unsplash.com/photo-1473580044384-7ba9967e16a0?auto=format&fit=crop&w=1920&q=75' },
 ];

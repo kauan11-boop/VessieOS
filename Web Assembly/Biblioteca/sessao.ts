@@ -344,6 +344,7 @@ class EmulatorHost {
 
   private onMessage(e: MessageEvent): void {
     if (!this.frame || e.source !== this.frame.contentWindow) return;
+    if (e.origin !== window.location.origin) return;
     const d = e.data as { token?: string; type?: string; payload?: Record<string, unknown> } | null;
     if (!d || d.token !== this.token || typeof d.type !== 'string') return;
     this.lastFrameAt = Date.now();

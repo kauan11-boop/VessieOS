@@ -1014,6 +1014,9 @@ export function GameViewApp({ api }: { api: AppApi }) {
     const onMsg = (e: MessageEvent) => {
       const frame = frameRef.current;
       if (!frame || e.source !== frame.contentWindow) return;
+      let allowedOrigin = '';
+      try { allowedOrigin = new URL(game?.url || '').origin; } catch { allowedOrigin = ''; }
+      if (!allowedOrigin || e.origin !== allowedOrigin) return;
       const d = e.data as { type?: string; title?: string; body?: string; kind?: string; appId?: string; key?: string; data?: unknown } | null;
       if (!d || typeof d !== 'object' || typeof d.type !== 'string') return;
       const target = frame.contentWindow;
@@ -1093,10 +1096,10 @@ export function GameViewApp({ api }: { api: AppApi }) {
         key={game.url}
         src={game.url}
         title={game.name}
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-modals allow-downloads allow-top-navigation-by-user-activation allow-presentation"
-        allow="fullscreen *; autoplay *; gamepad *; keyboard-map *; webgpu *; accelerometer *; gyroscope *; midi *; picture-in-picture *"
+        sandbox="allow-scripts allow-forms allow-popups allow-pointer-lock allow-modals allow-downloads allow-top-navigation-by-user-activation allow-presentation"
+        allow="fullscreen; autoplay; gamepad; keyboard-map; webgpu; accelerometer; gyroscope; midi; picture-in-picture"
         referrerPolicy="no-referrer"
-        onLoad={() => { let origin = '*'; try { origin = new URL(game.url).origin; } catch { /* URL inválida: mantém '*' */ } frameRef.current?.contentWindow?.postMessage({ type: 'vessie:hello', payload: systemInfo() }, origin); }}
+        onLoad={() => { try { const origin = new URL(game.url).origin; frameRef.current?.contentWindow?.postMessage({ type: 'vessie:hello', payload: systemInfo() }, origin); } catch { /* URL inválida: não enviar */ } }}
       />
     </div>
   );

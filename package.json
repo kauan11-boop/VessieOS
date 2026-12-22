@@ -14,7 +14,7 @@
     "docker:build": "docker compose build",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
-    "test": "node \"Web Assembly/scripts/test-detector.mjs\" && node \"Web Assembly/scripts/test-soft-present.mjs\" && node \"Web Assembly/scripts/test-shared-fs.mjs\" && node \"Web Assembly/scripts/test-cpu.mjs\" && node \"Web Assembly/scripts/test-pe.mjs\" && node \"Web Assembly/scripts/test-memory.mjs\" && node \"Web Assembly/scripts/test-payload.mjs\" && node \"Web Assembly/scripts/test-sleep.mjs\""
+    "test": "node \"Web Assembly/scripts/test-theme-default.mjs\" && node \"Web Assembly/scripts/test-app-registry.mjs\" && node \"Web Assembly/scripts/test-detector.mjs\" && node \"Web Assembly/scripts/test-soft-present.mjs\" && node \"Web Assembly/scripts/test-shared-fs.mjs\" && node \"Web Assembly/scripts/test-cpu.mjs\" && node \"Web Assembly/scripts/test-pe.mjs\" && node \"Web Assembly/scripts/test-memory.mjs\" && node \"Web Assembly/scripts/test-payload.mjs\" && node \"Web Assembly/scripts/test-sleep.mjs\""
   },
   "dependencies": {
     "dompurify": "^3.5.1",

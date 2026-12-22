@@ -12,6 +12,7 @@ import {
   type VlLiveSnapshot, type VlModuleType,
 } from '../os/runtimeInfo';
 import { listWasmModules, loadWasmModule, type LoadedWasmModule } from '../os/wasm-modules';
+import { BackendControlPanel } from './BackendControlPanel';
 import '../styles/runtime-dashboard.css';
 
 /* Dashboard de status do sistema — port de HTML/systems/dashboard.html,
@@ -188,6 +189,8 @@ export function RuntimeDashboard({ api }: { api: AppApi }) {
         <div className="rd-kpi"><small><Braces size={13} /> Dicionário</small><strong>{VL_COMPRESSION.entries}</strong><span>entradas · razão {VL_COMPRESSION.ratio.toFixed(4).replace('.', ',')}</span></div>
         <div className="rd-kpi"><small><Cpu size={13} /> Hospedeiro</small><strong>{snap.width}x{snap.height}</strong><span>{snap.deviceKind} · breakpoint {snap.breakpoint}{snap.isTouch ? ' · toque' : ''}</span></div>
       </div>
+
+      <BackendControlPanel />
 
       <section>
         <h4 style={{ marginBottom: 10 }}>Sistemas — {VL_PAGES.dashboard}</h4>

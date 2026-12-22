@@ -2,7 +2,7 @@
 
 export const manifest: AppManifest = {
   id: 'emugame',
-  surfaces: { start: false, desktop: false },
+  surfaces: { start: true, desktop: false },
   enabled: true,
 };
 

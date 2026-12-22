@@ -2,7 +2,7 @@
 
 export const manifest: AppManifest = {
   id: 'emuconsole',
-  surfaces: { start: false, desktop: false },
+  surfaces: { start: true, desktop: false },
   enabled: true,
 };
 

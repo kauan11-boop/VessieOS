@@ -3,6 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const app = express();
+const allowedOrigins = new Set((process.env.CORS_ORIGINS || 'https://kauan11-boop.github.io,http://localhost:5173,http://127.0.0.1:5173').split(',').map((origin) => origin.trim()).filter(Boolean));
+app.use((req, res, next) => {
+  const origin = req.get('Origin');
+  if (origin && allowedOrigins.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-MCP-Token');
+  }
+  if (req.method === 'OPTIONS') return res.sendStatus(origin && !allowedOrigins.has(origin) ? 403 : 204);
+  next();
+});
 app.use(express.json({ limit: '1mb' }));
 
 const stateDir = process.env.MCP_STATE_DIR || '/app/state';
@@ -40,7 +52,7 @@ async function callTool(name, args = {}) {
   throw new Error(`Tool desconhecida: ${name}`);
 }
 
-app.get('/health', (_req, res) => res.json({ ok: true }));
+app.get('/health', (_req, res) => res.json({ ok: true, service: 'mcp-gateway', tools: tools.length }));
 
 app.post('/mcp', async (req, res) => {
   const { id = null, method, params = {} } = req.body || {};
@@ -66,7 +78,10 @@ app.post('/mcp', async (req, res) => {
   }
 });
 
-app.get('/events', (_req, res) => {
+app.get('/events', (req, res) => {
+  if (mcpToken && req.get('X-MCP-Token') !== mcpToken) {
+    return res.status(401).type('text/plain').send('Token MCP inválido.');
+  }
   res.type('text/plain').send(fs.existsSync(eventFile) ? fs.readFileSync(eventFile, 'utf8') : '');
 });
 
