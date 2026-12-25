@@ -1,5 +1,5 @@
 {
-  "name": "vessie-discord-bot",
+  "name": "vessie-chat-bridge",
   "private": true,
   "type": "module",
   "scripts": { "start": "node index.js" },

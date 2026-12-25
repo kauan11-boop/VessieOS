@@ -28,7 +28,7 @@ if (params.has('emu')) {
     } catch { /* pai inacessível: o erro já foi ao console do frame */ }
   });
 } else if (isCallback || params.has('erro')) {
-  document.title = 'VessieOS · Conectando ao Discord';
+  document.title = 'VessieOS · Conectando ao provedor';
   void import('./components/Erro').then(({ Erro }) => {
     createRoot(document.getElementById('root')!).render(<Erro />);
   });

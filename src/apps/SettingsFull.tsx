@@ -400,7 +400,7 @@ export function SettingsFull({ api }: { api: AppApi }) {
               <h4 className="sf-card-title">Backend e serviços</h4>
               <p className="sf-hint">
                 Substitui o antigo <code>.env</code> (<code>VITE_BACKEND_URL</code>): a URL abaixo é salva
-                no VessieOS e usada por Vessie IA, Discord e Runtime. Hospede o Compose num servidor com
+                no VessieOS e usada por Vessie IA, VessieChat e Runtime. Hospede o Compose num servidor com
                 HTTPS e aponte a origem; teste em Runtime → Servidor.
               </p>
               <label className="sf-field">

@@ -4,6 +4,9 @@ COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 
 FROM node:20-alpine AS runtime
+LABEL org.opencontainers.image.source=https://github.com/kauan11-boop/VessieOS \
+      org.opencontainers.image.description="VessieChat bridge: relay de chat ao vivo, historico persistente e catalogo da comunidade" \
+      org.opencontainers.image.licenses=MIT
 ENV NODE_ENV=production PORT=3001 STATE_DIR=/app/state NODE_OPTIONS=--max-old-space-size=96
 WORKDIR /app
 COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules

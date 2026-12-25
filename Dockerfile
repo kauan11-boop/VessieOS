@@ -12,6 +12,9 @@ COPY . .
 RUN npm run build
 
 FROM nginx:1.27-alpine AS runtime
+LABEL org.opencontainers.image.source=https://github.com/kauan11-boop/VessieOS \
+      org.opencontainers.image.description="VessieOS: shell web estatico + proxy para chat, IA, MCP e API unificada" \
+      org.opencontainers.image.licenses=MIT
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html

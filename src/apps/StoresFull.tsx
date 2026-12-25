@@ -478,7 +478,7 @@ export const APP_DESC: Record<string, string> = {
   music: 'Reprodutor de música.',
   terminal: 'Terminal do sistema (essencial).',
   settings: 'Configurações do sistema (essencial).',
-  discord: 'Cliente Discord.',
+  discord: 'Chat da comunidade VessieChat.',
   camera: 'Câmera e captura.',
   word: 'Editor de texto.',
   vcoinstore: 'Loja de cosméticos VessieCoin.',

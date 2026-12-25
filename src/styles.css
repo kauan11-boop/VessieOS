@@ -410,11 +410,11 @@ html[data-theme="light"] .word-page { background: #fff; color: #1c1e24; border-c
 .cam-shots { display: flex; gap: 8px; flex-wrap: wrap; }
 .cam-shots img { width: 110px; border-radius: 10px; border: 1px solid var(--hairline); }
 
-/* Discord */
+/* VessieChat (legado dc-*) */
 .app-discord { flex: 1; display: flex; min-height: 0; }
 .dc-servers { width: 62px; flex: none; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 10px; background: rgba(0, 0, 0, .28); }
 .dc-srv { width: 42px; height: 42px; border-radius: 50%; background: rgba(255, 255, 255, .08); display: grid; place-items: center; font-weight: 700; color: var(--text-2); cursor: pointer; transition: .15s; }
-.dc-srv:hover, .dc-srv.on { border-radius: 14px; background: #404eed; color: #fff; }
+.dc-srv:hover, .dc-srv.on { border-radius: 14px; background: #7c3aed; color: #fff; }
 .dc-channels { width: 176px; flex: none; padding: 14px 10px; background: rgba(255, 255, 255, .025); border-right: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 3px; }
 .dc-channels h4 { padding: 2px 8px 10px; font-size: .92rem; }
 .dc-channels button { text-align: left; padding: 8px 10px; border-radius: 8px; color: var(--dim); font-size: .85rem; }
@@ -428,7 +428,7 @@ html[data-theme="light"] .word-page { background: #fff; color: #1c1e24; border-c
 .dc-msg strong { font-size: .86rem; } .dc-msg p { color: var(--text-2); font-size: .87rem; margin-top: 2px; line-height: 1.5; }
 .dc-input { display: flex; gap: 8px; padding: 12px 14px; }
 .dc-input input { flex: 1; padding: 11px 14px; border-radius: 10px; background: rgba(255, 255, 255, .055); border: 1px solid var(--hairline); outline: none; }
-.dc-input button { width: 42px; border-radius: 10px; background: #404eed; color: #fff; display: grid; place-items: center; }
+.dc-input button { width: 42px; border-radius: 10px; background: #7c3aed; color: #fff; display: grid; place-items: center; }
 
 /* VessieLang Studio */
 .app-vlstudio { flex: 1; display: flex; flex-direction: column; min-height: 0; }

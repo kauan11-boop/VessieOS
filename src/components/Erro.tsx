@@ -24,12 +24,12 @@ async function fetchDiscordUser(token: string): Promise<{ id?: string; username?
   const res = await fetch('https://discord.com/api/users/@me', {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!res.ok) throw new Error(`Discord recusou o token (HTTP ${res.status}).`);
+  if (!res.ok) throw new Error(`O provedor recusou o token (HTTP ${res.status}).`);
   return (await res.json()) as { id?: string; username?: string; discriminator?: string; avatar?: string | null };
 }
 
 export function Erro() {
-  const [phase, setPhase] = useState<Phase>({ kind: 'working', msg: 'Confirmando sua conexão com o Discord…' });
+  const [phase, setPhase] = useState<Phase>({ kind: 'working', msg: 'Confirmando sua conexão com o provedor…' });
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -56,7 +56,7 @@ export function Erro() {
           } catch { /* quota/privacidade: segue só com a sessão visual */ }
           history.replaceState(null, '', `${location.pathname}${location.search}`);
           setPhase({ kind: 'working', msg: `Conectado como ${user.username ?? 'usuário'}#${user.discriminator || '0'}.` });
-          finish(true, 'Discord conectado com sucesso!', token);
+          finish(true, 'Conectado com sucesso!', token);
           return;
         }
         if (params.get('code') || hashParams.get('code')) {
@@ -68,7 +68,7 @@ export function Erro() {
           finish(false, err === '1' ? 'Algo deu errado.' : `Não foi possível concluir: ${err}`);
           return;
         }
-        finish(false, 'Nenhuma credencial encontrada na URL. Abra esta página apenas através do botão "Conectar com Discord".');
+        finish(false, 'Nenhuma credencial encontrada na URL. Abra esta página apenas através do botão "Entrar no VessieChat".');
       } catch (e) {
         finish(false, e instanceof Error ? e.message : String(e));
       }

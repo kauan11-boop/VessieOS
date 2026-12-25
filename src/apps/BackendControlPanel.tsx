@@ -7,8 +7,9 @@ interface ServiceState { id: string; label: string; path: string; state: CheckSt
 
 const SERVICE_PATHS = [
   { id: 'ai', label: 'Vessie IA', path: '/api/ai/health' },
-  { id: 'discord', label: 'Discord bridge', path: '/api/discord/status' },
+  { id: 'chat', label: 'VessieChat bridge', path: '/api/chat/status' },
   { id: 'mcp', label: 'MCP gateway', path: '/api/mcp/health' },
+  { id: 'api', label: 'VessieOS API (v1)', path: '/api/v1/status' },
 ];
 
 export function BackendControlPanel() {
@@ -30,8 +31,9 @@ export function BackendControlPanel() {
         const data = await response.json() as { status?: string; model?: string; connected?: boolean; guildName?: string; discord?: string };
         let detail = 'Endpoint respondeu';
         if (service.id === 'ai') detail = `API online · modelo ${data.model ?? 'não informado'} · ${data.status ?? 'status desconhecido'}`;
-        if (service.id === 'discord') detail = data.connected ? `Bot conectado${data.guildName ? ` · ${data.guildName}` : ''}` : 'Bridge online · bot Discord desconectado/configuração necessária';
+        if (service.id === 'chat') detail = data.connected ? `Bot conectado${data.guildName ? ` · ${data.guildName}` : ''}` : 'Bridge online · ponte de chat desconectada/configuração necessária';
         if (service.id === 'mcp') detail = 'Gateway MCP online';
+        if (service.id === 'api') detail = `API unificada respondeu (jobs/status/OpenAPI em /api/v1) · ${data.status ?? 'status desconhecido'}`;
         return { ...service, state: 'online' as const, detail };
       } catch (error) {
         const detail = error instanceof DOMException && error.name === 'AbortError'
@@ -77,7 +79,7 @@ export function BackendControlPanel() {
       <div className="rd-grid" style={{ marginTop: 12 }}>
         {services.map((service) => (
           <div className="rd-card" key={service.id}>
-            <h4>{service.id === 'ai' ? <Bot size={15} /> : service.id === 'discord' ? <Activity size={15} /> : <Server size={15} />} {service.label}</h4>
+            <h4>{service.id === 'ai' ? <Bot size={15} /> : service.id === 'chat' ? <Activity size={15} /> : <Server size={15} />} {service.label}</h4>
             <div className="rd-row"><span>Estado</span><span>{service.state === 'checking' ? 'Verificando…' : service.state === 'online' ? 'Respondendo' : service.state === 'offline' ? 'Sem resposta' : 'Não verificado'}</span></div>
             <p className="rd-note">{service.detail}</p>
             <span className={`rd-status${service.state === 'offline' ? ' err' : service.state !== 'online' ? ' warn' : ''}`}>

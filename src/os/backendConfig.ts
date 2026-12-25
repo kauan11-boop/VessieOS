@@ -2,7 +2,7 @@
  * Configuração do sistema — fonte única: OSSettings persistidas pelo app
  * Configurações (chave `vessieos_react_v1`). O antigo sistema .env /
  * VITE_BACKEND_URL foi removido: a URL do backend é editável em
- * Configurações > Sistema e vale para todo o OS (Vessie IA, Discord, MCP).
+ * Configurações > Sistema e vale para todo o OS (Vessie IA, VessieChat, MCP).
  * (Secrets de servidor nos containers seguem em variáveis de ambiente do
  * servidor — nunca no navegador.)
  */

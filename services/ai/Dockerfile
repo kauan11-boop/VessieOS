@@ -4,6 +4,9 @@ COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 
 FROM node:20-alpine AS runtime
+LABEL org.opencontainers.image.source=https://github.com/kauan11-boop/VessieOS \
+      org.opencontainers.image.description="Vessie IA: servico de IA (generate/analyze/optimize) do ecossistema VessieOS" \
+      org.opencontainers.image.licenses=MIT
 ENV NODE_ENV=production \
     PORT=3002 \
     AI_ENABLED=0 \

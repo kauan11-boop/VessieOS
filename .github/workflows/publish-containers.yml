@@ -1,0 +1,82 @@
+# Publica as imagens do ecossistema VessieOS no GitHub Container Registry
+# (ghcr.io) usando o GITHUB_TOKEN do workflow — sem PAT pessoal.
+# Os pacotes ficam vinculados a este repositório (herdam visibilidade/
+# permissões dele), pois o token publica no escopo do repositório.
+# GitHub Pages segue sendo só o deploy estático (deploy.yml); o registry
+# distribui as imagens para quem for rodar `docker compose` no próprio host.
+name: Publish containers (GHCR)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'Dockerfile'
+      - 'services/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/publish-containers.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: vessieos
+            context: .
+          - image: vessieos-chat-bridge
+            context: ./services/chat-bridge
+          - image: vessieos-ai
+            context: ./services/ai
+          - image: vessieos-mcp-gateway
+            context: ./services/mcp-gateway
+          - image: vessieos-api
+            context: ./services/api
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Login no Container Registry (ghcr.io)
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extrair metadata (tags e labels OCI)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
+
+      - name: Build e push da imagem
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Artifact attestation (proveniência)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

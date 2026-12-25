@@ -7,7 +7,7 @@ import type { AppApi } from '../types';
 import { backendApiUrl } from '../os/backendConfig';
 import '../styles/discord-full.css';
 
-/** Discord-style community chat with WebSocket relay and per-channel browser history. */
+/** VessieChat community chat with WebSocket relay and per-channel browser history. */
 
 interface ChatMessage {
   id: string;
@@ -55,7 +55,7 @@ interface ChannelDef {
 const STORAGE_PREFIX = 'vessieos_discord_full_msgs_';
 
 const SERVERS: ServerDef[] = [
-  { id: 'vessie', name: 'VessieOS', initials: 'V', color: '#5865F2' },
+  { id: 'vessie', name: 'VessieOS', initials: 'V', color: '#7c3aed' },
   { id: 'dev', name: 'Dev BR', initials: 'DB', color: '#2d8f4e' },
   { id: 'hub', name: 'Game Hub', initials: 'GH', color: '#b35309' },
 ];
@@ -69,7 +69,7 @@ const CHANNELS: ChannelDef[] = [
 
 const EMOJIS = ['😊', '😂', '❤️', '🔥', '🎉', '💜', '✨', '👀', '🚀', '🎮', '😎', '🍕'];
 
-const AVATAR_COLORS = ['#5865F2', '#db2777', '#0ea5e9', '#16a34a', '#9333ea', '#dc2626', '#0891b2', '#b45309'];
+const AVATAR_COLORS = ['#7c3aed', '#db2777', '#0ea5e9', '#16a34a', '#9333ea', '#dc2626', '#0891b2', '#b45309'];
 
 function uid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -141,7 +141,7 @@ function memberOf(members: Member[], name: string): Member | undefined {
 }
 
 function avatarColor(members: Member[], msg: ChatMessage): string {
-  if (msg.mine) return '#5865F2';
+  if (msg.mine) return '#7c3aed';
   const known = memberOf(members, msg.author);
   if (known) {
     let hash = 0;
@@ -195,12 +195,12 @@ export function DiscordFull({ api }: { api: AppApi }) {
         const accessToken = authResult.accessToken || '';
         if (accessToken && !sessionRequestRef.current) {
           sessionRequestRef.current = true;
-          void fetch(backendApiUrl('/api/discord/session'), {
+          void fetch(backendApiUrl('/api/chat/session'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ accessToken }),
           }).then(async (response) => {
-            if (!response.ok) throw new Error('Discord não validou a sessão.');
+            if (!response.ok) throw new Error('O provedor OAuth não validou a sessão.');
             const session = await response.json() as { sessionToken: string; expiresAt: number; user: { id: string; username: string } };
             sessionStorage.setItem('vessieos_discord_chat_session', session.sessionToken);
             sessionStorage.setItem('vessieos_discord_chat_session_expires', String(session.expiresAt));
@@ -209,8 +209,8 @@ export function DiscordFull({ api }: { api: AppApi }) {
             const verifiedUser = { id: session.user.id, username: session.user.username };
             discordUserRef.current = verifiedUser;
             setDiscordUser(verifiedUser);
-            api.notify('Discord', `Sessão autenticada como ${session.user.username}.`, 'success');
-          }).catch((error: unknown) => api.notify('Discord', error instanceof Error ? error.message : 'Falha ao autenticar.', 'error'))
+            api.notify('VessieChat', `Sessão autenticada como ${session.user.username}.`, 'success');
+          }).catch((error: unknown) => api.notify('VessieChat', error instanceof Error ? error.message : 'Falha ao autenticar.', 'error'))
             .finally(() => { sessionRequestRef.current = false; });
         }
       } catch { setDiscordUser(null); }
@@ -229,7 +229,7 @@ export function DiscordFull({ api }: { api: AppApi }) {
           sessionExpiresAtRef.current = 0;
           setSessionToken('');
         }
-        const response = await fetch(backendApiUrl('/api/discord/status'));
+        const response = await fetch(backendApiUrl('/api/chat/status'));
         if (!response.ok) return;
         const status = await response.json() as { connected?: boolean; guildName?: string; ownerId?: string; isOwner?: boolean; error?: string };
         if (active) setBotStatus(status);
@@ -244,13 +244,13 @@ export function DiscordFull({ api }: { api: AppApi }) {
 
   const connectDiscord = () => {
     const appId = discordClientId.trim();
-    if (!appId) { api.notify('Discord', 'Informe o App ID do aplicativo Discord.', 'warn'); return; }
+    if (!appId) { api.notify('VessieChat', 'Informe o App ID do provedor OAuth.', 'warn'); return; }
     try { localStorage.setItem('vessieos_discord_client_id', appId); } catch { /* ignore */ }
     const redirect = `${location.origin}${location.pathname}`;
     const url = `https://discord.com/oauth2/authorize?response_type=token&scope=identify&redirect_uri=${encodeURIComponent(redirect)}&client_id=${encodeURIComponent(appId)}`;
     const popup = window.open(url, '_blank');
     if (popup) authWindowRef.current = popup;
-    else api.notify('Discord', 'Permita pop-ups para concluir o login do Discord.', 'warn');
+    else api.notify('VessieChat', 'Permita pop-ups para concluir o login.', 'warn');
   };
 
   const messagesRef = useRef<HTMLDivElement>(null);
@@ -263,7 +263,7 @@ export function DiscordFull({ api }: { api: AppApi }) {
     return flat.filter((c) => c.type !== 'voice').map((c) => ({ id: String(c.id), name: c.name, topic: c.topic || '', Icon: Hash }));
   })();
   const effectiveServers: ServerDef[] = remoteServers
-    ? remoteServers.map((s) => ({ id: s.id, name: s.name, initials: s.initials || s.name.slice(0, 2).toUpperCase(), color: s.color || '#5865F2' }))
+    ? remoteServers.map((s) => ({ id: s.id, name: s.name, initials: s.initials || s.name.slice(0, 2).toUpperCase(), color: s.color || '#7c3aed' }))
     : SERVERS;
   const effectiveChannels: ChannelDef[] = serverId === 'guild' && remoteChannels.length ? remoteChannels : CHANNELS;
   const server = effectiveServers.find((s) => s.id === serverId) ?? effectiveServers[0]!;
@@ -287,7 +287,7 @@ export function DiscordFull({ api }: { api: AppApi }) {
   useEffect(() => {
     if (!sessionToken) { setCatalog(null); return; }
     let active = true;
-    void fetch(backendApiUrl('/api/discord/community'), { headers: { 'X-Chat-Session': sessionToken } })
+    void fetch(backendApiUrl('/api/chat/community'), { headers: { 'X-Chat-Session': sessionToken } })
       .then(async (r) => (r.ok ? (await r.json()) as CommunityCatalog : null))
       .then((data) => { if (active && data) setCatalog(data); })
       .catch(() => { /* catalogo virtual continua */ });
@@ -295,7 +295,7 @@ export function DiscordFull({ api }: { api: AppApi }) {
   }, [sessionToken]);
 
   useEffect(() => {
-    if (catalog?.source === 'discord-guild' && serverId !== 'guild') {
+    if (catalog?.source === 'synced-guild' && serverId !== 'guild') {
       setServerId('guild');
       const first = remoteChannels[0];
       if (first) setChannelId(first.id);
@@ -307,7 +307,7 @@ export function DiscordFull({ api }: { api: AppApi }) {
     if (!sessionToken) return;
     let active = true;
     const selfId = discordUserRef.current?.id || '';
-    void fetch(backendApiUrl(`/api/discord/history?room=${encodeURIComponent(currentKey)}&limit=200`), { headers: { 'X-Chat-Session': sessionToken } })
+    void fetch(backendApiUrl(`/api/chat/history?room=${encodeURIComponent(currentKey)}&limit=200`), { headers: { 'X-Chat-Session': sessionToken } })
       .then(async (r) => (r.ok ? (await r.json()) as { messages?: ChatMessage[] } : null))
       .then((data) => {
         if (!active || !data?.messages?.length) return;
@@ -331,7 +331,7 @@ export function DiscordFull({ api }: { api: AppApi }) {
     }
     let retryTimer = 0;
     let disposed = false;
-    const endpoint = new URL(backendApiUrl('/api/discord/live'), location.href);
+    const endpoint = new URL(backendApiUrl('/api/chat/live'), location.href);
     endpoint.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:';
     const socket = new WebSocket(endpoint);
     socketRef.current = socket;
@@ -362,7 +362,7 @@ export function DiscordFull({ api }: { api: AppApi }) {
           window.setTimeout(() => setTypingUser(''), 2500);
         }
         if (data.type === 'community-changed') {
-          void fetch(backendApiUrl('/api/discord/community'), { headers: { 'X-Chat-Session': sessionToken } })
+          void fetch(backendApiUrl('/api/chat/community'), { headers: { 'X-Chat-Session': sessionToken } })
             .then(async (r) => (r.ok ? (await r.json()) as CommunityCatalog : null))
             .then((cat) => { if (cat) setCatalog(cat); })
             .catch(() => { /* ignora */ });
@@ -452,8 +452,8 @@ export function DiscordFull({ api }: { api: AppApi }) {
 
   const openSettingsNote = () => {
     api.notify(
-      'Conta Discord',
-      discordUser?.username ? `Sessão autenticada como ${discordUser.username}.` : 'Conecte sua conta Discord para entrar no chat ao vivo.',
+      'Conta VessieChat',
+      discordUser?.username ? `Sessão autenticada como ${discordUser.username}.` : 'Conecte sua conta para entrar no chat ao vivo.',
       'info',
     );
   };
@@ -523,14 +523,14 @@ export function DiscordFull({ api }: { api: AppApi }) {
               );
             })}
           </ul>
-          <p className="df-channels-hint">{catalog?.source === 'discord-guild' ? `Servidor real do Discord${catalog.memberCount ? ` · ${catalog.memberCount} membros` : ''} — histórico sincronizado do servidor.` : 'Histórico sincronizado no servidor; cópia local neste navegador.'}</p>
+          <p className="df-channels-hint">{catalog?.source === 'synced-guild' ? `Comunidade sincronizada${catalog.memberCount ? ` · ${catalog.memberCount} membros` : ''} — histórico sincronizado do servidor.` : 'Histórico sincronizado no servidor; cópia local neste navegador.'}</p>
           {dmRoom && <button type="button" className="mini-btn" onClick={() => setDmRoom(null)}>Voltar aos canais</button>}
         </div>
 
         <div className="df-profile-wrap">
           <div className="df-profile">
             <span className="df-member-avatar-wrap">
-              <span className="df-avatar df-avatar-sm" style={{ background: '#5865F2' }}>
+              <span className="df-avatar df-avatar-sm" style={{ background: '#7c3aed' }}>
                 {myInitial}
               </span>
               <span className="df-status-dot df-st-online" title="online" />
@@ -561,15 +561,15 @@ export function DiscordFull({ api }: { api: AppApi }) {
           </div>
           <p className="df-oauth-note">
             <Info size={11} aria-hidden />
-            <span>O relay distribui mensagens ao vivo; o histórico fica salvo no navegador. O perfil do chat não é autenticado pelo Discord.</span>
+            <span>O relay distribui mensagens ao vivo; o histórico fica salvo no navegador. O perfil do chat não é autenticado pelo provedor.</span>
           </p>
           <div className="df-discord-connect">
-            <input aria-label="App ID do Discord" placeholder="App ID do Discord" value={discordClientId} onChange={(event) => setDiscordClientId(event.target.value)} />
-            <button className="mini-btn" type="button" onClick={connectDiscord}>Entrar com Discord</button>
-            <span className="df-discord-status">{discordUser?.username ? `Conectado como ${discordUser.username}` : 'Autenticação Discord necessária para conversar.'}</span>
+            <input aria-label="App ID do provedor OAuth" placeholder="App ID do provedor OAuth" value={discordClientId} onChange={(event) => setDiscordClientId(event.target.value)} />
+            <button className="mini-btn" type="button" onClick={connectDiscord}>Entrar no VessieChat</button>
+            <span className="df-discord-status">{discordUser?.username ? `Conectado como ${discordUser.username}` : 'Entre no VessieChat para conversar.'}</span>
           </div>
           <p className="df-discord-status">Mensagens ao vivo: {liveConnected ? 'sessão autenticada' : 'desconectado'}.</p>
-          <p className="df-discord-status">Integração com bot Discord: {botStatus?.connected ? `conectada${botStatus.guildName ? ` — ${botStatus.guildName}` : ''}` : 'desconectada'}.</p>
+          <p className="df-discord-status">Ponte de chat: {botStatus?.connected ? `conectada${botStatus.guildName ? ` — ${botStatus.guildName}` : ''}` : 'desconectada'}.</p>
         </div>
       </aside>
 
@@ -580,7 +580,7 @@ export function DiscordFull({ api }: { api: AppApi }) {
           <strong className="df-head-channel">{dmRoom ? dmPeer : channel.name}</strong>
           <span className="df-topic">{dmRoom ? 'Mensagem direta' : typingUser ? `${typingUser} está digitando…` : channel.topic}</span>
           <span className="df-head-spacer" />
-          <span className="df-local-pill" title={liveConnected ? 'Sessão autenticada no relay' : 'Entre com Discord para abrir sessão do relay'}>
+          <span className="df-local-pill" title={liveConnected ? 'Sessão autenticada no relay' : 'Entre no VessieChat para abrir a sessão'}>
             <span className={`df-local-dot${liveConnected ? ' df-live-dot' : ''}`} />{liveConnected ? 'Autenticado' : 'Entre'}
           </span>
           <button

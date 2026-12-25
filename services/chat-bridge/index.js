@@ -6,6 +6,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 
 const app = express();
+app.disable('x-powered-by');
 const allowedOrigins = new Set((process.env.CORS_ORIGINS || 'https://kauan11-boop.github.io,http://localhost:5173,http://127.0.0.1:5173').split(',').map((origin) => origin.trim()).filter(Boolean));
 app.use((req, res, next) => {
   const origin = req.get('Origin');
@@ -20,8 +21,10 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '1mb' }));
 
-const token = process.env.DISCORD_BOT_TOKEN;
-const guildId = process.env.DISCORD_GUILD_ID;
+// Credenciais do provedor externo de chat (OAuth/bot). Nomes CHAT_* são os
+// canônicos do VessieChat; DISCORD_* seguem aceitos por compatibilidade.
+const token = process.env.CHAT_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN;
+const guildId = process.env.CHAT_GUILD_ID || process.env.DISCORD_GUILD_ID;
 // RAM: sem cache de membros (intent ausente) e sem MessageContent (bot nao le texto).
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages],
@@ -43,7 +46,7 @@ function dmRoomFor(a, b) {
 const stateDir = process.env.STATE_DIR || '/app/state';
 const identityFile = path.join(stateDir, 'identity.json');
 fs.mkdirSync(stateDir, { recursive: true });
-let identityId = process.env.DISCORD_OWNER_ID || '';
+let identityId = process.env.CHAT_OWNER_ID || process.env.DISCORD_OWNER_ID || '';
 try {
   const stored = JSON.parse(fs.readFileSync(identityFile, 'utf8'));
   if (!identityId && /^\d{15,22}$/.test(String(stored.id || ''))) identityId = String(stored.id);
@@ -66,18 +69,37 @@ try {
     } catch { /* linha corrompida: ignora */ }
   }
 } catch { /* historico ainda nao existe */ }
+// Perf: escrita em lote (fila + flush assíncrono) em vez de appendFileSync+
+// statSync por mensagem; teto de tamanho controlado por contador em memória.
+let historyBytes = 0;
+try { historyBytes = fs.statSync(historyFile).size; } catch { historyBytes = 0; }
+const pendingWrites = [];
+let flushTimer = null;
+function flushHistory() {
+  if (!pendingWrites.length) return;
+  const batch = pendingWrites.splice(0, pendingWrites.length).map((e) => JSON.stringify(e)).join('\n') + '\n';
+  historyBytes += Buffer.byteLength(batch);
+  fs.appendFile(historyFile, batch, (error) => {
+    if (error) { lastError = error.message; return; }
+    if (historyBytes > HISTORY_FILE_MAX) {
+      const all = [...roomHistory.values()].flat().sort((a, b) => a.ts - b.ts);
+      const compacted = all.map((m) => JSON.stringify(m)).join('\n') + '\n';
+      historyBytes = Buffer.byteLength(compacted);
+      fs.writeFile(historyFile, compacted, (err) => { if (err) lastError = err.message; });
+    }
+  });
+}
 function appendHistory(entry) {
   const arr = roomHistory.get(entry.room) || [];
   arr.push(entry);
   if (arr.length > HISTORY_PER_ROOM) arr.splice(0, arr.length - HISTORY_PER_ROOM);
   roomHistory.set(entry.room, arr);
-  try {
-    fs.appendFileSync(historyFile, `${JSON.stringify(entry)}\n`);
-    if (fs.statSync(historyFile).size > HISTORY_FILE_MAX) {
-      const all = [...roomHistory.values()].flat().sort((a, b) => a.ts - b.ts);
-      fs.writeFileSync(historyFile, all.map((m) => JSON.stringify(m)).join('\n') + '\n');
-    }
-  } catch (error) { lastError = error instanceof Error ? error.message : String(error); }
+  pendingWrites.push(entry);
+  if (pendingWrites.length >= 32) flushHistory();
+  else if (!flushTimer) {
+    flushTimer = setTimeout(() => { flushTimer = null; flushHistory(); }, 250);
+    flushTimer.unref?.();
+  }
 }
 function sessionFrom(req) {
   const t = req.get('X-Chat-Session') || '';
@@ -86,7 +108,7 @@ function sessionFrom(req) {
 }
 const VIRTUAL_CATALOG = {
   servers: [
-    { id: 'vessie', name: 'VessieOS', initials: 'V', color: '#5865F2' },
+    { id: 'vessie', name: 'VessieOS', initials: 'V', color: '#7c3aed' },
     { id: 'dev', name: 'Dev BR', initials: 'DB', color: '#2d8f4e' },
     { id: 'hub', name: 'Game Hub', initials: 'GH', color: '#b35309' },
   ],
@@ -115,14 +137,14 @@ function communityCatalog() {
     .map((c) => ({ id: c.id, name: c.name, topic: c.topic || '', type: c.type === ChannelType.GuildVoice ? 'voice' : 'text' }));
   if (loose.length) cats.unshift({ id: 'geral-cat', name: 'Canais', channels: loose });
   return {
-    source: 'discord-guild',
+    source: 'synced-guild',
     generatedAt: new Date().toISOString(),
-    servers: [{ id: 'guild', name: guild.name, initials: guild.name.slice(0, 2).toUpperCase(), color: '#5865F2', memberCount: guild.memberCount }],
+    servers: [{ id: 'guild', name: guild.name, initials: guild.name.slice(0, 2).toUpperCase(), color: '#7c3aed', memberCount: guild.memberCount }],
     memberCount: guild.memberCount,
     categories: cats,
   };
 }
-const discordApiBaseUrl = (process.env.DISCORD_API_BASE_URL || 'https://discord.com/api').replace(/\/+$/, '');
+const providerApiBaseUrl = (process.env.CHAT_PROVIDER_API_URL || process.env.DISCORD_API_BASE_URL || 'https://discord.com/api').replace(/\/+$/, '');
 const chatSessions = new Map();
 const sessionRequests = new Map();
 const CHAT_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -134,14 +156,14 @@ const sessionCleanupTimer = setInterval(() => {
 }, 60 * 60 * 1000);
 sessionCleanupTimer.unref();
 
-client.on('ready', () => console.log(`Discord bot ready as ${client.user?.tag}`));
+client.on('ready', () => console.log(`VessieChat bridge ready as ${client.user?.tag}`));
 client.on('error', (error) => { lastError = error.message; });
 
 app.get('/health', (_req, res) => {
-  res.status(200).json({ status: 'ok', discord: client.isReady() ? 'connected' : 'disconnected' });
+  res.status(200).json({ status: 'ok', chat: client.isReady() ? 'connected' : 'disconnected' });
 });
 
-app.post('/api/discord/session', async (req, res) => {
+app.post(['/api/chat/session', '/api/discord/session'], async (req, res) => {
   const origin = req.get('Origin');
   if (origin && !allowedOrigins.has(origin)) return res.status(403).json({ error: 'Origem não permitida.' });
   const source = req.ip || req.socket.remoteAddress || 'unknown';
@@ -158,14 +180,14 @@ app.post('/api/discord/session', async (req, res) => {
   const accessToken = typeof req.body?.accessToken === 'string' ? req.body.accessToken : '';
   if (!accessToken || accessToken.length > 4096) return res.status(400).json({ error: 'Token OAuth inválido.' });
   try {
-    const response = await fetch(`${discordApiBaseUrl}/users/@me`, {
+    const response = await fetch(`${providerApiBaseUrl}/users/@me`, {
       headers: { Authorization: `Bearer ${accessToken}` },
       signal: AbortSignal.timeout(8000),
     });
-    if (!response.ok) return res.status(401).json({ error: 'A sessão do Discord expirou; conecte-se novamente.' });
+    if (!response.ok) return res.status(401).json({ error: 'A sessão do provedor expirou; conecte-se novamente.' });
     const user = await response.json();
     if (!/^\d{15,22}$/.test(String(user.id || '')) || typeof user.username !== 'string') {
-      return res.status(401).json({ error: 'Resposta de identidade do Discord inválida.' });
+      return res.status(401).json({ error: 'Resposta de identidade do provedor inválida.' });
     }
     for (const [existingToken, session] of chatSessions) {
       if (session.id === String(user.id)) chatSessions.delete(existingToken);
@@ -175,11 +197,11 @@ app.post('/api/discord/session', async (req, res) => {
     chatSessions.set(sessionToken, { id: String(user.id), name: user.username.slice(0, 48), expiresAt });
     res.json({ sessionToken, expiresAt, user: { id: String(user.id), username: user.username } });
   } catch {
-    res.status(503).json({ error: 'Não foi possível validar a sessão com o Discord.' });
+    res.status(503).json({ error: 'Não foi possível validar a sessão com o provedor.' });
   }
 });
 
-app.get('/api/discord/status', async (_req, res) => {
+app.get(['/api/chat/status', '/api/discord/status'], async (_req, res) => {
   const guild = guildId ? client.guilds.cache.get(guildId) : client.guilds.cache.first();
   res.json({
     connected: client.isReady(),
@@ -190,28 +212,35 @@ app.get('/api/discord/status', async (_req, res) => {
   });
 });
 
-// Catalogo sincronizado (guild real do Discord quando o bot esta conectado).
-app.get('/api/discord/community', (req, res) => {
-  if (!sessionFrom(req)) return res.status(401).json({ error: 'Sessão inválida; entre com Discord.' });
+// Catalogo sincronizado (comunidade real do provedor quando a ponte esta conectada).
+app.get(['/api/chat/community', '/api/discord/community'], (req, res) => {
+  if (!sessionFrom(req)) return res.status(401).json({ error: 'Sessão inválida; entre no VessieChat.' });
   res.json(communityCatalog());
 });
 
 // Historico persistente por sala (servidor/canal ou DM entre dois usuarios).
-app.get('/api/discord/history', (req, res) => {
+app.get(['/api/chat/history', '/api/discord/history'], (req, res) => {
   const session = sessionFrom(req);
-  if (!session) return res.status(401).json({ error: 'Sessão inválida; entre com Discord.' });
+  if (!session) return res.status(401).json({ error: 'Sessão inválida; entre no VessieChat.' });
   const room = typeof req.query.room === 'string' ? req.query.room : '';
   if (!roomValid(room, session.id)) return res.status(400).json({ error: 'Sala inválida.' });
   const limit = Math.min(Math.max(Number(req.query.limit || 100), 1), HISTORY_PER_ROOM);
-  res.json({ room, messages: (roomHistory.get(room) || []).slice(-limit) });
+  const messages = (roomHistory.get(room) || []).slice(-limit);
+  // ETag barato (última msg + total): polling do cliente vira 304 sem corpo.
+  const last = messages[messages.length - 1];
+  const etag = `"${room}-${messages.length}-${last ? `${last.id}:${last.ts}` : 'empty'}"`;
+  if (req.get('If-None-Match') === etag) return res.status(304).end();
+  res.setHeader('ETag', etag);
+  res.setHeader('Cache-Control', 'private, no-cache');
+  res.json({ room, messages });
 });
 
-app.post('/api/discord/identity', (req, res) => {
+app.post(['/api/chat/identity', '/api/discord/identity'], (req, res) => {
   if (!adminToken || req.get('X-Admin-Token') !== adminToken) {
     return res.status(401).json({ error: 'Token administrativo inválido.' });
   }
   const id = String(req.body?.id || '').trim();
-  if (!/^\d{15,22}$/.test(id)) return res.status(400).json({ error: 'Discord ID inválido.' });
+  if (!/^\d{15,22}$/.test(id)) return res.status(400).json({ error: 'ID de conta inválido.' });
   identityId = id;
   try { fs.writeFileSync(identityFile, JSON.stringify({ id }, null, 2)); } catch (error) {
     lastError = error instanceof Error ? error.message : String(error);
@@ -219,7 +248,7 @@ app.post('/api/discord/identity', (req, res) => {
   res.json({ ok: true, id });
 });
 
-app.post('/api/discord/trainer/rebuild', async (req, res) => {
+app.post(['/api/chat/trainer/rebuild', '/api/discord/trainer/rebuild'], async (req, res) => {
   if (!adminToken || req.get('X-Admin-Token') !== adminToken) {
     return res.status(401).json({ error: 'Token administrativo inválido.' });
   }
@@ -268,7 +297,7 @@ app.get('/api/ai/health', async (_req, res) => {
   }
 });
 
-const server = app.listen(Number(process.env.PORT || 3001), () => console.log('Discord bridge listening'));
+const server = app.listen(Number(process.env.PORT || 3001), () => console.log('VessieChat bridge listening'));
 const chatRooms = new Map();
 const socketState = new WeakMap();
 const wss = new WebSocketServer({
@@ -292,7 +321,7 @@ function publishPresence(room) {
 server.on('upgrade', (request, socket, head) => {
   const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
   const origin = request.headers.origin;
-  if (url.pathname !== '/api/discord/live' || (origin && !allowedOrigins.has(origin))) {
+  if (!/^\/api\/(chat|discord)\/live$/.test(url.pathname) || (origin && !allowedOrigins.has(origin))) {
     socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
     socket.destroy();
     return;
@@ -387,7 +416,19 @@ wss.on('connection', (socket) => {
     }
   });
   socket.on('error', (error) => { lastError = error.message; });
+  socket.on('pong', () => { state.alive = true; });
 });
+
+// Heartbeat: detecta socket morto (aba fechada sem FIN) e libera a sala.
+const heartbeat = setInterval(() => {
+  for (const [socket, state] of socketState) {
+    if (socket.readyState !== WebSocket.OPEN) continue;
+    if (state.alive === false) { socket.terminate(); continue; }
+    state.alive = false;
+    try { socket.ping(); } catch { socket.terminate(); }
+  }
+}, 30_000);
+heartbeat.unref?.();
 
 // Mudancas na estrutura da guild (canal criado/apagado/renomeado) -> clientes refazem o sync.
 function broadcastCommunityChanged() {

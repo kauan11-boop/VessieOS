@@ -29,7 +29,7 @@ export const APPS: AppDef[] = [
   { id: 'framework', name: 'Vessie Framework', cat: 'sys', tile: 'linear-gradient(135deg,#3f3f46,#27272a)', color: '#e4e4e7', Icon: Hammer, w: 800, h: 540 },
   { id: 'vm', name: 'VM Manager', cat: 'sys', tile: 'linear-gradient(135deg,#312e81,#1e1b4b)', color: '#a5b4fc', Icon: Brain, w: 760, h: 520 },
   { id: 'music', name: 'Música', cat: 'media', tile: 'linear-gradient(135deg,#7c2d12,#431407)', color: '#fb923c', Icon: Music, w: 720, h: 520 },
-  { id: 'discord', name: 'Discord', cat: 'util', tile: 'linear-gradient(135deg,#404eed,#2e35a8)', color: '#e0e7ff', Icon: MessageCircle, w: 900, h: 600 },
+  { id: 'discord', name: 'VessieChat', cat: 'util', tile: 'linear-gradient(135deg,#7c3aed,#0d9488)', color: '#e9d5ff', Icon: MessageCircle, w: 900, h: 600 },
   { id: 'camera', name: 'Câmera', cat: 'media', tile: 'linear-gradient(135deg,#3f3f46,#18181b)', color: '#fafafa', Icon: Camera, w: 720, h: 540 },
   { id: 'word', name: 'Editor de Texto', cat: 'util', tile: 'linear-gradient(135deg,#1e40af,#172554)', color: '#dbeafe', Icon: FileText, w: 780, h: 560 },
   { id: 'vcoinstore', name: 'Loja VessieCoin', cat: 'util', tile: 'linear-gradient(135deg,#854d0e,#422006)', color: '#fde68a', Icon: Coins, w: 740, h: 540 },

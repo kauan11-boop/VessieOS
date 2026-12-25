@@ -1,6 +1,6 @@
 /* DiscordFull — layout em 3 colunas (servidores | canais+perfil | chat+membros).
    Prefixo df- para não colidir com src/styles.css. Cores do legado
-   (JS/apps/discord): #1e1f22, #2b2d31, #313338, #383a40, #5865F2. */
+   (JS/apps/discord): #1e1f22, #2b2d31, #313338, #383a40, #7c3aed. */
 
 .df-root {
   display: flex;
@@ -201,7 +201,7 @@
 }
 
 .df-channel-btn.on .df-channel-count {
-  background: #5865F2;
+  background: #7c3aed;
   color: #fff;
 }
 
@@ -477,7 +477,7 @@
 .df-bot-badge {
   padding: 1px 5px;
   border-radius: 4px;
-  background: #5865F2;
+  background: #7c3aed;
   color: #fff;
   font-size: 9px;
   font-weight: 700;
@@ -622,7 +622,7 @@
   height: 34px;
   flex-shrink: 0;
   border-radius: 7px;
-  background: #5865F2;
+  background: #7c3aed;
   color: #fff;
   display: flex;
   align-items: center;

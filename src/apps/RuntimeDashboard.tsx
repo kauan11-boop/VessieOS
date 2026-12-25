@@ -158,11 +158,11 @@ export function RuntimeDashboard({ api }: { api: AppApi }) {
   };
 
   const cbState = {
-    idle: { msg: 'Confirmando sua conexão com o Discord...', status: '', spin: true },
-    implicit: { msg: 'Conectado como usuario#0000 (fluxo implicit, token no #access_token).', status: 'Discord conectado com sucesso!', spin: false },
+    idle: { msg: 'Confirmando sua conexão com o provedor...', status: '', spin: true },
+    implicit: { msg: 'Conectado como usuario@provedor (fluxo implicit, token no #access_token).', status: 'Conectado com sucesso!', spin: false },
     code: { msg: 'Este site é 100% estático e não tem backend para trocar o código de autorização com segurança.', status: 'Configure response_type=token (fluxo implicit) ou implemente um backend próprio.', spin: false },
-    denied: { msg: 'O Discord recusou a autorização.', status: 'access_denied', spin: false },
-    none: { msg: 'Nenhuma credencial encontrada na URL.', status: 'Abra esta página apenas através do botão Conectar com Discord nas Configurações.', spin: false },
+    denied: { msg: 'O provedor recusou a autorização.', status: 'access_denied', spin: false },
+    none: { msg: 'Nenhuma credencial encontrada na URL.', status: 'Abra esta página apenas através do botão Entrar no VessieChat nas Configurações.', spin: false },
   }[cbMode];
 
   const chips: Array<{ id: ModuleFilter; label: string; count: number }> = [
@@ -237,7 +237,7 @@ export function RuntimeDashboard({ api }: { api: AppApi }) {
           <button className="primary-btn" onClick={refresh}><RefreshCw size={15} /> Recarregar snapshot</button>
           <button className="mini-btn" onClick={() => { api.openApp('terminal'); addLog('Terminal aberto a partir do dashboard.'); }}><Terminal size={15} /> Abrir Terminal</button>
           <button className="mini-btn" onClick={() => api.openApp('vessielang')}><Code2 size={15} /> VessieLang Studio</button>
-          <button className="mini-btn" onClick={() => api.openApp('settings')}><Link2 size={15} /> Configurações (Discord)</button>
+          <button className="mini-btn" onClick={() => api.openApp('settings')}><Link2 size={15} /> Configurações (VessieChat)</button>
         </div>
       </section>
 
