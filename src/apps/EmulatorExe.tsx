@@ -12,6 +12,12 @@ import { detectarExecutavel } from '../../Web Assembly/Biblioteca/detector';
 import type { Detection } from '../../Web Assembly/Biblioteca/detector';
 import { selecionarBackend } from '../../Web Assembly/Biblioteca/runtime-manager';
 import { parsePE, BinaryReader, readImportEntries } from '../../Web Assembly/Biblioteca/engine/loader/pe-parser';
+import { hfChat, hfIsConfigured } from '../os/huggingface';
+import {
+  addFix, applyRefinement, buildRefinePrompt, exportKnowledge, fingerprintOf, getKnowledge,
+  hydrateKnowledge, importKnowledge, listKnowledge, recordOutcome, removeFix,
+  type EmuKnowledgeEntry,
+} from '../os/emuKnowledge';
 import '../styles/emulator-exe.css';
 
 /**
@@ -113,6 +119,16 @@ export function EmulatorExe({ api }: { api: AppApi }) {
   const dirInputRef = useRef<HTMLInputElement>(null);
   const procNameRef = useRef('');
   const autoexeStartedRef = useRef(false);
+  const logsRef = useRef<LogLine[]>(logs);
+  const knRef = useRef<{ fingerprint: string; name: string; arch: string; backend: string } | null>(null);
+  const knImportRef = useRef<HTMLInputElement>(null);
+  const [knFingerprint, setKnFingerprint] = useState('');
+  const [knowledgeList, setKnowledgeList] = useState<EmuKnowledgeEntry[]>([]);
+  const [knTitle, setKnTitle] = useState('');
+  const [knDetail, setKnDetail] = useState('');
+  const [knRefineBusy, setKnRefineBusy] = useState(false);
+  const [knMsg, setKnMsg] = useState('');
+  const refreshKnowledgeUi = () => { setKnowledgeList(listKnowledge()); };
 
   useEffect(() => {
     try {
@@ -127,6 +143,8 @@ export function EmulatorExe({ api }: { api: AppApi }) {
 
   useEffect(() => { perfRef.current = perf; }, [perf]);
   useEffect(() => { fpsRef.current = fps; }, [fps]);
+  useEffect(() => { logsRef.current = logs; }, [logs]);
+  useEffect(() => { refreshKnowledgeUi(); void hydrateKnowledge().then(() => refreshKnowledgeUi()); }, []);
 
   useEffect(() => {
     if (procState !== 'running') return;
@@ -147,7 +165,22 @@ export function EmulatorExe({ api }: { api: AppApi }) {
         const data = await response.json() as { text?: string };
         if (!stopped && data.text) setAiAdvice(data.text);
       } catch {
-        if (!stopped && !controller.signal.aborted) setAiAdvice('IA indisponível — mantendo telemetria local.');
+        if (!stopped && !controller.signal.aborted) {
+          // Fallback real: backend ausente, tenta o Hugging Face se houver token.
+          if (hfIsConfigured()) {
+            try {
+              const text = await hfChat([
+                { role: 'system', content: 'Você analisa telemetria de um emulador web em português. Responda curto, sem comandos executáveis.' },
+                { role: 'user', content: `FPS=${String(fpsRef.current ?? 'desconhecido')}; telemetria=${JSON.stringify(perfRef.current).slice(0, 1200)}. Recomende até 3 ajustes de configuração.` },
+              ], { maxTokens: 220, signal: controller.signal });
+              if (!stopped && text) setAiAdvice(text);
+            } catch (hfErr) {
+              if (!stopped && !controller.signal.aborted) setAiAdvice(`IA indisponível (${hfErr instanceof Error ? hfErr.message.slice(0, 80) : 'erro'}) — mantendo telemetria local.`);
+            }
+          } else if (!stopped && !controller.signal.aborted) {
+            setAiAdvice('IA indisponível — configure o token do Hugging Face em Vessie IA ou ligue o backend.');
+          }
+        }
       } finally {
         if (aiRequestRef.current === controller) aiRequestRef.current = null;
         if (!stopped) setAiBusy(false);
@@ -182,7 +215,12 @@ export function EmulatorExe({ api }: { api: AppApi }) {
   useEffect(() => { setDeps(null); }, [selPath]);
 
   const pushLog = (level: string, msg: string) =>
-    setLogs((l) => [...l.slice(-999), { level, msg }]);
+    setLogs((l) => {
+      const last = l[l.length - 1];
+      // Coalesce repetições consecutivas idênticas (loop de API do guest).
+      if (last && last.level === level && last.msg === msg) return l;
+      return [...l.slice(-999), { level, msg }];
+    });
   const recordAttempt = (name: string, kind: string, result: string) =>
     setAttempts((prev) => {
       const next = [{ name, kind, at: Date.now(), result }, ...prev].slice(0, 50);
@@ -253,10 +291,28 @@ export function EmulatorExe({ api }: { api: AppApi }) {
       if (st === 'stopped') {
         if (runStartedRef.current) { setDurationMs(Date.now() - runStartedRef.current); runStartedRef.current = null; }
         recordAttempt(procNameRef.current || 'programa', 'execução', String(p.reason ?? 'parado').slice(0, 80));
+        const kn = knRef.current;
+        if (kn) {
+          recordOutcome({
+            fingerprint: kn.fingerprint, name: kn.name, arch: kn.arch, backend: kn.backend,
+            outcome: 'stopped', reason: String(p.reason ?? 'parado').slice(0, 500),
+            logTail: logsRef.current.slice(-25).map((l) => `[${l.level}] ${l.msg}`),
+          });
+          refreshKnowledgeUi();
+        }
       }
     } else if (ev.type === 'emu:loaded') {
       setLoadStage('');
       const p = ev.payload as { kind?: string };
+      const kn = knRef.current;
+      if (kn) {
+        recordOutcome({
+          fingerprint: kn.fingerprint, name: kn.name, arch: kn.arch, backend: kn.backend,
+          outcome: 'loaded', reason: '',
+          logTail: logsRef.current.slice(-25).map((l) => `[${l.level}] ${l.msg}`),
+        });
+        refreshKnowledgeUi();
+      }
       if (p.kind === 'pe') { emulatorHost.runPe(); setProcState('running'); }
       else setProcState('loaded');
     } else if (ev.type === 'emu:retro-state') {
@@ -401,13 +457,27 @@ export function EmulatorExe({ api }: { api: AppApi }) {
       const headBytes = new Uint8Array(bytes.slice(0, 8192));
       const selection = selecionarBackend(headBytes, sel.name);
       for (const d of selection.diagnostics) pushLog('info', `[DETECT] ${d}`);
+      // Identidade estável do executável (nome+tamanho+FNV): base da memória de correções.
+      const fingerprint = fingerprintOf(bytes, sel.name);
+      knRef.current = { fingerprint, name: sel.name, arch: selection.detection.arch, backend: selection.backendId };
+      setKnFingerprint(fingerprint);
+      setKnMsg('');
       if (!selection.hostKind) {
         setLoadStage('');
         setProcState('stopped');
         pushLog('warn', `Formato não suportado: ${selection.detection.format} (${selection.detection.detail}).`);
         recordAttempt(sel.name, selection.detection.format, 'backend não suportado');
+        recordOutcome({ fingerprint, name: sel.name, arch: selection.detection.arch, backend: selection.backendId, outcome: 'unsupported', reason: selection.detection.detail });
+        refreshKnowledgeUi();
         api.notify('Emulador', `${sel.name}: ${selection.detection.detail}`, 'warn');
         return;
+      }
+      const known = getKnowledge(fingerprint);
+      if (known) {
+        pushLog('info', `[MEMÓRIA] ${sel.name} já tem histórico: ${known.attempts} tentativa(s), ${known.fixes.length} correção(ões); último estado: ${known.lastOutcome}${known.lastReason ? ` — ${known.lastReason.slice(0, 90)}` : ''}.`);
+        if (known.fixes.length) {
+          for (const f of known.fixes.slice(-4)) pushLog('info', `[MEMÓRIA] ${f.source === 'ai' ? 'IA' : 'usuário'}: ${f.title}${f.detail && f.detail !== f.title ? ` — ${f.detail.slice(0, 140)}` : ''}`);
+        }
       }
       const secondary: { name: string; bytes: ArrayBuffer }[] = [];
       const tetoSecundarios = detectarHardware().maxSecondaryBytes;
@@ -597,6 +667,68 @@ export function EmulatorExe({ api }: { api: AppApi }) {
     }
   };
 
+  const knActive: EmuKnowledgeEntry | null =
+    knowledgeList.find((e) => e.fingerprint === knFingerprint)
+    ?? (selected ? knowledgeList.find((e) => e.name === selected.name) ?? null : null)
+    ?? knowledgeList[0] ?? null;
+
+  const knAddManual = () => {
+    if (!knActive) { setKnMsg('Execute um programa primeiro para criar a entrada na memória.'); return; }
+    if (!knTitle.trim() && !knDetail.trim()) { setKnMsg('Digite um título ou descrição para a correção.'); return; }
+    addFix(knActive.fingerprint, knTitle, knDetail, 'user');
+    setKnTitle(''); setKnDetail('');
+    setKnMsg('Correção salva na memória.');
+    refreshKnowledgeUi();
+  };
+  const knRemove = (id: string) => {
+    if (!knActive) return;
+    removeFix(knActive.fingerprint, id);
+    refreshKnowledgeUi();
+  };
+  const knRefine = async () => {
+    if (!knActive || knRefineBusy) return;
+    if (!hfIsConfigured()) {
+      setKnMsg('Configure o token do Hugging Face em Vessie IA → Hugging Face para refinar com IA.');
+      api.notify('Emulador', 'Token do Hugging Face ausente — configure em Vessie IA.', 'warn');
+      return;
+    }
+    setKnRefineBusy(true);
+    setKnMsg('Enviando histórico real ao Hugging Face…');
+    try {
+      const text = await hfChat([
+        { role: 'system', content: 'Você refina conhecimento de compatibilidade de emulador. Siga estritamente o formato pedido.' },
+        { role: 'user', content: buildRefinePrompt(knActive) },
+      ], { maxTokens: 700, temperature: 0.2 });
+      const { applied } = applyRefinement(knActive.fingerprint, text);
+      setKnMsg(applied ? `${applied} correção(ões) da IA gravada(s) na memória.` : 'A IA respondeu sem itens aproveitáveis.');
+      api.notify('Emulador', applied ? `${applied} correção(ões) refinada(s) por IA.` : 'IA sem itens aproveitáveis.', applied ? 'success' : 'warn');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setKnMsg(`Falha no Hugging Face: ${msg.slice(0, 160)}`);
+    } finally {
+      setKnRefineBusy(false);
+      refreshKnowledgeUi();
+    }
+  };
+  const knExport = () => {
+    const url = URL.createObjectURL(new Blob([exportKnowledge()], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'vessieos-emu-memoria.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  const knImportFile = async (file: File | null): Promise<void> => {
+    if (!file) return;
+    try {
+      const res = importKnowledge(await file.text());
+      setKnMsg(`Memória importada: ${res.added} nova(s), ${res.updated} atualizada(s).`);
+      refreshKnowledgeUi();
+    } catch (err) {
+      setKnMsg(`Importação falhou: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   const onDropExe = async (e: React.DragEvent): Promise<void> => {
     e.preventDefault();
     if (procState === 'running' || procState === 'loading') {
@@ -744,6 +876,50 @@ export function EmulatorExe({ api }: { api: AppApi }) {
               )}
             </dl>
           </details>
+          <details className="exx-diag exx-knowledge">
+            <summary><MemoryStick size={13} /> Memória de correções (aprendizado)</summary>
+            <p className="exx-knowledge-hint">
+              Conhecimento por executável (fingerprint + resultados reais + log). Persiste no navegador
+              (localStorage + IndexedDB). {knowledgeList.length} entrada(s) salva(s).
+            </p>
+            {knActive ? (
+              <>
+                <dl>
+                  <div><dt>Executável</dt><dd title={knActive.fingerprint}>{knActive.name}</dd></div>
+                  <div><dt>Arquitetura / Backend</dt><dd>{knActive.arch} · {knActive.backend}</dd></div>
+                  <div><dt>Tentativas / Cargas OK</dt><dd>{knActive.attempts} / {knActive.loadedCount}</dd></div>
+                  <div><dt>Último estado</dt><dd title={knActive.lastReason}>{knActive.lastOutcome}{knActive.lastReason ? ` — ${knActive.lastReason.slice(0, 90)}` : ''}</dd></div>
+                </dl>
+                <div className="exx-kn-fixes">
+                  {knActive.fixes.length === 0 && <p className="exx-empty">Nenhuma correção registrada para este executável ainda.</p>}
+                  {knActive.fixes.map((f) => (
+                    <div key={f.id} className="exx-kn-fix">
+                      <span className={`exx-kn-src ${f.source}`}>{f.source === 'ai' ? 'IA' : 'usuário'}</span>
+                      <b>{f.title}</b>
+                      {f.detail && f.detail !== f.title && <small>{f.detail}</small>}
+                      <button type="button" className="mini-btn" onClick={() => knRemove(f.id)} aria-label={`Remover correção ${f.title}`}><X size={11} /></button>
+                    </div>
+                  ))}
+                </div>
+                <div className="exx-kn-add">
+                  <input value={knTitle} onChange={(e) => setKnTitle(e.target.value)} placeholder="Título da correção" aria-label="Título da correção" />
+                  <textarea value={knDetail} onChange={(e) => setKnDetail(e.target.value)} placeholder="Descrição (ex.: falta DLL, configuração, causa provável)" aria-label="Descrição da correção" rows={2} />
+                  <button type="button" className="mini-btn" onClick={knAddManual}>+ Salvar correção</button>
+                </div>
+              </>
+            ) : (
+              <p className="exx-empty">Execute um executável para criar a entrada dele na memória.</p>
+            )}
+            <div className="exx-kn-actions">
+              <button type="button" className="mini-btn" disabled={!knActive || knRefineBusy} onClick={() => void knRefine()}>
+                <Gauge size={13} /> {knRefineBusy ? 'Refinando com IA…' : 'Refinar com Hugging Face'}
+              </button>
+              <button type="button" className="mini-btn" onClick={knExport}><Download size={13} /> Exportar JSON</button>
+              <button type="button" className="mini-btn" onClick={() => knImportRef.current?.click()}><Upload size={13} /> Importar JSON</button>
+              <input ref={knImportRef} type="file" accept=".json,application/json" hidden onChange={(e) => { void knImportFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
+            </div>
+            {knMsg && <p className="exx-kn-msg" role="status">{knMsg}</p>}
+          </details>
           {attempts.length > 0 && (
             <div className="exx-attempts">
               <div className="exx-proc-head">Histórico</div>
@@ -784,7 +960,12 @@ export function EmulatorGameApp({ api }: { api: AppApi }) {
   const [loadStage, setLoadStage] = useState(() =>
     emulatorHost.loading ? `Carregando… ${emulatorHost.loadName}` : '');
   const [reloadKey, setReloadKey] = useState(0);
+  const [gpuBackend, setGpuBackend] = useState('');
   useEffect(() => emulatorHost.on((ev) => {
+    if (ev.type === 'emu:gpu') {
+      const p = ev.payload as { backend?: string } | undefined;
+      if (p?.backend) setGpuBackend(String(p.backend));
+    }
     if (ev.type === 'emu:session') {
       setToken(String((ev.payload as { token?: string } | undefined)?.token ?? ''));
     }
@@ -836,6 +1017,11 @@ export function EmulatorGameApp({ api }: { api: AppApi }) {
     <div ref={wrapRef} style={{ position: 'relative', flex: 1, display: 'flex', minHeight: 0 }}>
       <div className="exx-game-tools">
         {gameSize && <span className="exx-game-size">{gameSize}</span>}
+        {gpuBackend && (
+          <span className="exx-game-size" title="Backend de apresentação do frame (Configurações > Sistema)">
+            {gpuBackend === 'vulkan-webgpu' || gpuBackend === 'webgpu' ? 'Vulkan · WebGPU' : gpuBackend === 'd3d11-webgl2' || gpuBackend === 'webgl2' ? 'D3D11 · WebGL2' : 'Software 2D'}
+          </span>
+        )}
         <button type="button" className="mini-btn" aria-label="Tela cheia do jogo" title="Tela cheia" onClick={goFullscreen}><Maximize size={13} /> Tela cheia</button>
       </div>
       <iframe

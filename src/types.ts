@@ -44,6 +44,15 @@ export interface OSSettings {
   dnd: boolean;
   focus: boolean;
   dark: boolean;
+  /** URL pública do backend (substitui o antigo VITE_BACKEND_URL/.env). */
+  backendUrl: string;
+  /** Token HF e modelo — configuráveis em Configurações > Sistema (navegador). */
+  hfToken: string;
+  hfModel: string;
+  /** Preferência de renderização do emulador: WebGPU (Vulkan) > WebGL2 (D3D11) > software. */
+  gpuBackend: 'auto' | 'vulkan' | 'd3d11' | 'software';
+  /** Log verboso de APIs do emulador (desligado por padrão: evita flood na janela do jogo). */
+  emuVerboseLog: boolean;
 }
 
 export interface OSNotification {

@@ -1,5 +1,7 @@
 # Deploy completo do VessieOS para o GitHub Pages:
-# npm ci (instala) -> typecheck -> testes -> build -> publica a pasta dist/.
+# npm ci (instala) -> typecheck -> testes -> build (Docker só no build) -> publica dist/.
+# GitHub Pages é hospedagem ESTÁTICA: não executa containers nem backend em
+# runtime; o Docker aqui apenas gera os arquivos estáticos do dist/.
 # Em Settings → Pages, selecione "GitHub Actions" como fonte.
 name: Deploy (GitHub Pages)
 

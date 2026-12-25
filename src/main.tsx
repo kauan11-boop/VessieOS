@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { installEmuRenderApi } from './os/emuRenderApi';
 import './styles.css';
 import './styles/ported/desktop-main.css';
 
@@ -32,6 +33,8 @@ if (params.has('emu')) {
     createRoot(document.getElementById('root')!).render(<Erro />);
   });
 } else {
+  // API interna/externa do emulador (window.VessieOS.emu + postMessage same-origin).
+  installEmuRenderApi();
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />

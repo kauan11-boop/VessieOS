@@ -14,6 +14,12 @@ Sistema operacional web — desktop completo no navegador, com janelas arrastáv
 - 📡 **Sem Service Worker** — app não é instalável/offline (limitação do Pages, ver matriz)
 - 📱 **Responsivo** — funciona de telas pequenas a ultra-wide
 
+## 🤗 Hugging Face + memória de correções do emulador
+
+- **Vessie IA → provedor Hugging Face:** escolha "Hugging Face", cole o token (`hf_...`) e o modelo; a chamada vai ao `router.huggingface.co/v1/chat/completions` (ou ao proxy `/hf/chat` do backend, que usa `HF_TOKEN`). Sem token, nenhuma chamada é feita e o modo local responde.
+- **Memória de correções do emulador:** o painel do Emulador guarda, por executável (fingerprint nome+tamanho+FNV), o histórico real de cargas/paradas, o final do log e correções (manuais ou refinadas pela IA). Persiste em `localStorage` + IndexedDB, exporta/importa JSON e sobrevive a recargas — sem fingir que executou nada.
+- **Botão "Refinar com Hugging Face":** envia o histórico real daquele executável e grava até 5 correções estruturadas na memória.
+
 ## 🚀 Começando
 
 ### Rodar localmente
@@ -101,7 +107,8 @@ Para configuração de OAuth (Discord/GitHub), integração com LM Studio e mais
 
 ## ⚠️ Limitações conhecidas
 
-- A IA (LM Studio) precisa rodar localmente na máquina de quem acessa o site — não há backend de IA hospedado.
+- **GitHub Pages é hospedagem estática:** ele publica apenas arquivos (`dist/`). O Docker do workflow roda só no build do GitHub Actions para gerar o `dist/` — o Pages **não executa containers**, não roda código de servidor e não tem como conectar à sua máquina. Para backend real (IA, proxy Hugging Face), rode `docker compose --profile backend up` no seu PC ou num host com Docker e aponte a URL no app Configurações do VessieOS (Sistema → Backend e serviços).
+- A IA (LM Studio) precisa rodar localmente na máquina de quem acessa o site, ou use o provedor **Hugging Face** em Vessie IA (token do usuário no navegador, ou `HF_TOKEN` no backend).
 - O sistema de plugins (`src/hook/plugins/`) registra comandos/MCP/conteúdo no boot, mas ainda não tem consumidor na UI (paleta e terminal usam registros próprios) — infraestrutura presente, integração pendente. Ver `docs/AUDIT.md`.
 - Discord: a conexão opcional usa o fluxo implicit (`response_type=token`, sem segredo no navegador) com callback na página `Erro` do `index.html` único; exige um app seu no Discord Developer Portal (App ID + redirect URI exata). O chat continua local. GitHub não tem integração no app (apenas atalho de browser).
 - Sem Service Worker/PWA instalável e sem COOP/COEP no GitHub Pages (limitações do host estático) — detalhes em `docs/compatibility-matrix.md`.

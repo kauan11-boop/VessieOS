@@ -12,6 +12,18 @@
 export interface EmuLogLine { level: string; msg: string }
 export interface EmuSection { name: string; va: number; size: number }
 export interface EmuEvent { type: string; payload?: unknown }
+export type EmuRenderMode = 'auto' | 'webgpu' | 'webgl2' | 'canvas2d';
+
+function readRenderModeFromSettings(): EmuRenderMode {
+  try {
+    const raw = localStorage.getItem('vessieos_react_v1');
+    const s = raw ? (JSON.parse(raw) as { settings?: { gpuBackend?: string } }).settings : undefined;
+    if (s?.gpuBackend === 'vulkan') return 'webgpu';
+    if (s?.gpuBackend === 'd3d11') return 'webgl2';
+    if (s?.gpuBackend === 'software') return 'canvas2d';
+  } catch { /* sem localStorage: auto */ }
+  return 'auto';
+}
 
 /**
  * Teto de SILÊNCIO durante a carga (não de duração total): o frame ocupado
@@ -75,6 +87,12 @@ class EmulatorHost {
   /** Último emu:perf do frame (stats do renderer soft-D3D11). */
   perfStats: Record<string, unknown> | null = null;
   rendererName = '';
+  /** Modo de apresentação pedido pela API/Configurações (auto|webgpu|webgl2|canvas2d). */
+  renderMode: EmuRenderMode = readRenderModeFromSettings();
+  /** Último backend GPU reportado pelo frame (emu:gpu). */
+  gpuBackend = 'indicando';
+  private renderWaiters = new Map<number, (dataUrl: string | null) => void>();
+  private renderInfoWaiters = new Map<number, (info: unknown) => void>();
 
   constructor() {
     window.addEventListener('message', (e) => this.onMessage(e));
@@ -181,8 +199,13 @@ class EmulatorHost {
     if (this.logBatchTimer !== undefined) { clearTimeout(this.logBatchTimer); this.logBatchTimer = undefined; }
     this.perfStats = null;
     this.rendererName = '';
+    this.gpuBackend = 'indicando';
     this.memWaiters.forEach((r) => r([]));
     this.memWaiters.clear();
+    this.renderWaiters.forEach((r) => r(null));
+    this.renderWaiters.clear();
+    this.renderInfoWaiters.forEach((r) => r(null));
+    this.renderInfoWaiters.clear();
     this.clearLoadWatchdogs();
     this.clearThrottles();
     if (frame) { frame.removeAttribute('src'); frame.src = 'about:blank'; }
@@ -354,7 +377,29 @@ class EmulatorHost {
         this.ready = true;
         this.stopReadyPing();
         this.flushQueue();
+        // Aplica o modo de apresentação atual (settings/API) assim que o frame responde.
+        if (this.renderMode !== 'auto') this.send('emu:render-mode', { mode: this.renderMode });
         break;
+      case 'emu:gpu':
+        this.gpuBackend = String(p.backend ?? 'indicando');
+        break;
+      case 'emu:render-info': {
+        const reqId = Number(p.reqId ?? -1);
+        if (reqId >= 0) {
+          const w = this.renderInfoWaiters.get(reqId);
+          if (w) { this.renderInfoWaiters.delete(reqId); w(p.info ?? null); }
+        }
+        break;
+      }
+      case 'emu:render-capture': {
+        const reqId = Number(p.reqId ?? -1);
+        const w = this.renderWaiters.get(reqId);
+        if (w) {
+          this.renderWaiters.delete(reqId);
+          w(typeof p.dataUrl === 'string' ? p.dataUrl : null);
+        }
+        break;
+      }
       case 'emu:log': {
         const line = { level: String(p.level ?? 'info'), msg: String(p.msg ?? '').slice(0, 8192) };
         this.logs.push(line);
@@ -477,6 +522,58 @@ class EmulatorHost {
         this.unloadSession('Stop sem resposta do frame');
       }
     }, 3000);
+  }
+
+  /** Define o backend de apresentação (API externa/interna) e avisa o frame. */
+  setRenderMode(mode: EmuRenderMode): void {
+    this.renderMode = mode;
+    try { localStorage.setItem('vessieos_emu_render_mode', mode); } catch { /* best-effort */ }
+    // Sincroniza Configurações > Sistema (gpuBackend) para persistir entre sessões.
+    try {
+      const raw = localStorage.getItem('vessieos_react_v1');
+      const parsed = raw ? (JSON.parse(raw) as { settings?: Record<string, unknown> }) : {};
+      const gpuBackend = mode === 'webgpu' ? 'vulkan' : mode === 'webgl2' ? 'd3d11' : mode === 'canvas2d' ? 'software' : 'auto';
+      parsed.settings = { ...(parsed.settings ?? {}), gpuBackend };
+      localStorage.setItem('vessieos_react_v1', JSON.stringify(parsed));
+    } catch { /* sessão sem persistência */ }
+    if (this.token) this.send('emu:render-mode', { mode });
+  }
+
+  /** Captura o frame atual (D3D11 ou 2D) como PNG data URL; null se indisponível. */
+  captureFrame(): Promise<string | null> {
+    if (!this.token || !this.ready) return Promise.resolve(null);
+    const reqId = ++this.reqSeq;
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        if (this.renderWaiters.delete(reqId)) resolve(null);
+      }, 4000);
+      this.renderWaiters.set(reqId, (dataUrl) => { clearTimeout(timer); resolve(dataUrl); });
+      this.send('emu:render-capture', { reqId });
+    });
+  }
+
+  /** Info do apresentador (backend real, frames, tempo médio, WebGPU disponível). */
+  requestRenderInfo(): Promise<unknown> {
+    if (!this.token || !this.ready) return Promise.resolve(null);
+    const reqId = ++this.reqSeq;
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        if (this.renderInfoWaiters.delete(reqId)) resolve(null);
+      }, 4000);
+      this.renderInfoWaiters.set(reqId, (info) => { clearTimeout(timer); resolve(info); });
+      this.send('emu:render-info', { reqId });
+    });
+  }
+
+  /** Resumo síncrono do renderer ativo (para APIs/diagnóstico). */
+  getRendererInfo(): Record<string, unknown> {
+    const present = (this.perfStats?.present as Record<string, unknown> | undefined) ?? null;
+    return {
+      renderMode: this.renderMode,
+      gpuMirror: this.gpuBackend,
+      rendererName: this.rendererName,
+      present,
+    };
   }
 
   readMemory(addr: number, len: number): Promise<number[]> {

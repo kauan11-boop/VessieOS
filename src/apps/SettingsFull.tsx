@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  BellOff, Bluetooth, Check, Contrast, Crosshair, Image as ImageIcon, Info, Link2,
+  BellOff, Bluetooth, Check, Contrast, Cpu, Crosshair, Image as ImageIcon, Info, Link2,
   ListChecks, Lock, MoonStar, Palette, PanelBottom, Plane, RotateCcw, Ruler, Save,
-  Search, Settings, SlidersHorizontal, Sun, User, Volume1, Volume2, VolumeX, Wifi,
+  Search, Server, Settings, SlidersHorizontal, Sun, User, Volume1, Volume2, VolumeX, Wifi,
 } from 'lucide-react';
 import type { AppApi, OSSettings } from '../types';
 import { APPS, WALLPAPERS } from '../data/apps';
@@ -130,6 +130,25 @@ export function SettingsFull({ api }: { api: AppApi }) {
   const [query, setQuery] = useState('');
   const [nameDraft, setNameDraft] = useState(s.userName);
   const [customWall, setCustomWall] = useState('');
+  // Configuração de serviços/renderização (substitui o antigo .env do navegador).
+  const [backendDraft, setBackendDraft] = useState(s.backendUrl);
+  const [hfModelDraft, setHfModelDraft] = useState(s.hfModel);
+  useEffect(() => { setBackendDraft(s.backendUrl); }, [s.backendUrl]);
+  useEffect(() => { setHfModelDraft(s.hfModel); }, [s.hfModel]);
+
+  const saveBackend = () => {
+    const value = backendDraft.trim().replace(/\/+$/, '');
+    if (value && !/^https:\/\//i.test(value)) {
+      api.notify('Sistema', 'A URL do backend precisa começar com https://.', 'warn');
+      return;
+    }
+    up({ backendUrl: value });
+    api.notify('Sistema', value ? `Backend configurado: ${value}` : 'URL do backend limpa — usando a origem atual.', 'success');
+  };
+  const saveHf = () => {
+    up({ hfModel: hfModelDraft.trim() || s.hfModel });
+    api.notify('Sistema', 'Modelo de IA salvo.', 'success');
+  };
 
   // Mantém o rascunho do nome em sincronia quando ele muda fora daqui (ex.: login).
   useEffect(() => { setNameDraft(s.userName); }, [s.userName]);
@@ -376,6 +395,81 @@ export function SettingsFull({ api }: { api: AppApi }) {
                 Icon={Crosshair} title="Modo foco" desc="Menos distrações enquanto trabalha"
                 on={s.focus} onChange={(v) => up({ focus: v })}
               />
+            </div>
+            <div className="sf-card">
+              <h4 className="sf-card-title">Backend e serviços</h4>
+              <p className="sf-hint">
+                Substitui o antigo <code>.env</code> (<code>VITE_BACKEND_URL</code>): a URL abaixo é salva
+                no VessieOS e usada por Vessie IA, Discord e Runtime. Hospede o Compose num servidor com
+                HTTPS e aponte a origem; teste em Runtime → Servidor.
+              </p>
+              <label className="sf-field">
+                <span>URL HTTPS do backend (sem /api)</span>
+                <input
+                  value={backendDraft} onChange={(e) => setBackendDraft(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && saveBackend()}
+                  placeholder="https://api.seudominio.com (vazio = origem atual)"
+                  spellCheck={false} autoComplete="url"
+                />
+              </label>
+              <div className="sf-actions-row">
+                <button type="button" className="sf-btn" onClick={saveBackend}>
+                  <Server size={15} /> Salvar URL do backend
+                </button>
+                <button type="button" className="sf-btn sf-btn-ghost" onClick={() => setBackendDraft(s.backendUrl)}>
+                  <RotateCcw size={15} /> Restaurar
+                </button>
+              </div>
+              <label className="sf-field">
+                <span>Token do Hugging Face (fica só neste navegador/configurações)</span>
+                <input
+                  type="password" value={s.hfToken} spellCheck={false} autoComplete="off"
+                  placeholder="hf_…"
+                  onChange={(e) => up({ hfToken: e.target.value })}
+                />
+              </label>
+              <label className="sf-field">
+                <span>Modelo padrão (Hugging Face)</span>
+                <input
+                  value={hfModelDraft} onChange={(e) => setHfModelDraft(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && saveHf()}
+                  spellCheck={false} autoComplete="off"
+                />
+              </label>
+              <div className="sf-actions-row">
+                <button type="button" className="sf-btn" onClick={saveHf}>
+                  <Save size={15} /> Salvar modelo
+                </button>
+              </div>
+            </div>
+            <div className="sf-card">
+              <h4 className="sf-card-title">Emulador — renderização e log</h4>
+              <div className="sf-row sf-row-block">
+                <div className="sf-row-text">
+                  <span className="sf-row-icon"><Cpu size={17} /></span>
+                  <div className="sf-row-labels">
+                    <strong>Backend gráfico do jogo</strong>
+                    <span>Vulkan (WebGPU) tem preferência no modo automático; D3D11 (WebGL2) é o fallback acelerado</span>
+                  </div>
+                </div>
+                <div className="sf-segmented" role="group" aria-label="Backend gráfico do emulador">
+                  {([['auto', 'Automático'], ['vulkan', 'Vulkan'], ['d3d11', 'D3D11'], ['software', 'Software']] as const).map(([v, label]) => (
+                    <button
+                      key={v} type="button" aria-pressed={s.gpuBackend === v}
+                      className={s.gpuBackend === v ? 'active' : ''}
+                      onClick={() => up({ gpuBackend: v })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <ToggleRow
+                Icon={ListChecks} title="Log verboso de APIs do emulador"
+                desc="Mostra cada chamada (HeapAlloc, CriticalSection…). Desligado, repetidas são agrupadas (×N)"
+                on={s.emuVerboseLog} onChange={(v) => up({ emuVerboseLog: v })}
+              />
+              <p className="sf-hint">A troca de backend gráfico vale ao abrir/recarregar a janela do jogo.</p>
             </div>
           </>
         )}

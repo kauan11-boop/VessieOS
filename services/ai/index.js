@@ -8,7 +8,7 @@ app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   }
   if (req.method === 'OPTIONS') return res.sendStatus(origin && !allowedOrigins.has(origin) ? 403 : 204);
   next();
@@ -51,7 +51,50 @@ const modelDisabled = (res) => res.status(503).json({
   code: 'AI_DISABLED',
 });
 
-app.get('/health', (_req, res) => res.json({ status: aiEnabled && generatorPromise ? 'ready' : 'idle', mode: aiEnabled ? 'model' : 'light', model, activeRequests }));
+const hfToken = process.env.HF_TOKEN || ''; // fallback opcional de servidor; o preferido é o token enviado pelo navegador (Authorization / X-HF-Token)
+
+function resolveHfToken(req) {
+  const fromHeader = String(req.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim()
+    || String(req.get('X-HF-Token') || '').trim();
+  return (hfToken || fromHeader).trim();
+}
+
+app.get('/health', (_req, res) => res.json({ status: aiEnabled && generatorPromise ? 'ready' : 'idle', mode: aiEnabled ? 'model' : 'light', model, activeRequests, huggingface: !!hfToken }));
+
+// Proxy Hugging Face Inference API (OpenAI-compatible router). O token fica no
+// servidor (HF_TOKEN); o cliente nunca precisa expô-lo. Sem HF_TOKEN devolve
+// 503 honesto, sem simular resposta.
+app.post('/hf/chat', async (req, res) => {
+  const token = resolveHfToken(req);
+  if (!token) return res.status(503).json({ error: 'HF_TOKEN não configurado no backend e nenhum token no header Authorization.', code: 'HF_DISABLED' });
+  const messages = req.body?.messages;
+  if (!Array.isArray(messages) || !messages.length) return res.status(400).json({ error: 'messages vazio ou inválido.' });
+  const modelId = String(req.body?.model || process.env.HF_MODEL || 'Qwen/Qwen2.5-7B-Instruct').slice(0, 200);
+  const safeMessages = messages.slice(0, 20).map((m) => ({
+    role: m?.role === 'assistant' ? 'assistant' : m?.role === 'system' ? 'system' : 'user',
+    content: String(m?.content ?? '').slice(0, MAX_PROMPT_CHARS),
+  })).filter((m) => m.content);
+  if (!safeMessages.length) return res.status(400).json({ error: 'mensagens sem conteúdo.' });
+  try {
+    const upstream = await fetch('https://router.huggingface.co/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        model: modelId,
+        messages: safeMessages,
+        max_tokens: Math.min(Math.max(Number(req.body?.max_tokens || 512), 16), 2048),
+        temperature: Number.isFinite(Number(req.body?.temperature)) ? Number(req.body.temperature) : 0.4,
+      }),
+    });
+    const bodyText = await upstream.text();
+    if (!upstream.ok) return res.status(upstream.status).json({ error: `Hugging Face HTTP ${upstream.status}`, detail: bodyText.slice(0, 300) });
+    let data;
+    try { data = JSON.parse(bodyText); } catch { return res.status(502).json({ error: 'Resposta inválida do Hugging Face.' }); }
+    res.json({ text: data?.choices?.[0]?.message?.content ?? data?.generated_text ?? '', model: modelId });
+  } catch (error) {
+    res.status(502).json({ error: error instanceof Error ? error.message : String(error) });
+  }
+});
 
 // Advisory-only local agent: bounded, deterministic recommendations; it never mutates runtime settings.
 app.post('/optimize', (req, res) => {

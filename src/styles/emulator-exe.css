@@ -154,3 +154,28 @@
 .exx-mem-hex { color: #ddd6fe; flex: 1; }
 .exx-mem-ascii { color: #c4b5fd; }
 .exx-mem-note { flex: none; padding: 8px 14px 0; color: #fca5a5; font-size: .74rem; }
+
+/* ---------- Memória de correções do emulador ---------- */
+.exx-knowledge-hint { color: var(--exx-dim); font-size: .74rem; margin: 2px 0 8px; line-height: 1.5; }
+.exx-kn-fixes { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.exx-kn-fix { display: flex; flex-direction: column; gap: 2px; padding: 7px 9px; border-radius: 6px; background: rgba(167,139,250,.08); border: 1px solid var(--exx-border); position: relative; }
+.exx-kn-fix b { font-size: .78rem; color: #e0e7ff; padding-right: 28px; }
+.exx-kn-fix small { font-size: .72rem; color: var(--exx-dim); white-space: pre-wrap; word-break: break-word; }
+.exx-kn-fix .mini-btn { position: absolute; top: 5px; right: 5px; padding: 4px; min-height: 26px; }
+.exx-kn-src { align-self: flex-start; font-size: .62rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 999px; background: rgba(96,165,250,.18); color: #93c5fd; }
+.exx-kn-src.ai { background: rgba(192,132,252,.2); color: #d8b4fe; }
+.exx-kn-add { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.exx-kn-add input, .exx-kn-add textarea { width: 100
+/* ---------- Memória de correções do emulador ---------- */
+.exx-knowledge-hint { color: var(--exx-dim); font-size: .74rem; margin: 2px 0 8px; line-height: 1.5; }
+.exx-kn-fixes { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.exx-kn-fix { display: flex; flex-direction: column; gap: 2px; padding: 7px 9px; border-radius: 6px; background: rgba(167,139,250,.08); border: 1px solid var(--exx-border); position: relative; }
+.exx-kn-fix b { font-size: .78rem; color: #e0e7ff; padding-right: 28px; }
+.exx-kn-fix small { font-size: .72rem; color: var(--exx-dim); white-space: pre-wrap; word-break: break-word; }
+.exx-kn-fix .mini-btn { position: absolute; top: 5px; right: 5px; padding: 4px; min-height: 26px; }
+.exx-kn-src { align-self: flex-start; font-size: .62rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 999px; background: rgba(96,165,250,.18); color: #93c5fd; }
+.exx-kn-src.ai { background: rgba(192,132,252,.2); color: #d8b4fe; }
+.exx-kn-add { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.exx-kn-add input, .exx-kn-add textarea { width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 6px; background: rgba(0,0,0,.35); border: 1px solid var(--exx-border); color: var(--exx-text); font-size: .78rem; font-family: inherit; resize: vertical; }
+.exx-kn-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.exx-kn-msg { margin: 8px 0 0; font-size: .74rem; color: #fde68a; line-height: 1.5; }

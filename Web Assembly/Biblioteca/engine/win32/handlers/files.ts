@@ -1448,6 +1448,12 @@ export function registerFileHandlers(registry: RegistroFiles, runtime: FileHandl
   reg('GetFullPathNameW', 0, 16, caminhoCompleto(true));
   reg('GetFullPathNameA', 0, 16, caminhoCompleto(false));
 
+  // Página de código ANSI/OEM do processo (CRT/Unity consultam via GetProcAddress).
+  // Sem handler o GetProcAddress devolvia NULL e o guest pulava o caminho ANSI.
+  reg('AreFileApisANSI', 0, 0, () => 1);
+  reg('SetFileApisToOEM', 0, 0, () => 0); // sem efeito observável no VFS UTF-8
+  reg('SetFileApisToANSI', 0, 0, () => 0); // no-op
+
   const envGet = (wide: boolean) => (ctx: HleContext): number => {
     const mem = getMem(ctx);
     const name = wide ? readStrW(ctx, mem, lerArg(ctx, 0)) : readStrA(ctx, mem, lerArg(ctx, 0));

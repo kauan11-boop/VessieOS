@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import type { AppApi } from '../types';
 import { backendApiUrl } from '../os/backendConfig';
+import { HF_DEFAULT_MODEL, hfChat, loadHfConfig, saveHfConfig } from '../os/huggingface';
 import '../styles/vessieai-full.css';
 
 /* ================================================================
@@ -18,8 +19,9 @@ import '../styles/vessieai-full.css';
    ================================================================ */
 
 type Role = 'user' | 'assistant';
-type Source = 'lmstudio' | 'local';
+type Source = 'lmstudio' | 'huggingface' | 'local';
 type ConnStatus = 'idle' | 'testing' | 'online' | 'offline';
+type Provider = 'lmstudio' | 'huggingface';
 
 interface Msg {
   id: number;
@@ -30,6 +32,7 @@ interface Msg {
 
 const URL_KEY = 'vessieai_full_url';
 const MODEL_KEY = 'vessieai_full_model';
+const PROVIDER_KEY = 'vessieai_full_provider';
 const DEFAULT_BASE = backendApiUrl('/api/ai');
 const TIMEOUT_MS = 4000;
 const MAX_HISTORY = 10;
@@ -254,6 +257,9 @@ export function VessieAIFull({ api }: { api: AppApi }) {
   const [statusMsg, setStatusMsg] = useState('Não testado — modo local ativo');
   const [models, setModels] = useState<string[]>([]);
   const [model, setModel] = useState(() => stored(MODEL_KEY, ''));
+  const [provider, setProvider] = useState<Provider>(() => (stored(PROVIDER_KEY, 'lmstudio') === 'huggingface' ? 'huggingface' : 'lmstudio'));
+  const [hfToken, setHfToken] = useState(() => loadHfConfig().token);
+  const [hfModel, setHfModel] = useState(() => loadHfConfig().model || HF_DEFAULT_MODEL);
   const [showSettings, setShowSettings] = useState(true);
 
   const idRef = useRef(1);
@@ -268,6 +274,8 @@ export function VessieAIFull({ api }: { api: AppApi }) {
   baseRef.current = baseUrl;
   const modelRef = useRef(model);
   modelRef.current = model;
+  const providerRef = useRef(provider);
+  providerRef.current = provider;
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -318,15 +326,27 @@ export function VessieAIFull({ api }: { api: AppApi }) {
   }, []);
 
   const fetchReply = useCallback(async (question: string, history: Msg[]): Promise<string | null> => {
-    const base = normalizeBase(baseRef.current);
+    const recent = history.slice(-MAX_HISTORY).map((m): { role: 'user' | 'assistant'; content: string } => ({
+      role: m.role === 'user' ? 'user' : 'assistant',
+      content: m.text,
+    }));
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     const to = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
-      const recent = history.slice(-MAX_HISTORY).map((m) => ({
-        role: m.role === 'user' ? 'user' : 'assistant',
-        content: m.text,
-      }));
+      // Provedor Hugging Face: chamada real ao Inference API (sem token, lança).
+      if (providerRef.current === 'huggingface') {
+        const cfg = loadHfConfig();
+        if (!cfg.token) return null;
+        const text = await hfChat([
+          { role: 'system', content: VESSY_PROMPT },
+          ...recent,
+          { role: 'user', content: question },
+        ], { signal: ctrl.signal, maxTokens: 512 });
+        clearTimeout(to);
+        return text.trim() || null;
+      }
+      const base = normalizeBase(baseRef.current);
       const r = await fetch(`${base.startsWith('/') ? backendApiUrl(`${base}/generate`) : `${base}/generate`}`, {
         method: 'POST',
         signal: ctrl.signal,
@@ -361,15 +381,18 @@ export function VessieAIFull({ api }: { api: AppApi }) {
 
     const fromLM = lmText !== null;
     const full = lmText ?? localReply(q, api.userName);
+    const usingHf = providerRef.current === 'huggingface';
     if (fromLM) {
       setStatus('online');
-      setStatusMsg(modelRef.current ? `LM Studio conectado · ${modelRef.current}` : 'LM Studio conectado');
+      setStatusMsg(usingHf
+        ? `Hugging Face conectado · ${loadHfConfig().model}`
+        : (modelRef.current ? `LM Studio conectado · ${modelRef.current}` : 'LM Studio conectado'));
     } else {
       setStatus('offline');
-      setStatusMsg('LM Studio não respondeu — modo local');
+      setStatusMsg(usingHf ? 'Hugging Face não respondeu (configure o token) — modo local' : 'LM Studio não respondeu — modo local');
     }
     const id = idRef.current++;
-    setMsgs((m) => [...m, { id, role: 'assistant', text: '', source: fromLM ? 'lmstudio' : 'local' }]);
+    setMsgs((m) => [...m, { id, role: 'assistant', text: '', source: fromLM ? (usingHf ? 'huggingface' : 'lmstudio') : 'local' }]);
     await streamInto(id, full);
     if (mountedRef.current && genRef.current === gen) setBusy(false);
   }, [api.userName, busy, fetchReply, input, streamInto]);
@@ -378,6 +401,26 @@ export function VessieAIFull({ api }: { api: AppApi }) {
     const base = normalizeBase(baseRef.current);
     setStatus('testing');
     setStatusMsg('Testando conexão…');
+    if (providerRef.current === 'huggingface') {
+      const cfg = loadHfConfig();
+      if (!cfg.token) {
+        setStatus('offline');
+        setStatusMsg('Hugging Face sem token — cole seu token HF acima');
+        if (!silent) api.notify('Vessie IA', 'Cole o token do Hugging Face para ativar este provedor.', 'warn');
+        return;
+      }
+      try {
+        const text = await hfChat([{ role: 'user', content: 'Responda apenas: ok' }], { maxTokens: 8, temperature: 0 });
+        setStatus('online');
+        setStatusMsg(`Hugging Face conectado · ${cfg.model || HF_DEFAULT_MODEL}${text ? '' : ''}`);
+        if (!silent) api.notify('Vessie IA', `Hugging Face conectado (${cfg.model}).`, 'success');
+      } catch (err) {
+        setStatus('offline');
+        setStatusMsg(`Hugging Face falhou: ${err instanceof Error ? err.message.slice(0, 90) : 'erro'}`);
+        if (!silent) api.notify('Vessie IA', 'Não consegui falar com o Hugging Face — verifique token/modelo.', 'warn');
+      }
+      return;
+    }
     const ctrl = new AbortController();
     const to = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
@@ -460,47 +503,117 @@ export function VessieAIFull({ api }: { api: AppApi }) {
 
       {/* ---------- painel LM Studio ---------- */}
       {showSettings && (
-        <section className="vai-settings" aria-label="Rede local (LM Studio)">
+        <section className="vai-settings" aria-label="Provedor de IA">
           <div className="vai-settings-head">
             <PlugZap size={14} />
-            <span>Rede local (LM Studio)</span>
+            <span>Provedor de IA</span>
             <ChevronDown size={14} className="vai-chev" />
           </div>
-          <div className="vai-settings-row">
-            <input
-              className="vai-url"
-              value={baseUrl}
-              onChange={(e) => onUrlChange(e.target.value)}
-              placeholder="http://localhost:1234"
-              spellCheck={false}
-              aria-label="URL do LM Studio"
-              title="URL base do servidor LM Studio (OpenAI-compatible)"
-            />
-            <button type="button" className="vai-test" onClick={() => void testConnection()}
-              disabled={status === 'testing' || busy}>
-              {status === 'testing' ? <RefreshCw size={14} className="vai-spin" /> : <PlugZap size={14} />}
-              Testar conexão
-            </button>
+          <div className="vai-settings-row" role="group" aria-label="Escolher provedor">
+            <button
+              type="button"
+              className={`vai-test${provider === 'lmstudio' ? ' primary' : ''}`}
+              aria-pressed={provider === 'lmstudio'}
+              onClick={() => {
+                setProvider('lmstudio');
+                providerRef.current = 'lmstudio';
+                try { localStorage.setItem(PROVIDER_KEY, 'lmstudio'); } catch { /* ignore */ }
+                setStatus('idle'); setStatusMsg('LM Studio selecionado — clique em Testar conexão');
+              }}
+            >LM Studio (local)</button>
+            <button
+              type="button"
+              className={`vai-test${provider === 'huggingface' ? ' primary' : ''}`}
+              aria-pressed={provider === 'huggingface'}
+              onClick={() => {
+                setProvider('huggingface');
+                providerRef.current = 'huggingface';
+                try { localStorage.setItem(PROVIDER_KEY, 'huggingface'); } catch { /* ignore */ }
+                setStatus('idle'); setStatusMsg('Hugging Face selecionado — configure token e modelo');
+              }}
+            >Hugging Face</button>
           </div>
-          {models.length > 0 && (
-            <label className="vai-model">
-              <span>Modelo</span>
-              <select
-                value={model}
-                onChange={(e) => {
-                  setModel(e.target.value);
-                  try { localStorage.setItem(MODEL_KEY, e.target.value); } catch { /* ignore */ }
-                }}
-                aria-label="Modelo do LM Studio"
-              >
-                {models.map((mm) => <option key={mm} value={mm}>{mm}</option>)}
-              </select>
-            </label>
+          {provider === 'lmstudio' ? (
+            <>
+              <div className="vai-settings-row">
+                <input
+                  className="vai-url"
+                  value={baseUrl}
+                  onChange={(e) => onUrlChange(e.target.value)}
+                  placeholder="http://localhost:1234"
+                  spellCheck={false}
+                  aria-label="URL do LM Studio"
+                  title="URL base do servidor LM Studio (OpenAI-compatible)"
+                />
+                <button type="button" className="vai-test" onClick={() => void testConnection()}
+                  disabled={status === 'testing' || busy}>
+                  {status === 'testing' ? <RefreshCw size={14} className="vai-spin" /> : <PlugZap size={14} />}
+                  Testar conexão
+                </button>
+              </div>
+              {models.length > 0 && (
+                <label className="vai-model">
+                  <span>Modelo</span>
+                  <select
+                    value={model}
+                    onChange={(e) => {
+                      setModel(e.target.value);
+                      try { localStorage.setItem(MODEL_KEY, e.target.value); } catch { /* ignore */ }
+                    }}
+                    aria-label="Modelo do LM Studio"
+                  >
+                    {models.map((mm) => <option key={mm} value={mm}>{mm}</option>)}
+                  </select>
+                </label>
+              )}
+              <p className="vai-hint">
+                Endpoint: <code>{normalizeBase(baseUrl)}/v1/chat/completions</code> · timeout de 4s ·
+                sem resposta, uso meu modo local. Se o navegador bloquear, ative o <strong>CORS</strong> no servidor do LM Studio.
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="vai-settings-row">
+                <input
+                  className="vai-url"
+                  type="password"
+                  value={hfToken}
+                  onChange={(e) => {
+                    setHfToken(e.target.value);
+                    saveHfConfig({ token: e.target.value, model: hfModel });
+                  }}
+                  placeholder="hf_... (token da Hugging Face)"
+                  spellCheck={false}
+                  autoComplete="off"
+                  aria-label="Token do Hugging Face"
+                  title="Token de acesso da Hugging Face (salvo só neste navegador)"
+                />
+              </div>
+              <div className="vai-settings-row">
+                <input
+                  className="vai-url"
+                  value={hfModel}
+                  onChange={(e) => {
+                    setHfModel(e.target.value);
+                    saveHfConfig({ token: hfToken, model: e.target.value });
+                  }}
+                  placeholder={HF_DEFAULT_MODEL}
+                  spellCheck={false}
+                  aria-label="Modelo do Hugging Face"
+                  title="ID do modelo no Hugging Face Inference API"
+                />
+                <button type="button" className="vai-test" onClick={() => void testConnection()}
+                  disabled={status === 'testing' || busy}>
+                  {status === 'testing' ? <RefreshCw size={14} className="vai-spin" /> : <PlugZap size={14} />}
+                  Testar conexão
+                </button>
+              </div>
+              <p className="vai-hint">
+                Endpoint real: <code>router.huggingface.co/v1/chat/completions</code>. O token fica só no seu navegador
+                (ou use <code>HF_TOKEN</code> no backend). Sem token, nenhuma chamada é feita — uso meu modo local.
+              </p>
+            </>
           )}
-          <p className="vai-hint">
-            Endpoint: <code>{normalizeBase(baseUrl)}/v1/chat/completions</code> · timeout de 4s ·
-            sem resposta, uso meu modo local. Se o navegador bloquear, ative o <strong>CORS</strong> no servidor do LM Studio.
-          </p>
         </section>
       )}
 
@@ -521,7 +634,7 @@ export function VessieAIFull({ api }: { api: AppApi }) {
                     : <span className="vai-typing" aria-label="Vessie digitando"><i /><i /><i /></span>}
                 </div>
                 {m.source && m.text && (
-                  <small className="vai-source">{m.source === 'lmstudio' ? 'via LM Studio' : 'modo local'}</small>
+                  <small className="vai-source">{m.source === 'lmstudio' ? 'via LM Studio' : m.source === 'huggingface' ? 'via Hugging Face' : 'modo local'}</small>
                 )}
               </div>
             </div>

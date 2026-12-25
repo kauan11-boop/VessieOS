@@ -66,7 +66,7 @@ export function BackendControlPanel() {
   return (
     <section aria-label="Servidor VessieOS">
       <h4><Server size={16} /> Servidor completo conectado ao GitHub Pages</h4>
-      <p className="rd-note">O site público é estático. Hospede o Compose em um servidor com domínio e HTTPS, informe a origem abaixo (ex.: https://api.seudominio.com) e permita a origem https://kauan11-boop.github.io na configuração CORS do backend.</p>
+      <p className="rd-note">O site público é estático. Hospede o Compose em um servidor com domínio e HTTPS, informe a origem abaixo (ex.: https://api.seudominio.com) — fica salva nas Configurações do VessieOS (Sistema → Backend e serviços) — e permita a origem https://kauan11-boop.github.io na configuração CORS do backend.</p>
       <label className="rd-field">URL HTTPS do backend (sem /api)
         <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="https://api.seudominio.com" spellCheck={false} autoComplete="url" />
       </label>

@@ -20,6 +20,8 @@ import type { Win32Runtime } from '../../Web Assembly/Biblioteca/engine/win32';
 import type { Win32Host, Win32Surface, Win32Window } from '../../Web Assembly/Biblioteca/engine/win32/types';
 import type { SessaoRetroTick } from '../../Web Assembly/Biblioteca/engine/comandos/retrotick';
 import { detectarHardware } from '../../Web Assembly/Biblioteca/hw';
+import { GpuPresenter, type GpuBackendPref } from '../os/gpuPresent';
+import { FramePresenter, getOrCreateGpuCanvas, type RenderMode } from './render-backend';
 
 const token = new URLSearchParams(location.search).get('k') ?? '';
 const screenEl = document.getElementById('screen');
@@ -28,6 +30,52 @@ const canvas: HTMLCanvasElement = canvasAusente ? document.createElement('canvas
 if (!canvas.width) canvas.width = 640;
 if (!canvas.height) canvas.height = 400;
 const ctx = canvas.getContext('2d');
+// Mirror 2D (GDI/RetroTick) tem canvas PRÓPRIO: o #gpu é do FramePresenter
+// (frames D3D11 RGBA) — dois contextos GPU no mesmo canvas se destruiriam.
+const gpuDisplayEl = document.getElementById('gpu-mirror');
+const gpuDisplay: HTMLCanvasElement | null = gpuDisplayEl instanceof HTMLCanvasElement ? gpuDisplayEl : null;
+/** Preferência de GPU lida das OSSettings (Configurações > Sistema); default auto. */
+function readGpuPref(): GpuBackendPref {
+  try {
+    const raw = localStorage.getItem('vessieos_react_v1');
+    const s = raw ? (JSON.parse(raw) as { settings?: { gpuBackend?: string; emuVerboseLog?: boolean } }).settings : undefined;
+    const v = s?.gpuBackend;
+    return v === 'vulkan' || v === 'd3d11' || v === 'software' ? v : 'auto';
+  } catch { return 'auto'; }
+}
+function readVerboseLog(): boolean {
+  try {
+    const raw = localStorage.getItem('vessieos_react_v1');
+    const s = raw ? (JSON.parse(raw) as { settings?: { emuVerboseLog?: boolean } }).settings : undefined;
+    return s?.emuVerboseLog === true;
+  } catch { return false; }
+}
+let gpuPresenter: GpuPresenter | null = null;
+/** Recria o canvas #gpu-mirror: um canvas só aceita um tipo de contexto GPU (troca de backend). */
+function mirrorCanvas(): HTMLCanvasElement | null {
+  try {
+    document.getElementById('gpu-mirror')?.remove();
+    const c = document.createElement('canvas');
+    c.id = 'gpu-mirror';
+    c.width = canvas.width; c.height = canvas.height;
+    c.setAttribute('aria-hidden', 'true');
+    c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:none;pointer-events:none;object-fit:contain;z-index:1;';
+    document.body.appendChild(c);
+    return c;
+  } catch { return null; }
+}
+async function initGpu(prefOverride?: 'auto' | 'vulkan' | 'd3d11' | 'software'): Promise<void> {
+  const pref = prefOverride ?? readGpuPref();
+  gpuPresenter?.dispose();
+  gpuPresenter = new GpuPresenter((level, msg) => log(level, msg));
+  const backend = await gpuPresenter.init(canvas, mirrorCanvas(), pref);
+  post('emu:gpu', { backend, pref });
+  log('info', `[GPU] apresentação: ${backend} (preferência ${pref}).`);
+  gpuPresenter.requestPresent();
+}
+window.addEventListener('storage', (e) => {
+  if (e.key === 'vessieos_react_v1') void initGpu();
+});
 
 let engine: EmulatorEngine | null = null;
 let runtime: Win32Runtime | null = null;
@@ -63,9 +111,62 @@ function setStage(text: string | null, stageCode = 'loading'): void {
 function post(type: string, payload?: unknown): void {
   parent.postMessage({ token, type, payload }, location.origin);
 }
+
+/** Apresentação GPU/2D dos frames D3D11 (WebGPU → WebGL2 → Canvas2D). */
+let presenter: FramePresenter | null = null;
+function getPresenter(): FramePresenter {
+  presenter ??= new FramePresenter(getOrCreateGpuCanvas(), (level, msg) => log(level, msg));
+  return presenter;
+}
+function initialRenderMode(): RenderMode {
+  // Preferência unificada das OSSettings (Configurações > Sistema):
+  // vulkan→webgpu, d3d11→webgl2, software→canvas2d; legado como fallback.
+  const pref = readGpuPref();
+  if (pref === 'vulkan') return 'webgpu';
+  if (pref === 'd3d11') return 'webgl2';
+  if (pref === 'software') return 'canvas2d';
+  try {
+    const saved = localStorage.getItem('vessieos_emu_render_mode');
+    if (saved === 'auto' || saved === 'webgpu' || saved === 'webgl2' || saved === 'canvas2d') return saved;
+  } catch { /* sem localStorage: usa auto */ }
+  return 'auto';
+}
+let presenterInitKicked = false;
+function kickPresenterInit(): void {
+  if (presenterInitKicked) return;
+  presenterInitKicked = true;
+  void getPresenter().setMode(initialRenderMode()).then(() => {
+    post('emu:gpu', { backend: getPresenter().info().backend, pref: readGpuPref() });
+  });
+}
 let lastConsoleDrawAt = 0;
+interface CoalescedLine { level: string; msg: string; count: number }
+const coalescedLines: CoalescedLine[] = [];
+let lastRepeatFlushAt = 0;
+/**
+ * Coalescimento de log: APIs chamadas em loop (HeapAlloc, CriticalSection…)
+ * repetem a MESMA linha milhares de vezes — sem isto a janela do jogo virava
+ * um paredão de texto repetido. Repetições viram `msg ×N` (exceto no modo
+ * verboso das Configurações, que posta tudo).
+ */
 function log(level: string, msg: string): void {
   const safeMsg = String(msg).slice(0, 8192);
+  const verbose = readVerboseLog();
+  const last = coalescedLines[coalescedLines.length - 1];
+  if (!verbose && last && last.level === level && last.msg === safeMsg) {
+    last.count++;
+    const nowF = performance.now();
+    if (nowF - lastRepeatFlushAt >= 2000) {
+      lastRepeatFlushAt = nowF;
+      post('emu:log', { level, msg: `${safeMsg} (×${last.count})` });
+    }
+    return;
+  }
+  if (!verbose && last && last.count > 1) {
+    post('emu:log', { level: last.level, msg: `${last.msg} (repetida ${last.count}× no total)` });
+  }
+  coalescedLines.push({ level, msg: safeMsg, count: 1 });
+  if (coalescedLines.length > 1000) coalescedLines.splice(0, coalescedLines.length - 1000);
   consoleLines.push(`[${level}] ${safeMsg}`);
   if (consoleLines.length > 1000) consoleLines.splice(0, consoleLines.length - 1000);
   post('emu:log', { level, msg: safeMsg });
@@ -82,7 +183,8 @@ function drawConsole(): void {
   ctx.fillStyle = '#05080a';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.font = '13px Consolas,monospace';
-  const lines = consoleLines.slice(-(loadingStage ? 25 : 26));
+  const entries = coalescedLines.slice(-(loadingStage ? 25 : 26));
+  const lines = entries.map((e) => `[${e.level}] ${e.msg}${e.count > 1 ? ` ×${e.count}` : ''}`);
   let row = 0;
   if (loadingStage) {
     ctx.fillStyle = '#facc15';
@@ -97,6 +199,7 @@ function drawConsole(): void {
     ctx.fillStyle = '#5b7a52';
     ctx.fillText('Aguardando executável…', 12, 24);
   }
+  gpuPresenter?.requestPresent();
 }
 
 /** Info entregue ao sink de Present plugável (ex.: renderer D3D11) a cada present(). */
@@ -186,8 +289,19 @@ export class CanvasWin32Host implements Win32Host {
         this.target.width = width;
         this.target.height = height;
       }
+      // Caminho GPU preferido: FramePresenter (WebGPU/Vulkan → WebGL2/D3D11 →
+      // Canvas2D) apresenta o RGBA direto na camada #gpu.
+      kickPresenterInit();
+      const gpuAccepted = (() => { try { return getPresenter().present(rgba, width, height); } catch { return false; } })();
+      if (gpuAccepted && getPresenter().info().backend !== 'none') {
+        this.d3dFrameActive = true;
+        const mirror = document.getElementById('gpu-mirror');
+        if (mirror) mirror.style.display = 'none';
+        return true;
+      }
       this.targetCtx.putImageData(new ImageData(rgba, width, height), 0, 0);
       this.d3dFrameActive = true;
+      gpuPresenter?.requestPresent();
       return true;
     } catch (err) {
       this.logFn('warn', `[win32-host] presentD3D11Frame falhou: ${err instanceof Error ? err.message : String(err)}`);
@@ -289,6 +403,7 @@ export class CanvasWin32Host implements Win32Host {
   /** Nova carga (PE/retro): libera as superfícies da sessão anterior e volta ao console. */
   reset(): void {
     this.d3dFrameActive = false;
+    presenter?.reset();
     const prev = this.principal()?.hwnd ?? null;
     for (const e of [...this.windows.values()]) this.release(e);
     this.syncPrincipal(prev);
@@ -338,6 +453,9 @@ export class CanvasWin32Host implements Win32Host {
     this.targetCtx.fillRect(0, 0, this.target.width, this.target.height);
     try { this.targetCtx.drawImage(entry.canvas, 0, 0); } catch { /* offscreen vazio: mantém o fundo */ }
     entry.dirty = false;
+    // Frame GDI volta a ser a fonte: reexibe o mirror (se GPU) e esconde o #gpu D3D11.
+    try { getPresenter().reset(); } catch { /* presenter ainda não criado */ }
+    gpuPresenter?.requestPresent();
   }
 
   /** Reage à troca de principal: compõe a nova, ou restaura o console se não há visível. Retorna se trocou. */
@@ -633,6 +751,7 @@ async function loadRetro(bytes: ArrayBuffer, name: string, secondary: { name: st
       post('emu:state', { state: 'stopped', reason: msg });
       return;
     }
+    gpuPresenter?.requestPresent();
     post('emu:retro-state', { estado: r.estado, ticks: r.ticks });
     if (r.estado.halted) {
       running = false;
@@ -703,7 +822,12 @@ function runPeLoop(): void {
       if (now - lastPerfAt >= 500) {
         lastPerfAt = now;
         try {
-          post('emu:perf', { renderer: 'D3D11 software (passthrough)', stats: runtime?.rendererStatsFn?.() ?? null });
+          const present = presenter?.info();
+          const stats = { ...(runtime?.rendererStatsFn?.() ?? {}), present };
+          post('emu:perf', {
+            renderer: `D3D11 software + ${present?.backend && present.backend !== 'none' ? present.backend : 'canvas2d'}`,
+            stats,
+          });
         } catch { /* stats são diagnóstico best-effort */ }
       }
     }
@@ -877,7 +1001,7 @@ window.addEventListener('message', (e: MessageEvent) => {
     token?: string; type?: string;
     bytes?: ArrayBuffer; name?: string;
     secondary?: { name: string; bytes: ArrayBuffer }[];
-    addr?: number; len?: number; reqId?: number;
+    addr?: number; len?: number; reqId?: number; mode?: string;
   } | null;
   if (e.origin !== location.origin || e.source !== parent) return;
   if (!d || d.token !== token || typeof d.type !== 'string') return;
@@ -908,6 +1032,30 @@ window.addEventListener('message', (e: MessageEvent) => {
           // Retry de prontidão: attach/reloadKey do pai re-pergunta até responder.
           post('emu:ready', { caps: { wasm: typeof WebAssembly === 'object', sab: typeof SharedArrayBuffer !== 'undefined' } });
           break;
+        case 'emu:render-mode': {
+          const m = d.mode;
+          if (m === 'auto' || m === 'webgpu' || m === 'webgl2' || m === 'canvas2d') {
+            log('info', `[RENDER] modo de apresentação solicitado: ${m}`);
+            await getPresenter().setMode(m);
+            // Alinha também o espelho 2D (GDI/RetroTick) com o mesmo backend.
+            const pref = m === 'webgpu' ? 'vulkan' : m === 'webgl2' ? 'd3d11' : m === 'canvas2d' ? 'software' : 'auto';
+            await initGpu(pref);
+            post('emu:render-info', { reqId: 0, info: getPresenter().info() });
+          }
+          break;
+        }
+        case 'emu:render-info':
+          post('emu:render-info', { reqId: d.reqId ?? 0, info: getPresenter().info() });
+          break;
+        case 'emu:render-capture': {
+          // Frame D3D11 direto se houver; senão, o #screen 2D (console/janela/RetroTick).
+          let dataUrl = getPresenter().capture();
+          if (!dataUrl) {
+            try { dataUrl = canvas.toDataURL('image/png'); } catch { dataUrl = null; }
+          }
+          post('emu:render-capture', { reqId: d.reqId ?? 0, dataUrl });
+          break;
+        }
       }
     } catch (err) {
       const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
@@ -942,5 +1090,6 @@ window.setInterval(() => {
 }, 2000);
 
 drawConsole();
+void initGpu();
 if (canvasAusente) log('error', '#screen ausente — frame em modo headless (canvas offscreen, sem vídeo).');
 post('emu:ready', { caps: { wasm: typeof WebAssembly === 'object', sab: typeof SharedArrayBuffer !== 'undefined' } });

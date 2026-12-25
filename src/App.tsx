@@ -50,6 +50,11 @@ const DEFAULT_SETTINGS: OSSettings = {
   dnd: false,
   focus: false,
   dark: true,
+  backendUrl: '',
+  hfToken: '',
+  hfModel: 'Qwen/Qwen2.5-7B-Instruct',
+  gpuBackend: 'auto',
+  emuVerboseLog: false,
 };
 
 function loadPersisted(): Persisted {
@@ -60,10 +65,20 @@ function loadPersisted(): Persisted {
       const savedSettings = p.settings ?? DEFAULT_SETTINGS;
       const savedWallpaper = typeof savedSettings.wallpaper === 'string' ? savedSettings.wallpaper : '';
       const oldEmbeddedWallpaper = savedWallpaper.startsWith('data:image/svg+xml');
+      // Migração de chaves legadas (pré-unificação no app Configurações):
+      // backend URL e HF moravam soltas em localStorage — absorver uma vez.
+      const legacyBackend = (localStorage.getItem('vessieos_backend_base_url') ?? '').trim().replace(/\/+$/, '');
+      let legacyHf: { token?: string; model?: string } = {};
+      try { legacyHf = JSON.parse(localStorage.getItem('vessieos_hf_config_v1') ?? '{}') as typeof legacyHf; } catch { /* corrompido: ignora */ }
       return {
         settings: {
           ...DEFAULT_SETTINGS,
           ...savedSettings,
+          backendUrl: savedSettings.backendUrl?.trim() ? savedSettings.backendUrl.trim().replace(/\/+$/, '') : legacyBackend,
+          hfToken: savedSettings.hfToken?.trim() ? savedSettings.hfToken : (typeof legacyHf.token === 'string' ? legacyHf.token.trim() : ''),
+          hfModel: savedSettings.hfModel?.trim() ? savedSettings.hfModel : (typeof legacyHf.model === 'string' && legacyHf.model.trim() ? legacyHf.model.trim() : DEFAULT_SETTINGS.hfModel),
+          gpuBackend: savedSettings.gpuBackend === 'vulkan' || savedSettings.gpuBackend === 'd3d11' || savedSettings.gpuBackend === 'software' ? savedSettings.gpuBackend : 'auto',
+          emuVerboseLog: savedSettings.emuVerboseLog === true,
           wallpaper: oldEmbeddedWallpaper ? DEFAULT_SETTINGS.wallpaper : (savedWallpaper || DEFAULT_SETTINGS.wallpaper),
           accent: savedSettings.accent === '#60a5fa' ? DEFAULT_SETTINGS.accent : (savedSettings.accent ?? DEFAULT_SETTINGS.accent),
           dark: savedSettings.dark === false ? false : true,
@@ -262,6 +277,16 @@ export default function App() {
     window.addEventListener('vessieos:gameview', on);
     return () => window.removeEventListener('vessieos:gameview', on);
   }, []);
+
+  // API externa/interna do emulador: abrir app por evento (ex.: janela do jogo).
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const id = (e as CustomEvent<{ id?: string }>).detail?.id;
+      if (id) openApp(id);
+    };
+    window.addEventListener('vessieos:open-app', onOpen);
+    return () => window.removeEventListener('vessieos:open-app', onOpen);
+  }, [openApp]);
 
   // Kernel web: restaura apps externos persistidos e registra o processo do shell.
   useEffect(() => {
