@@ -155,6 +155,9 @@ services:
       AI_URL: "http://ai:3002"
       MCP_URL: "http://mcp-gateway:3003"
       API_TOKEN: "${API_TOKEN:-}"
+      # Produção é o padrão; bypass sem token exige opt-in local explícito.
+      NODE_ENV: "${API_NODE_ENV:-production}"
+      API_AUTH_ALLOW_UNAUTHENTICATED_DEV: "${API_AUTH_ALLOW_UNAUTHENTICATED_DEV:-0}"
       NODE_OPTIONS: "--max-old-space-size=64"
     expose:
       - "3004"
