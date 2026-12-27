@@ -36,3 +36,6 @@ Desktop.ini
 # public/wasm/ É versionado: o loader (src/os/wasm-modules.ts) busca
 # manifest.json+.wasm em produção e nenhum passo de build os regenera.
 /Web Assembly/modules/
+
+# Native OS build output (kernel objects, downloaded toolchain and generated ISO)
+/native/build/
