@@ -51,6 +51,36 @@ jobs:
           for f in dist/wasm/*.wasm; do test -s "$f"; done
           ls dist/assets/
 
+
+  native-boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Instalar ferramentas do kernel e QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xorriso nasm qemu-system-x86
+
+      - name: Construir ISO x86-64
+        run: make -C native iso
+
+      - name: Boot smoke test em QEMU
+        run: |
+          set +e
+          timeout 12s qemu-system-x86_64 \
+            -machine q35 -m 1G \
+            -cdrom native/build/VessieOS-x86_64.iso \
+            -display none -serial stdio -monitor none \
+            -no-reboot -no-shutdown > native-boot.log 2>&1
+          status=$?
+          set -e
+          cat native-boot.log
+          grep -F "[VessieOS Native] framebuffer initialized" native-boot.log
+          test "$status" -eq 124 -o "$status" -eq 0
+
       - name: Orçamento do chunk público do frame (<600KB raw)
         run: |
           f=$(ls dist/assets/emulator-main-*.js)
