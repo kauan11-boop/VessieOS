@@ -51,6 +51,12 @@ jobs:
           for f in dist/wasm/*.wasm; do test -s "$f"; done
           ls dist/assets/
 
+      - name: Orçamento do chunk público do frame (<600KB raw)
+        run: |
+          f=$(ls dist/assets/emulator-main-*.js)
+          size=$(stat -c%s "$f")
+          echo "emulator-main chunk: $size bytes (teto 614400)"
+          test "$size" -lt 614400
 
   native-boot:
     runs-on: ubuntu-latest
@@ -80,10 +86,3 @@ jobs:
           cat native-boot.log
           grep -F "[VessieOS Native] framebuffer initialized" native-boot.log
           test "$status" -eq 124 -o "$status" -eq 0
-
-      - name: Orçamento do chunk público do frame (<600KB raw)
-        run: |
-          f=$(ls dist/assets/emulator-main-*.js)
-          size=$(stat -c%s "$f")
-          echo "emulator-main chunk: $size bytes (teto 614400)"
-          test "$size" -lt 614400
