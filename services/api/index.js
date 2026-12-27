@@ -10,10 +10,10 @@
  *   GET  /api/jobs                   — lista jobs (mais recentes primeiro)
  *   GET  /api/jobs/:id               — detalhe + resultado do job
  *
- * Auth: se API_TOKEN estiver definido no servidor, POST /api/jobs exige
- * `Authorization: Bearer <token>` (ou X-Api-Token). Leituras são públicas.
- * Nenhum segredo fica no cliente: quem chama o gateway de fora usa o token
- * que o operador configurou nas variáveis do servidor.
+ * Auth: produção exige API_TOKEN no startup. Todas as rotas /api/jobs
+ * (listagem, detalhe e execução) exigem Bearer token ou X-Api-Token.
+ * Bypass sem token só existe com opt-in explícito fora de produção.
+ * Nenhum segredo fica no cliente: o operador configura o token no servidor.
  */
 import express from 'express';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
