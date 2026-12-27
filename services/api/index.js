@@ -16,14 +16,29 @@
  * que o operador configurou nas variáveis do servidor.
  */
 import express from 'express';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '256kb' }));
 
 const PORT = Number(process.env.PORT || 3004);
+const NODE_ENV = process.env.NODE_ENV || 'development';
+const IS_PRODUCTION = NODE_ENV === 'production';
 const API_TOKEN = process.env.API_TOKEN || '';
+const ALLOW_UNAUTHENTICATED_DEV = !IS_PRODUCTION
+  && process.env.API_AUTH_ALLOW_UNAUTHENTICATED_DEV === '1';
+
+if (IS_PRODUCTION && !API_TOKEN) {
+  throw new Error('API_TOKEN é obrigatório quando NODE_ENV=production. Configure um segredo forte antes de iniciar a API.');
+}
+
+function tokensMatch(expected, received) {
+  if (!expected || !received) return false;
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(received, 'utf8');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 const UPSTREAMS = {
   chat: (process.env.CHAT_URL || 'http://chat-bridge:3001').replace(/\/+$/, ''),
   ai: (process.env.AI_URL || 'http://ai:3002').replace(/\/+$/, ''),
@@ -67,10 +82,17 @@ app.use((req, res, next) => {
 });
 
 function requireToken(req, res, next) {
-  if (!API_TOKEN) return next();
-  const header = req.get('Authorization') || '';
-  const given = header.startsWith('Bearer ') ? header.slice(7) : (req.get('X-Api-Token') || '');
-  if (given !== API_TOKEN) return res.status(401).json({ error: 'Token de API inválido ou ausente.' });
+  if (!API_TOKEN) {
+    if (ALLOW_UNAUTHENTICATED_DEV) return next();
+    return res.status(503).json({ error: 'API_TOKEN não configurado. Configure um token ou habilite explicitamente o bypass somente em desenvolvimento.' });
+  }
+  const authorization = req.get('Authorization') || '';
+  const given = authorization.startsWith('Bearer ')
+    ? authorization.slice(7)
+    : (req.get('X-Api-Token') || '');
+  if (!tokensMatch(API_TOKEN, given)) {
+    return res.status(401).json({ error: 'Token de API inválido ou ausente.' });
+  }
   return next();
 }
 
@@ -92,16 +114,16 @@ const KINDS = {
   'mcp.health': async () => (await callUpstream(`${UPSTREAMS.mcp}/health`)).body,
 };
 
-app.get(['/health', '/api/health'], (_req, res) => res.json({ status: 'ok', service: 'vessie-api', version: '1.0.0', auth: API_TOKEN ? 'token' : 'open' }));
+app.get(['/health', '/api/health'], (_req, res) => res.json({ status: 'ok', service: 'vessie-api', version: '1.0.0' }));
 app.get('/api/status', async (_req, res) => {
   const services = await probes();
   res.json({ status: services.every((s) => s.ok) ? 'ok' : 'degraded', services });
 });
-app.get('/api/jobs', (_req, res) => {
+app.get('/api/jobs', requireToken, (_req, res) => {
   pruneJobs();
   res.json({ jobs: [...jobs.values()].reverse().map(({ id, kind, state, createdAt, finishedAt }) => ({ id, kind, state, createdAt, finishedAt })) });
 });
-app.get('/api/jobs/:id', (req, res) => {
+app.get('/api/jobs/:id', requireToken, (req, res) => {
   pruneJobs();
   const job = jobs.get(req.params.id);
   if (!job) return res.status(404).json({ error: 'Job não encontrado (ou expirado).' });
@@ -131,19 +153,31 @@ app.get('/api/openapi.json', (_req, res) => {
     openapi: '3.1.0',
     info: { title: 'VessieOS API', version: '1.0.0', description: 'Gateway unificado: status, jobs executáveis (IA, chat, MCP, sistema) e descoberta de serviços.' },
     servers: [{ url: '/' }],
+    components: { securitySchemes: { BearerAuth: { type: 'http', scheme: 'bearer' } } },
     paths: {
       '/health': { get: { summary: 'Liveness', responses: { 200: { description: 'OK' } } } },
       '/api/status': { get: { summary: 'Sonda chat, IA e MCP em paralelo', responses: { 200: { description: 'Estado dos serviços' } } } },
       '/api/jobs': {
-        get: { summary: 'Lista jobs recentes', responses: { 200: { description: 'Jobs' } } },
+        get: {
+          summary: 'Lista jobs recentes (autenticado)',
+          security: [{ BearerAuth: [] }],
+          responses: { 200: { description: 'Jobs' }, 401: { description: 'Token inválido ou ausente' }, 503: { description: 'Token não configurado' } },
+        },
         post: {
           summary: 'Executa um job (função/sistema)',
-          parameters: [{ name: 'Authorization', in: 'header', required: false, schema: { type: 'string' }, description: 'Bearer <API_TOKEN> (exigido apenas se o servidor tiver API_TOKEN definido)' }],
+          security: [{ BearerAuth: [] }],
           requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['kind'], properties: { kind: { type: 'string', enum: Object.keys(KINDS) }, payload: { type: 'object' } } } } } },
-          responses: { 200: { description: 'Job concluído com result' }, 401: { description: 'Token inválido' }, 400: { description: 'kind desconhecido' }, 502: { description: 'Upstream falhou (ver error)' } },
+          responses: { 200: { description: 'Job concluído com result' }, 401: { description: 'Token inválido ou ausente' }, 503: { description: 'Token não configurado' }, 400: { description: 'kind desconhecido' }, 502: { description: 'Upstream falhou (ver error)' } },
         },
       },
-      '/api/jobs/{id}': { get: { summary: 'Detalhe de um job', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Job' }, 404: { description: 'Não encontrado' } } } },
+      '/api/jobs/{id}': {
+        get: {
+          summary: 'Detalhe + resultado do job (autenticado)',
+          security: [{ BearerAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'Job' }, 401: { description: 'Token inválido ou ausente' }, 503: { description: 'Token não configurado' }, 404: { description: 'Não encontrado' } },
+        },
+      },
     },
   });
 });
