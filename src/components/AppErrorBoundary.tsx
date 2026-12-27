@@ -36,7 +36,11 @@ export class AppErrorBoundary extends Component<Props, State> {
   render(): ReactNode {
     if (this.state.error) {
       const message = this.state.error.message || 'Erro inesperado.';
-      const staleChunk = /failed to fetch dynamically imported module|importing a module script failed|chunkloaderror|loading chunk .* failed/i.test(message);
+      // Vite/Rollup e navegadores variam a mensagem quando um chunk JS/CSS
+      // antigo, ausente ou bloqueado falha. React.lazy mantém a Promise rejeitada
+      // em cache; apenas limpar o ErrorBoundary não refaz o import. Nesses casos,
+      // recarregar a página é o retry correto para buscar o manifesto/asset atual.
+      const staleChunk = /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|failed to load module script|chunkloaderror|loading (?:css )?chunk .* failed|unable to preload css|error loading css chunk|dynamically imported module/i.test(message);
       return (
         <div className="app-error" role="alert" style={{ padding: 20, display: 'grid', gap: 10, justifyItems: 'start' }}>
           <strong>O app {this.props.name ?? ''} encontrou um erro.</strong>
